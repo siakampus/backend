@@ -1,15 +1,19 @@
-// middleware/authMiddleware.js
-const { BetterAuth } = require("betterauth");
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { PrismaClient } from "@prisma/client";
 
-// Reuse the same BetterAuth instance
-const auth = new BetterAuth({
-  userSchema: {
-    name: { type: "string", required: true },
-    email: { type: "string", required: true, unique: true },
-    password: { type: "string", required: true },
-    studentNumber: { type: "string", required: true, unique: true },
+const prisma = new PrismaClient();
+export const auth = betterAuth({
+  adapter: prismaAdapter(prisma),
+  secret: process.env.AUTH_SECRET || "supersecret", // move to .env in production
+  emailAndPassword: true, // enable email/password login
+  session: true,          // enable session management
+  user: {
+    fields: {
+      first_name: true,
+      last_name: true,
+    },
   },
-  hashingAlgorithm: "bcrypt",
 });
 
 async function authMiddleware(req, res, next) {

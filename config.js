@@ -1,6 +1,9 @@
+import express from "express";
+import { auth } from "./src/middleware/auth.js";
 // config.js
 const swaggerJsDoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
+
 
 const swaggerOptions = {
   definition: {
@@ -35,3 +38,19 @@ function setupSwagger(app) {
 }
 
 module.exports = { setupSwagger };
+const app = express();
+
+app.use(express.json());
+
+// Register Better Auth routes
+app.use("/auth", auth.express());
+
+// Example protected route
+app.get("/me", auth.protect(), (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.listen(process.env.PORT || 3000, () => {
+  console.log("Server running on port 3000");
+});
+
