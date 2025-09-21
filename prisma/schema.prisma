@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
@@ -15,17 +12,286 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String?
-  first_name String?
-  last_name  String?
-  sessions  Session[]
+  messageRecipients MessageRecipient[] @relation("MessageRecipientReceiver")
+  gradesUpdated Grade[] @relation("GradeUpdater")
+  id            Int       @id @default(autoincrement())
+  email         String    @unique
+  password      String
+  role          String
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int?      @map("created_by")
+  updatedBy     Int?      @map("updated_by")
+  recordStatus  String    @map("record_status")
+  emailToken    Int?      @map("email_token")
+  
+  creator       User?     @relation("UserCreator", fields: [createdBy], references: [id])
+  updater       User?     @relation("UserUpdater", fields: [updatedBy], references: [id])
+  createdUsers  User[]    @relation("UserCreator")
+  updatedUsers  User[]    @relation("UserUpdater")
+  
+  students      Student[] @relation("StudentCreator")
+  updatedStudents Student[] @relation("StudentUpdater")
+  attendancesCreated Attendance[] @relation("AttendanceCreator")
+  attendancesUpdated Attendance[] @relation("AttendanceUpdater")
+  messages      Message[]     @relation("SentMessages")
+  messagesCreated Message[] @relation("MessageCreator")
+  messagesUpdated Message[] @relation("MessageUpdater")
+  classesCreated Class[] @relation("ClassCreator")
+  classesUpdated Class[] @relation("ClassUpdater")
+  paymentsCreated Payment[] @relation("PaymentCreator")
+  paymentsUpdated Payment[] @relation("PaymentUpdater")
+  billsCreated Bill[] @relation("BillCreator")
+  billsUpdated Bill[] @relation("BillUpdater")
+  lecturer      Lecturer? @relation("LecturerUser")
+  lecturersCreated Lecturer[] @relation("LecturerCreator")
+  lecturersUpdated Lecturer[] @relation("LecturerUpdater")
+  registration  Registration?
+  grades        Grade[]       @relation("GradeCreatedBy")
+  registrationSett RegistrationSett? @relation("RegistrationSettUser")
+  registrationSettsCreated RegistrationSett[] @relation("RegistrationSettCreator")
+  registrationSettsUpdated RegistrationSett[] @relation("RegistrationSettUpdater")
+  registrationSettsFeedback RegistrationSett[] @relation("RegistrationSettFeedbackUser")
+
+  @@map("users")
 }
 
-model Session {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  expiresAt DateTime
+model Student {
+  id            Int       @id @default(autoincrement())
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+  studentDate   Int       @map("student_date")
+  studentDataId String    @map("student_data_id")
+
+  creator       User      @relation("StudentCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("StudentUpdater", fields: [updatedBy], references: [id])
+  attendances   Attendance[]
+  bills        Bill[]
+  classStudents ClassStudent[]
+  grades       Grade[]
+
+  @@map("students")
+}
+
+model Attendance {
+  id            Int       @id @default(autoincrement())
+  studentId     Int       @map("student_id")
+  classId       Int       @map("class_id")
+  presenseDate  DateTime  @map("presense_date")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+
+  student       Student   @relation(fields: [studentId], references: [id])
+  class         Class     @relation(fields: [classId], references: [id])
+  creator       User      @relation("AttendanceCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("AttendanceUpdater", fields: [updatedBy], references: [id])
+
+  @@map("attendance")
+}
+
+model Message {
+  id            Int       @id @default(autoincrement())
+  senderId      Int       @map("sender_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+  messageText   String    @map("message_text")
+
+  sender        User      @relation("SentMessages", fields: [senderId], references: [id])
+  creator       User      @relation("MessageCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("MessageUpdater", fields: [updatedBy], references: [id])
+  recipients    MessageRecipient[]
+
+  @@map("messages")
+}
+
+model Class {
+  id            Int       @id @default(autoincrement())
+  name          String
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+
+  creator       User      @relation("ClassCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("ClassUpdater", fields: [updatedBy], references: [id])
+  attendances   Attendance[]
+  classStudents ClassStudent[]
+  classLecturers ClassLecturer[]
+  grades        Grade[]
+
+  @@map("classes")
+}
+
+model Payment {
+  id                  Int       @id @default(autoincrement())
+  billId             Int       @map("bill_id")
+  paymentProofFilePath String  @map("payment_proof_file_path")
+  paymentDate        DateTime  @map("payment_date")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  createdBy          Int       @map("created_by")
+  updatedBy          Int       @map("updated_by")
+  recordStatus       String    @map("record_status")
+
+  bill              Bill      @relation(fields: [billId], references: [id])
+  creator           User      @relation("PaymentCreator", fields: [createdBy], references: [id])
+  updater           User      @relation("PaymentUpdater", fields: [updatedBy], references: [id])
+
+  @@map("payments")
+}
+
+model Bill {
+  id            Int       @id @default(autoincrement())
+  studentId     Int       @map("student_id")
+  status        String
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+
+  student       Student   @relation(fields: [studentId], references: [id])
+  creator       User      @relation("BillCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("BillUpdater", fields: [updatedBy], references: [id])
+  payments      Payment[]
+
+  @@map("bills")
+}
+
+model Lecturer {
+  id            Int       @id @default(autoincrement())
+  nip           String
+  nik           String
+  fullName      String    @map("full_name")
+  phoneNumber   String    @map("phone_number")
+  faculty       String
+  userId        Int       @unique @map("user_id")
+  status        String
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdBy     Int       @map("created_by")
+  updatedBy     Int       @map("updated_by")
+  recordStatus  String    @map("record_status")
+  course        String
+  academics     String
+
+  user          User      @relation("LecturerUser", fields: [userId], references: [id])
+  creator       User      @relation("LecturerCreator", fields: [createdBy], references: [id])
+  updater       User      @relation("LecturerUpdater", fields: [updatedBy], references: [id])
+  classLecturers ClassLecturer[]
+  grades        Grade[]
+
+  @@map("lecturers")
+}
+
+model Registration {
+  id                    Int       @id @default(autoincrement())
+  userId                Int       @unique @map("user_id")
+  status                String
+  registrationSettingsId String   @map("registration_settings_id")
+
+  user                  User      @relation(fields: [userId], references: [id])
+
+  @@map("registrations")
+}
+
+model MessageRecipient {
+  id          Int       @id @default(autoincrement())
+  messageId   Int       @map("message_id")
+  receiverId  Int       @map("receiver_id")
+
+  message     Message   @relation(fields: [messageId], references: [id])
+  receiver    User      @relation("MessageRecipientReceiver", fields: [receiverId], references: [id])
+
+  @@map("message_recipients")
+}
+
+model ClassStudent {
+  id          Int       @id @default(autoincrement())
+  classId     Int       @map("class_id")
+  studentId   Int       @map("student_id")
+
+  class       Class     @relation(fields: [classId], references: [id])
+  student     Student   @relation(fields: [studentId], references: [id])
+
+  @@map("class_students")
+}
+
+model ClassLecturer {
+  id          Int       @id @default(autoincrement())
+  classId     Int       @map("class_id")
+  lecturerId  Int       @map("lecturer_id")
+
+  class       Class     @relation(fields: [classId], references: [id])
+  lecturer    Lecturer  @relation(fields: [lecturerId], references: [id])
+
+  @@map("class_lecturers")
+}
+
+model Grade {
+  id              Int       @id @default(autoincrement())
+  gradeLetter     String    @map("grade_letter")
+  gradePoint      Int       @map("grade_point")
+  studentId       Int       @map("student_id")
+  lecturerId      Int       @map("lecturer_id")
+  classId         Int       @map("class_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  createdBy       Int       @map("created_by")
+  updatedBy       Int       @map("updated_by")
+  recordStatus    String    @map("record_status")
+
+  student         Student   @relation(fields: [studentId], references: [id])
+  lecturer        Lecturer  @relation(fields: [lecturerId], references: [id])
+  class           Class     @relation(fields: [classId], references: [id])
+  creator         User      @relation("GradeCreatedBy", fields: [createdBy], references: [id])
+  updater         User      @relation("GradeUpdater", fields: [updatedBy], references: [id])
+
+  @@map("grades")
+}
+
+model RegistrationSett {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @unique @map("user_id")
+  status          String
+  nik             String
+  fullName        String    @map("full_name")
+  diplomaName     String    @map("diploma_name")
+  gender          String
+  motherName      String    @map("mother_name")
+  nationality     String
+  countryOfOrigin String    @map("country_of_origin")
+  email           String
+  phoneNumber     String    @map("phone_number")
+  whatsappNumber  String    @map("whatsapp_number")
+  ktpFilePath     String    @map("ktp_file_path")
+  kkFilePath      String    @map("kk_file_path")
+  programStudy    String    @map("program_study")
+  feedback        String?
+  feedbackBy      Int?      @map("feedback_by")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  createdBy       Int       @map("created_by")
+  updatedBy       Int       @map("updated_by")
+  recordStatus    String    @map("record_status")
+  sim             Int
+  birthPlace      String    @map("birth_place")
+  dateOfBirth     String    @map("date_of_birth")
+
+  user            User      @relation("RegistrationSettUser", fields: [userId], references: [id])
+  feedbackUser    User?     @relation("RegistrationSettFeedbackUser", fields: [feedbackBy], references: [id])
+  creator         User      @relation("RegistrationSettCreator", fields: [createdBy], references: [id])
+  updater         User      @relation("RegistrationSettUpdater", fields: [updatedBy], references: [id])
+
+  @@map("registration_sett")
 }
