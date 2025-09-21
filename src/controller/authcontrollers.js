@@ -1,32 +1,7 @@
-// controllers/authcontrollers.js
-const { BetterAuth } = require('betterauth');
-const { PrismaClient } = require('../../generated/prisma');
-const prisma = new PrismaClient();
+import express from 'express';
+import { auth } from '../middleware/auth.js';
 
-// Initialize BetterAuth
-const auth = new BetterAuth({
-  userSchema: {
-    email: { type: 'string', required: true, unique: true },
-    password: { type: 'string', required: true },
-    role: { type: 'string', required: false },
-    created_by: { type: 'number', required: false },
-    updated_by: { type: 'number', required: false },
-    record_status: { type: 'string', required: false },
-    email_token: { type: 'number', required: false },
-  },
-  hashingAlgorithm: 'bcrypt',
-  async findUser({ email }) {
-    return await prisma.user.findUnique({ where: { email } });
-  },
-  async createUser(userData) {
-    return await prisma.user.create({ data: userData });
-  },
-  async verifyPassword({ email, password }) {
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return false;
-    return await auth.comparePassword(password, user.password);
-  },
-});
+const router = express.Router();
 
 /**
  * @swagger
@@ -106,8 +81,7 @@ async function loginUser(req, res) {
   }
 }
 
-module.exports = {
-  registerUser,
-  loginUser,
-  auth, // export auth instance for middleware reuse if needed
-};
+router.post('/register', registerUser);
+router.post('/login', loginUser);
+
+export default router;

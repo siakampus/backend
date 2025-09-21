@@ -49,7 +49,7 @@
   "postStartCommand": "npx prisma db push",
   "initializeCommand": "docker network prune -f",
   "updateContentCommand": "npm install",
-  "remoteUser": "node"
+  "remoteUser": "node",
 
   "waitFor": "postCreateCommand"
 }

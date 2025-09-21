@@ -1,7 +1,7 @@
-const express = require('express');
-const swaggerJsdoc = require('swagger-jsdoc');
-const swaggerUi = require('swagger-ui-express');
-const { PrismaClient } = require('../generated/prisma');
+import express from 'express';
+import swaggerJsdoc from 'swagger-jsdoc';
+import swaggerUi from 'swagger-ui-express';
+import { PrismaClient } from '../generated/prisma/index.js';
 
 const app = express();
 const prisma = new PrismaClient();
@@ -15,7 +15,10 @@ app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  res.header(
+    'Access-Control-Allow-Headers',
+    'Origin, X-Requested-With, Content-Type, Accept, Authorization'
+  );
   if (req.method === 'OPTIONS') {
     res.sendStatus(200);
   } else {
@@ -52,17 +55,17 @@ app.get('/health', async (req, res) => {
   try {
     // Test database connection
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ 
-      status: 'OK', 
+    res.json({
+      status: 'OK',
       timestamp: new Date().toISOString(),
-      database: 'Connected'
+      database: 'Connected',
     });
   } catch (error) {
-    res.status(500).json({ 
-      status: 'Error', 
+    res.status(500).json({
+      status: 'Error',
       timestamp: new Date().toISOString(),
       database: 'Disconnected',
-      error: error.message
+      error: error.message,
     });
   }
 });
@@ -73,16 +76,14 @@ app.get('/', (req, res) => {
     message: 'Backend SIA API',
     version: '1.0.0',
     documentation: `/api-docs`,
-    health: '/health'
+    health: '/health',
   });
 });
 
 // Import and use auth controllers
-try {
-  const authController = require('./controller/authcontrollers');
+import authController from './controller/authcontrollers.js';
+if (authController) {
   app.use('/api/auth', authController);
-} catch (error) {
-  console.log('Auth controller not found or has errors:', error.message);
 }
 
 // Error handling middleware
@@ -90,15 +91,17 @@ app.use((error, req, res, next) => {
   console.error('Error:', error);
   res.status(500).json({
     error: 'Internal Server Error',
-    message: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong'
+    message:
+      process.env.NODE_ENV === 'development'
+        ? error.message
+        : 'Something went wrong',
   });
 });
 
-// 404 handler
-app.use('*', (req, res) => {
+app.all('/*', (req, res) => {
   res.status(404).json({
     error: 'Not Found',
-    message: `Route ${req.originalUrl} not found`
+    message: `Route ${req.originalUrl} not found`,
   });
 });
 
@@ -121,5 +124,3 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`❤️  Health Check: http://localhost:${PORT}/health`);
   console.log(`🔧 Environment: ${process.env.NODE_ENV || 'development'}`);
 });
-
-module.exports = app;
