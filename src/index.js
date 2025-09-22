@@ -98,13 +98,6 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.all('/*', (req, res) => {
-  res.status(404).json({
-    error: 'Not Found',
-    message: `Route ${req.originalUrl} not found`,
-  });
-});
-
 // Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('Shutting down gracefully...');

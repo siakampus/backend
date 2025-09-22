@@ -5,7 +5,7 @@ import { PrismaClient } from '../../generated/prisma/index.js';
 const prisma = new PrismaClient();
 
 export const auth = betterAuth({
-  adapter: prismaAdapter({ prisma }),
+  database: prismaAdapter(prisma, { provider: 'postgresql' }),
   userSchema: {
     email: { type: 'string', required: true, unique: true },
     password: { type: 'string', required: true },
