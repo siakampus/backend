@@ -32,7 +32,7 @@ export async function register({ name, email, password, role = 'student' }) {
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email }
+      where: { email },
     });
 
     if (existingUser) {
@@ -49,8 +49,8 @@ export async function register({ name, email, password, role = 'student' }) {
         email,
         password: hashedPassword,
         role,
-        recordStatus: 'active'
-      }
+        recordStatus: 'active',
+      },
     });
 
     // Return user without password
