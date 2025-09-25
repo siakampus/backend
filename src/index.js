@@ -83,7 +83,7 @@ app.get('/', (req, res) => {
 // Import and use auth controllers
 import authController from './controller/authcontrollers.js';
 if (authController) {
-  app.use('/api/auth', authController);
+  app.use('/auth', authController);
 }
 
 // Error handling middleware

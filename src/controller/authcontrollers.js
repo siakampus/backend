@@ -1,5 +1,5 @@
 import express from 'express';
-import { auth } from '../middleware/auth.js';
+import { auth, register } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -19,7 +19,6 @@ const router = express.Router();
  *               - name
  *               - email
  *               - password
- *               - studentNumber
  *             properties:
  *               name:
  *                 type: string
@@ -27,8 +26,11 @@ const router = express.Router();
  *                 type: string
  *               password:
  *                 type: string
- *               studentNumber:
+ *               role:
  *                 type: string
+ *                 enum: [student, lecturer]
+ *                 default: student
+ *                 description: User role (defaults to student if not provided)
  *     responses:
  *       201:
  *         description: User registered successfully
@@ -36,10 +38,13 @@ const router = express.Router();
  *         description: Bad request
  */
 async function registerUser(req, res) {
-  const { email, password, role } = req.body;
+  const { name, email, password, role } = req.body;
   try {
-    const user = await auth.register({ email, password, role });
-    res.status(201).json({ message: 'User registered successfully', user });
+    const user = await register({ name, email, password, role });
+    res.status(201).json({
+      message: 'User registered successfully',
+      user,
+    });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
@@ -75,7 +80,10 @@ async function loginUser(req, res) {
   const { email, password } = req.body;
   try {
     const user = await auth.login({ email, password });
-    res.status(200).json({ message: 'Login successful', user });
+    res.status(200).json({
+      message: 'Login successful',
+      user,
+    });
   } catch (error) {
     res.status(401).json({ error: error.message });
   }

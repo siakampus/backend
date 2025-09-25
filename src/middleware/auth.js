@@ -2,6 +2,8 @@ import { betterAuth } from 'better-auth';
 import { jwt } from 'better-auth/plugins';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { PrismaClient } from '../../generated/prisma/index.js';
+import bcrypt from 'bcrypt';
+
 const prisma = new PrismaClient();
 
 export const auth = betterAuth({
@@ -18,6 +20,46 @@ export const auth = betterAuth({
   hashingAlgorithm: 'bcrypt',
   plugins: [jwt()],
 });
+
+// Custom registration function
+export async function register({ name, email, password, role = 'student' }) {
+  try {
+    // Validate role
+    const validRoles = ['student', 'lecturer'];
+    if (!validRoles.includes(role)) {
+      throw new Error(`Invalid role. Must be one of: ${validRoles.join(', ')}`);
+    }
+
+    // Check if user already exists
+    const existingUser = await prisma.user.findUnique({
+      where: { email }
+    });
+
+    if (existingUser) {
+      throw new Error('User with this email already exists');
+    }
+
+    // Hash the password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // Create the user
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashedPassword,
+        role,
+        recordStatus: 'active'
+      }
+    });
+
+    // Return user without password
+    const { password: _, ...userWithoutPassword } = user;
+    return userWithoutPassword;
+  } catch (error) {
+    throw new Error(`Registration failed: ${error.message}`);
+  }
+}
 
 export async function authenticateJWT(req, res, next) {
   const authHeader = req.headers.authorization;
