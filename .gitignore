@@ -5,3 +5,11 @@ node_modules
 /generated/prisma
 .npm
 generated
+QUICKSTART.md
+.DS_Store
+README.DOCKER.md
+# Logs
+setup.sh
+SETUP_SUMMARY.md
+README_OLD.md
+README.Docker.md
