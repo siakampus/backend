@@ -1,5 +1,5 @@
 import express from 'express';
-import { auth, register } from '../middleware/auth.js';
+import { auth, register, login } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -79,7 +79,7 @@ async function registerUser(req, res) {
 async function loginUser(req, res) {
   const { email, password } = req.body;
   try {
-    const user = await auth.login({ email, password });
+    const user = await login({ email, password });
     res.status(200).json({
       message: 'Login successful',
       user,

@@ -61,6 +61,37 @@ export async function register({ name, email, password, role = 'student' }) {
   }
 }
 
+// Custom login function
+export async function login({ email, password }) {
+  try {
+    // Find user by email
+    const user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      throw new Error('Invalid email or password');
+    }
+
+    // Check password
+    const isValidPassword = await bcrypt.compare(password, user.password);
+    if (!isValidPassword) {
+      throw new Error('Invalid email or password');
+    }
+
+    // Check if user is active
+    if (user.recordStatus !== 'active') {
+      throw new Error('Account is not active');
+    }
+
+    // Return user without password
+    const { password: _, ...userWithoutPassword } = user;
+    return userWithoutPassword;
+  } catch (error) {
+    throw new Error(`Login failed: ${error.message}`);
+  }
+}
+
 export async function authenticateJWT(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {

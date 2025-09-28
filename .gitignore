@@ -13,3 +13,5 @@ setup.sh
 SETUP_SUMMARY.md
 README_OLD.md
 README.Docker.md
+.pnpm-store
+prisma/migrations
