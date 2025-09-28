@@ -280,6 +280,8 @@ model RegistrationData {
 
   registration           Registration @relation(fields: [registrationId], references: [id])
   feedbackUser           User?       @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id])
+
+  @@map("registration_data")
 }
 
 model RegistrationSection {
@@ -288,6 +290,8 @@ model RegistrationSection {
   isVisible Boolean                  @default(true)
   subsections RegistrationSubsection[]
   fields     RegistrationFieldConfig[]
+
+  @@map("registration_sections")
 }
 
 model RegistrationSubsection {
@@ -298,6 +302,8 @@ model RegistrationSubsection {
   fields    RegistrationFieldConfig[]
 
   section RegistrationSection @relation(fields: [sectionId], references: [id])
+
+  @@map("registration_subsections")
 }
 
 model RegistrationFieldConfig {
@@ -309,6 +315,8 @@ model RegistrationFieldConfig {
 
   subsection RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
   section    RegistrationSection     @relation(fields: [sectionId], references: [id])
+
+  @@map("registration_field_configs")
 }
 
 // =========== campus majors ===========
@@ -316,6 +324,8 @@ model Faculty {
   id     Int     @id @default(autoincrement())
   name   String
   Majors Major[]
+
+  @@map("faculties")
 }
 
 model Major {
@@ -323,6 +333,8 @@ model Major {
   name      String
   facultyId Int
   Faculty   Faculty @relation(fields: [facultyId], references: [id])
+
+  @@map("majors")
 }
 
 model PendingRegistration {
