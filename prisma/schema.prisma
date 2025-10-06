@@ -295,3 +295,15 @@ model RegistrationSett {
 
   @@map("registration_sett")
 }
+
+model PendingRegistration {
+  id              Int       @id @default(autoincrement())
+  email           String    @unique
+  verificationCode String   @map("verification_code")
+  codeExpiresAt   DateTime  @map("code_expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  isVerified      Boolean   @default(false) @map("is_verified")
+
+  @@map("pending_registrations")
+}

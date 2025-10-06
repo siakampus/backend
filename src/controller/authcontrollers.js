@@ -1,13 +1,19 @@
 import express from 'express';
-import { auth, register, login } from '../middleware/auth.js';
+import {
+  auth,
+  register,
+  login,
+  requestEmailVerification,
+  verifyEmailCode,
+} from '../middleware/auth.js';
 
 const router = express.Router();
 
 /**
  * @swagger
- * /auth/register:
+ * /auth/request-verification:
  *   post:
- *     summary: Register a new user
+ *     summary: Request email verification code
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -16,21 +22,109 @@ const router = express.Router();
  *           schema:
  *             type: object
  *             required:
- *               - name
+ *               - email
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *     responses:
+ *       200:
+ *         description: Verification code sent successfully
+ *       400:
+ *         description: Bad request
+ */
+async function requestVerification(req, res) {
+  const { email } = req.body;
+  try {
+    const result = await requestEmailVerification({ email });
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+/**
+ * @swagger
+ * /auth/verify-code:
+ *   post:
+ *     summary: Verify email verification code
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - code
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               code:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Email verified successfully
+ *       400:
+ *         description: Bad request
+ */
+async function verifyCode(req, res) {
+  const { email, code } = req.body;
+  try {
+    const result = await verifyEmailCode({ email, code });
+    res.status(200).json(result);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+/**
+ * @swagger
+ * /auth/register:
+ *   post:
+ *     summary: Complete user registration with verified email
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
  *               - email
  *               - password
  *             properties:
- *               name:
- *                 type: string
  *               email:
  *                 type: string
+ *                 format: email
  *               password:
  *                 type: string
  *               role:
  *                 type: string
  *                 enum: [student, lecturer]
  *                 default: student
- *                 description: User role (defaults to student if not provided)
+ *               verificationCode:
+ *                 type: string
+ *                 description: Required if email not already verified
+ *               userData:
+ *                 type: object
+ *                 properties:
+ *                   fullName:
+ *                     type: string
+ *                   motherName:
+ *                     type: string
+ *                   nik:
+ *                     type: string
+ *                   phoneNumber:
+ *                     type: string
+ *                   gender:
+ *                     type: string
+ *                   birthPlace:
+ *                     type: string
+ *                   dateOfBirth:
+ *                     type: string
  *     responses:
  *       201:
  *         description: User registered successfully
@@ -38,9 +132,15 @@ const router = express.Router();
  *         description: Bad request
  */
 async function registerUser(req, res) {
-  const { name, email, password, role } = req.body;
+  const { email, password, role, verificationCode, userData } = req.body;
   try {
-    const user = await register({ name, email, password, role });
+    const user = await register({
+      email,
+      password,
+      role,
+      verificationCode,
+      userData,
+    });
     res.status(201).json({
       message: 'User registered successfully',
       user,
@@ -89,6 +189,8 @@ async function loginUser(req, res) {
   }
 }
 
+router.post('/request-verification', requestVerification);
+router.post('/verify-code', verifyCode);
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 
