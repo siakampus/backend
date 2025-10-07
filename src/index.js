@@ -86,6 +86,10 @@ if (authController) {
   app.use('/auth', authController);
 }
 
+// Import and use guest routes
+import guestRoutes from './routes/guest.js';
+app.use('/guest', guestRoutes);
+
 // Error handling middleware
 app.use((error, req, res, next) => {
   console.error('Error:', error);
