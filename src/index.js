@@ -11,6 +11,9 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Serve static files from the "uploads" directory
+app.use('/uploads', express.static('uploads'));
+
 // CORS middleware for development
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -35,6 +38,20 @@ const swaggerOptions = {
       version: '1.0.0',
       description: 'API documentation for Backend SIA',
     },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+    },
+    security: [
+      {
+        bearerAuth: [],
+      },
+    ],
     servers: [
       {
         url: `http://localhost:${PORT}`,
@@ -85,6 +102,10 @@ import authController from './controller/authcontrollers.js';
 if (authController) {
   app.use('/auth', authController);
 }
+
+import personalDataController from './controller/personalDataController.js';
+import { authenticateJWT } from './middleware/auth.js';
+app.use('/personaldata', authenticateJWT, personalDataController);
 
 // Error handling middleware
 app.use((error, req, res) => {

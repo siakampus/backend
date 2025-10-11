@@ -256,6 +256,7 @@ model RegistrationData {
   checkDisclaimer Boolean? @map("check_disclaimer")
 
   addressOrigin    String? @map("address_origin")
+  countryOrigin    String? @map("country_origin")
   provinceOrigin   String? @map("province_origin")
   cityOrigin       String? @map("city_origin")
   postalCodeOrigin String? @map("postal_code_origin")
@@ -281,6 +282,8 @@ model RegistrationData {
   programChoice1Major   String? @map("program_choice1_major")
   programChoice2Faculty String? @map("program_choice2_faculty")
   programChoice2Major   String? @map("program_choice2_major")
+
+  filesSchemaId String? @map("files_schema_id")
 
   feedback   String?
   feedbackBy Int?    @map("feedback_by")

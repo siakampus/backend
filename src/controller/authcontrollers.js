@@ -1,4 +1,5 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import {
   requestEmailVerification,
   verifyEmailCode,
@@ -309,9 +310,17 @@ async function loginUser(req, res) {
 
     const user = await authService.authenticateUser(email, password);
 
+    // Create JWT token
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' } // Token expires in 1 hour
+    );
+
     res.status(200).json({
       message: 'Login successful',
       user,
+      token,
     });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
