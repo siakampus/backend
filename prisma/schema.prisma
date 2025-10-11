@@ -282,6 +282,8 @@ model RegistrationData {
   programChoice2Faculty String? @map("program_choice2_faculty")
   programChoice2Major   String? @map("program_choice2_major")
 
+  filesSchemaId String? @map("files_schema_id")
+
   feedback   String?
   feedbackBy Int?    @map("feedback_by")
 
