@@ -4,6 +4,7 @@ import {
   verifyEmailCode,
 } from '../middleware/emailVerification.js';
 import authService from '../services/authService.js';
+import captchaService from '../services/captchaService.js';
 import {
   validateRegistrationInput,
   validateEmail,
@@ -280,14 +281,20 @@ async function registerUser(req, res) {
  *             required:
  *               - email
  *               - password
+ *               - captchaToken
  *             properties:
  *               email:
  *                 type: string
  *               password:
  *                 type: string
+ *               captchaToken:
+ *                 type: string
+ *                 description: Cloudflare Turnstile CAPTCHA token
  *     responses:
  *       200:
  *         description: Login successful
+ *       400:
+ *         description: Bad request (e.g., CAPTCHA verification failed)
  *       401:
  *         description: Unauthorized
  *       500:
@@ -295,7 +302,10 @@ async function registerUser(req, res) {
  */
 async function loginUser(req, res) {
   try {
-    const { email, password } = req.body;
+    const { email, password, captchaToken } = req.body;
+
+    // Verify CAPTCHA token
+    await captchaService.verifyToken(captchaToken);
 
     const user = await authService.authenticateUser(email, password);
 
@@ -307,6 +317,14 @@ async function loginUser(req, res) {
     if (error instanceof UnauthorizedError) {
       return res.status(401).json({
         error: 'Unauthorized',
+        message: error.message,
+      });
+    }
+
+    // Handle CAPTCHA errors
+    if (error.message.includes('CAPTCHA')) {
+      return res.status(400).json({
+        error: 'Bad request',
         message: error.message,
       });
     }
