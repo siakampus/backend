@@ -1,0 +1,168 @@
+# HTTP Request Collection for Backend SIA API
+# Use with REST Client extension in VS Code or similar tools
+
+@baseUrl = http://localhost:3000
+@email = test{{$timestamp}}@example.com
+@password = TestPass123
+
+### Health Check
+GET {{baseUrl}}/health
+
+### ===================================
+### Authentication Flow
+### ===================================
+
+### 1. Request Email Verification
+# @name requestVerification
+POST {{baseUrl}}/auth/request-verification
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+
+### 2. Verify Email Code
+# Note: Get verification code from previous response or database
+POST {{baseUrl}}/auth/verify-code
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "code": "123456"
+}
+
+### 3. Register User (Required Fields Only)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "token": "123456",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "fullName": "Test User"
+}
+
+### 4. Register User (All Fields)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "token": "123456",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "fullName": "John Doe",
+  "nationality": "Indonesian",
+  "nik": "1234567890123456",
+  "academicTitle": "S.Kom",
+  "lastDiplomaName": "Bachelor of Computer Science",
+  "placeOfBirth": "Jakarta",
+  "dateOfBirth": "1995-05-15",
+  "gender": "male",
+  "motherName": "Jane Doe",
+  "phoneNumber": "+62812345678",
+  "whatsappNumber": "+62812345678",
+  "telegramNumber": "+62812345678",
+  "telegramUsername": "@johndoe",
+  "lineNumber": "+62812345678",
+  "lineId": "johndoe123",
+  "checkDisclaimer": true
+}
+
+### 5. Login
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### ===================================
+### Error Cases / Negative Tests
+### ===================================
+
+### Invalid Email Format
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "invalid-email",
+  "token": "123456",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "fullName": "Test User"
+}
+
+### Password Too Short
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "token": "123456",
+  "password": "short",
+  "confirmPassword": "short",
+  "fullName": "Test User"
+}
+
+### Password Mismatch
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "token": "123456",
+  "password": "Password123",
+  "confirmPassword": "DifferentPass123",
+  "fullName": "Test User"
+}
+
+### Missing Required Fields
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "token": "123456",
+  "password": "{{password}}"
+}
+
+### Invalid Verification Code
+POST {{baseUrl}}/auth/verify-code
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "code": "wrong-code"
+}
+
+### Login with Wrong Password
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "WrongPassword123"
+}
+
+### Login with Non-existent Email
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nonexistent@example.com",
+  "password": "{{password}}"
+}
+
+### Request Verification for Already Registered Email
+POST {{baseUrl}}/auth/request-verification
+Content-Type: application/json
+
+{
+  "email": "{{email}}"
+}
+

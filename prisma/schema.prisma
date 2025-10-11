@@ -5,6 +5,7 @@ generator client {
   provider      = "prisma-client-js"
   output        = "../generated/prisma"
   binaryTargets = ["native", "darwin-arm64", "linux-musl-arm64-openssl-3.0.x"]
+  moduleType    = "esm"
 }
 
 datasource db {

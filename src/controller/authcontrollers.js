@@ -1,11 +1,16 @@
 import express from 'express';
 import {
-  auth,
-  register,
-  login,
   requestEmailVerification,
   verifyEmailCode,
-} from '../middleware/auth.js';
+} from '../middleware/emailVerification.js';
+import authService from '../services/authService.js';
+import {
+  validateRegistrationInput,
+  validateEmail,
+  ValidationError,
+  UnauthorizedError,
+  ConflictError,
+} from '../utils/validation.js';
 
 const router = express.Router();
 
@@ -36,6 +41,9 @@ const router = express.Router();
 async function requestVerification(req, res) {
   const { email } = req.body;
   try {
+    if (!validateEmail(email)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
     const result = await requestEmailVerification({ email });
     res.status(200).json(result);
   } catch (error) {
@@ -84,7 +92,7 @@ async function verifyCode(req, res) {
  * @swagger
  * /auth/register:
  *   post:
- *     summary: Complete user registration with verified email
+ *     summary: Register a new user
  *     tags: [Auth]
  *     requestBody:
  *       required: true
@@ -94,59 +102,166 @@ async function verifyCode(req, res) {
  *             type: object
  *             required:
  *               - email
+ *               - token
  *               - password
+ *               - confirmPassword
+ *               - fullName
  *             properties:
  *               email:
  *                 type: string
  *                 format: email
+ *                 description: User's email address (must match PendingRegistration)
+ *               token:
+ *                 type: string
+ *                 description: Verification code from PendingRegistration.verificationCode
  *               password:
  *                 type: string
- *               role:
+ *                 minLength: 8
+ *               confirmPassword:
  *                 type: string
- *                 enum: [student, lecturer]
- *                 default: student
- *               verificationCode:
+ *               nationality:
  *                 type: string
- *                 description: Required if email not already verified
- *               userData:
- *                 type: object
- *                 properties:
- *                   fullName:
- *                     type: string
- *                   motherName:
- *                     type: string
- *                   nik:
- *                     type: string
- *                   phoneNumber:
- *                     type: string
- *                   gender:
- *                     type: string
- *                   birthPlace:
- *                     type: string
- *                   dateOfBirth:
- *                     type: string
+ *               nik:
+ *                 type: string
+ *               fullName:
+ *                 type: string
+ *               academicTitle:
+ *                 type: string
+ *               lastDiplomaName:
+ *                 type: string
+ *               placeOfBirth:
+ *                 type: string
+ *               dateOfBirth:
+ *                 type: string
+ *                 format: date
+ *               gender:
+ *                 type: string
+ *               motherName:
+ *                 type: string
+ *               phoneNumber:
+ *                 type: string
+ *               whatsappNumber:
+ *                 type: string
+ *               telegramNumber:
+ *                 type: string
+ *               telegramUsername:
+ *                 type: string
+ *               lineNumber:
+ *                 type: string
+ *               lineId:
+ *                 type: string
+ *               checkDisclaimer:
+ *                 type: boolean
  *     responses:
  *       201:
  *         description: User registered successfully
  *       400:
- *         description: Bad request
+ *         description: Validation error
+ *       401:
+ *         description: Invalid email, token, or verification expired/not verified
+ *       409:
+ *         description: Email already registered
+ *       500:
+ *         description: Internal server error
  */
 async function registerUser(req, res) {
-  const { email, password, role, verificationCode, userData } = req.body;
   try {
-    const user = await register({
+    const {
       email,
+      token,
       password,
-      role,
-      verificationCode,
-      userData,
+      confirmPassword,
+      nationality,
+      nik,
+      fullName,
+      academicTitle,
+      lastDiplomaName,
+      placeOfBirth,
+      dateOfBirth,
+      gender,
+      motherName,
+      phoneNumber,
+      whatsappNumber,
+      telegramNumber,
+      telegramUsername,
+      lineNumber,
+      lineId,
+      checkDisclaimer,
+    } = req.body;
+
+    validateRegistrationInput({
+      email,
+      token,
+      password,
+      confirmPassword,
+      fullName,
     });
-    res.status(201).json({
-      message: 'User registered successfully',
-      user,
+
+    await authService.verifyEmailToken(email, token);
+
+    const isEmailTaken = await authService.isEmailRegistered(email);
+    if (isEmailTaken) {
+      throw new ConflictError('Email is already registered');
+    }
+
+    const hashedPassword = await authService.hashPassword(password);
+
+    const result = await authService.createUser({
+      email,
+      hashedPassword,
+      nationality,
+      nik,
+      fullName,
+      academicTitle,
+      lastDiplomaName,
+      placeOfBirth,
+      dateOfBirth,
+      gender,
+      motherName,
+      phoneNumber,
+      whatsappNumber,
+      telegramNumber,
+      telegramUsername,
+      lineNumber,
+      lineId,
+      checkDisclaimer,
+    });
+
+    return res.status(201).json({
+      message: 'User registration successful',
+      data: result,
     });
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    if (error instanceof ValidationError) {
+      return res.status(400).json({
+        error: 'Validation error',
+        message: error.message,
+      });
+    }
+
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: error.message,
+      });
+    }
+
+    if (error instanceof ConflictError) {
+      return res.status(409).json({
+        error: 'Conflict',
+        message: error.message,
+      });
+    }
+
+    console.error('User registration error:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    });
+    return res.status(500).json({
+      error: 'Internal server error',
+      message: 'An unexpected error occurred during registration',
+    });
   }
 }
 
@@ -175,17 +290,36 @@ async function registerUser(req, res) {
  *         description: Login successful
  *       401:
  *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
  */
 async function loginUser(req, res) {
-  const { email, password } = req.body;
   try {
-    const user = await login({ email, password });
+    const { email, password } = req.body;
+
+    const user = await authService.authenticateUser(email, password);
+
     res.status(200).json({
       message: 'Login successful',
       user,
     });
   } catch (error) {
-    res.status(401).json({ error: error.message });
+    if (error instanceof UnauthorizedError) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: error.message,
+      });
+    }
+
+    console.error('Login error:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    });
+    return res.status(500).json({
+      error: 'Internal server error',
+      message: 'An unexpected error occurred during login',
+    });
   }
 }
 

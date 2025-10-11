@@ -86,12 +86,8 @@ if (authController) {
   app.use('/auth', authController);
 }
 
-// Import and use guest routes
-import guestRoutes from './routes/guest.js';
-app.use('/guest', guestRoutes);
-
 // Error handling middleware
-app.use((error, req, res, next) => {
+app.use((error, req, res) => {
   console.error('Error:', error);
   res.status(500).json({
     error: 'Internal Server Error',
