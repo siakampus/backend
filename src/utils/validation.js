@@ -29,7 +29,8 @@ export const validateEmail = (email) => {
 };
 
 export const validatePassword = (password) => {
-  return password && password.length >= 8;
+  if (!password || password === '') return false;
+  return password.length >= 8;
 };
 
 export const validateRequiredField = (value, fieldName) => {
@@ -57,6 +58,32 @@ export const validateToken = (token) => {
 };
 
 export const validateGuestRegistrationInput = (data) => {
+  const {
+    email,
+    token,
+    password,
+    confirmPassword,
+    fullName,
+  } = data;
+
+  validateRequiredField(email, 'Email');
+  validateRequiredField(password, 'Password');
+  validateRequiredField(confirmPassword, 'Confirmation password');
+  validateRequiredField(fullName, 'Full name');
+  validateToken(token);
+
+  if (!validateEmail(email)) {
+    throw new ValidationError('Invalid email format');
+  }
+
+  if (!validatePassword(password)) {
+    throw new ValidationError('Password must be at least 8 characters long');
+  }
+
+  validatePasswordMatch(password, confirmPassword);
+};
+
+export const validateRegistrationInput = (data) => {
   const {
     email,
     token,
