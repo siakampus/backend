@@ -115,7 +115,7 @@ echo "================================================"
 echo "POST $BASE_URL/auth/login"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/login \
     -H "Content-Type: application/json" \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
+    -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"captchaToken\":\"dummy_captcha_token\"}")
 HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
 BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
 echo "Response: $BODY"
@@ -132,7 +132,7 @@ echo "================================================"
 echo "POST $BASE_URL/auth/login"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/login \
     -H "Content-Type: application/json" \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"WrongPassword123\"}")
+    -d "{\"email\":\"$EMAIL\",\"password\":\"WrongPassword123\",\"captchaToken\":\"dummy_captcha_token\"}")
 HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
 BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
 echo "Response: $BODY"
@@ -289,4 +289,3 @@ echo "- Created test users: $EMAIL, $NEW_EMAIL"
 echo "- All endpoints have been tested"
 echo "- Check the results above for any failures"
 echo ""
-

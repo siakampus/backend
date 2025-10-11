@@ -412,6 +412,7 @@ describe('Auth API Endpoints', () => {
         .send({
           email: testEmail,
           password: testPassword,
+          captchaToken: 'dummy_captcha_token',
         })
         .expect(200);
 
@@ -428,6 +429,7 @@ describe('Auth API Endpoints', () => {
         .send({
           email: testEmail,
           password: 'WrongPassword123',
+          captchaToken: 'dummy_captcha_token',
         })
         .expect(401);
 
@@ -441,6 +443,7 @@ describe('Auth API Endpoints', () => {
         .send({
           email: 'nonexistent@example.com',
           password: testPassword,
+          captchaToken: 'dummy_captcha_token',
         })
         .expect(401);
 
@@ -460,6 +463,7 @@ describe('Auth API Endpoints', () => {
         .send({
           email: testEmail,
           password: testPassword,
+          captchaToken: 'dummy_captcha_token',
         })
         .expect(401);
 

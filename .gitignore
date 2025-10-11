@@ -15,3 +15,14 @@ README_OLD.md
 README.Docker.md
 .pnpm-store
 prisma/migrations
+/.idea/.gitignore
+/.idea/backend.iml
+/.idea/copilot.data.migration.agent.xml
+/.idea/copilot.data.migration.ask.xml
+/.idea/copilot.data.migration.ask2agent.xml
+/.idea/copilot.data.migration.edit.xml
+/.idea/dataSources.xml
+/.idea/jsLibraryMappings.xml
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/vcs.xml
