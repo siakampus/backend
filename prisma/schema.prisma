@@ -256,6 +256,7 @@ model RegistrationData {
   checkDisclaimer Boolean? @map("check_disclaimer")
 
   addressOrigin    String? @map("address_origin")
+  countryOrigin    String? @map("country_origin")
   provinceOrigin   String? @map("province_origin")
   cityOrigin       String? @map("city_origin")
   postalCodeOrigin String? @map("postal_code_origin")

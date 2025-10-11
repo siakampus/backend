@@ -1,19 +1,34 @@
 #!/bin/bash
 
 # Manual API Testing Script
-# This script tests all authentication endpoints manually using curl
+# This script tests all authentication and data endpoints manually using curl
+#
+# REQUIREMENTS:
+# - curl: Should be pre-installed on most systems.
+# - jq: A command-line JSON processor. Install with `brew install jq` (macOS) or `sudo apt-get install jq` (Debian/Ubuntu).
 
+# --- Configuration ---
 BASE_URL="http://localhost:3000"
 EMAIL="test-$(date +%s)@example.com"  # Unique email using timestamp
 PASSWORD="TestPass123"
 VERIFICATION_CODE=""
+JWT_TOKEN=""
 
+# --- Script Setup ---
 echo "=========================================="
 echo "🧪 Backend SIA API Manual Testing Script"
 echo "=========================================="
 echo ""
 echo "Testing with email: $EMAIL"
 echo ""
+
+# Check for jq
+if ! command -v jq &> /dev/null
+then
+    echo -e "${RED}Error: jq is not installed.${NC}"
+    echo "Please install jq to run this script. (e.g., 'brew install jq' or 'sudo apt-get install jq')"
+    exit 1
+fi
 
 # Colors for output
 GREEN='\033[0;32m'
@@ -32,7 +47,12 @@ print_result() {
 
 # Function to extract verification code from response
 extract_code() {
-    echo "$1" | grep -o '"verificationCode":"[^"]*"' | cut -d'"' -f4
+    echo "$1" | jq -r '.verificationCode // empty'
+}
+
+# Function to extract JWT token from response
+extract_jwt() {
+    echo "$1" | jq -r '.token // empty'
 }
 
 echo "================================================"
@@ -121,13 +141,83 @@ BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
 echo "Response: $BODY"
 if [ "$HTTP_CODE" -eq 200 ]; then
     print_result 0 "Login with correct credentials passed"
+    JWT_TOKEN=$(extract_jwt "$BODY")
+    if [ -n "$JWT_TOKEN" ]; then
+        print_result 0 "JWT Token successfully extracted"
+    else
+        print_result 1 "Failed to extract JWT Token"
+        exit 1
+    fi
 else
     print_result 1 "Login failed (HTTP $HTTP_CODE)"
+    exit 1
 fi
 echo ""
 
 echo "================================================"
-echo "Test 6: Login with Wrong Password (Should Fail)"
+echo "Test 6: Fetch Personal Data (Type 1)"
+echo "================================================"
+echo "GET $BASE_URL/personaldata/1"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/personaldata/1" \
+    -H "Authorization: Bearer $JWT_TOKEN")
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 200 ]; then
+    print_result 0 "Fetch personal data passed"
+else
+    print_result 1 "Fetch personal data failed (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+echo "================================================"
+echo "Test 7: Update Personal Data (Type 1)"
+echo "================================================"
+echo "PUT $BASE_URL/personaldata/1"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PUT "$BASE_URL/personaldata/1" \
+    -H "Authorization: Bearer $JWT_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"addressOrigin": "Jl. Jendral Sudirman No. 123"}')
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 200 ]; then
+    print_result 0 "Update personal data passed"
+else
+    print_result 1 "Update personal data failed (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+echo "================================================"
+echo "Test 8: Upload Document Files (Type 3)"
+echo "================================================"
+echo "PUT $BASE_URL/personaldata/3"
+# Create dummy files for upload
+touch dummy-ktp.pdf
+touch dummy-kk.pdf
+
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PUT "$BASE_URL/personaldata/3" \
+    -H "Authorization: Bearer $JWT_TOKEN" \
+    -F "ktp_file=@dummy-ktp.pdf" \
+    -F "kk_file=@dummy-kk.pdf")
+
+# Clean up dummy files
+rm dummy-ktp.pdf
+rm dummy-kk.pdf
+
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 200 ]; then
+    print_result 0 "File upload passed"
+else
+    print_result 1 "File upload failed (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+
+echo "================================================"
+echo "Test 9: Login with Wrong Password (Should Fail)"
 echo "================================================"
 echo "POST $BASE_URL/auth/login"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/login \
@@ -144,7 +234,7 @@ fi
 echo ""
 
 echo "================================================"
-echo "Test 7: Register with Same Email (Should Fail)"
+echo "Test 10: Register with Same Email (Should Fail)"
 echo "================================================"
 # Need to request verification again for the same email
 EMAIL2="$EMAIL"
@@ -166,7 +256,7 @@ fi
 echo ""
 
 echo "================================================"
-echo "Test 8: Register with All Fields"
+echo "Test 11: Register with All Fields"
 echo "================================================"
 NEW_EMAIL="test-full-$(date +%s)@example.com"
 echo "Creating new user with email: $NEW_EMAIL"
@@ -222,11 +312,11 @@ fi
 echo ""
 
 echo "================================================"
-echo "Test 9: Validation Tests"
+echo "Test 12: Validation Tests"
 echo "================================================"
 
 # Test: Invalid email format
-echo "Test 9.1: Invalid email format (should fail)"
+echo "Test 12.1: Invalid email format (should fail)"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/register \
     -H "Content-Type: application/json" \
     -d "{
@@ -244,7 +334,7 @@ else
 fi
 
 # Test: Short password
-echo "Test 9.2: Short password (should fail)"
+echo "Test 12.2: Short password (should fail)"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/register \
     -H "Content-Type: application/json" \
     -d "{
@@ -262,7 +352,7 @@ else
 fi
 
 # Test: Password mismatch
-echo "Test 9.3: Password mismatch (should fail)"
+echo "Test 12.3: Password mismatch (should fail)"
 RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/auth/register \
     -H "Content-Type: application/json" \
     -d "{
@@ -286,6 +376,6 @@ echo "=========================================="
 echo ""
 echo "Summary:"
 echo "- Created test users: $EMAIL, $NEW_EMAIL"
-echo "- All endpoints have been tested"
+echo "- All endpoints have been tested, including personal data and file uploads."
 echo "- Check the results above for any failures"
 echo ""
