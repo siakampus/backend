@@ -1,5 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
-import './bcrypt-mock-setup.js';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
 import express from 'express';
 import fs from 'fs';
@@ -9,6 +8,10 @@ import personalDataController from '../src/controller/personalDataController.js'
 import prisma from '../src/utils/prisma.js';
 import mongoose from 'mongoose';
 import { File, connectToMongoDB } from '../src/utils/mongodb.js';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /*
  * MongoDB Setup for Testing:
@@ -18,6 +21,8 @@ import { File, connectToMongoDB } from '../src/utils/mongodb.js';
  * Or configure MongoDB with authentication and update MONGODB_URI in .env:
  * MONGODB_URI=mongodb://username:password@localhost:27017/backend-test?authSource=admin
  */
+
+// jest.mock('bcrypt');
 
 const app = express();
 app.use(express.json());
@@ -286,6 +291,45 @@ describe('Personal Data API Endpoints', () => {
 
       expect(response.status).toBe(401);
       expect(response.body).toHaveProperty('error', 'No token provided');
+    });
+  });
+
+  describe('PUT /personaldata/lock', () => {
+    it('should lock personal data', async () => {
+      const response = await request(app)
+        .put('/personaldata/lock')
+        .set('x-test-user-id', testUser.id.toString());
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('message', 'Personal data locked successfully');
+    });
+
+    it('should prevent updating personal data after lock', async () => {
+      await prisma.registration.update({
+        where: { userId: testUser.id },
+        data: { isPersonalDataLocked: false },
+      });
+
+      const preLockResponse = await request(app)
+        .put('/personaldata/1')
+        .set('x-test-user-id', testUser.id.toString())
+        .send({ addressOrigin: 'Address Before Lock' });
+
+      expect(preLockResponse.status).toBe(200);
+
+      const lockResponse = await request(app)
+        .put('/personaldata/lock')
+        .set('x-test-user-id', testUser.id.toString());
+
+      expect(lockResponse.status).toBe(200);
+
+      const postLockResponse = await request(app)
+        .put('/personaldata/1')
+        .set('x-test-user-id', testUser.id.toString())
+        .send({ addressOrigin: 'Address After Lock' });
+
+      expect(postLockResponse.status).toBe(500);
+      expect(postLockResponse.body).toHaveProperty('error', 'Personal data is locked and cannot be edited');
     });
   });
 });

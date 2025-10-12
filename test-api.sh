@@ -370,6 +370,40 @@ else
 fi
 echo ""
 
+echo "================================================"
+echo "Test 7.5: Lock Personal Data"
+echo "================================================"
+echo "PUT $BASE_URL/personaldata/lock"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PUT "$BASE_URL/personaldata/lock" \
+    -H "Authorization: Bearer $JWT_TOKEN")
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 200 ]; then
+    print_result 0 "Lock personal data passed"
+else
+    print_result 1 "Lock personal data failed (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+echo "================================================"
+echo "Test 7.6: Update Personal Data After Lock (Should Fail)"
+echo "================================================"
+echo "PUT $BASE_URL/personaldata/1"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PUT "$BASE_URL/personaldata/1" \
+    -H "Authorization: Bearer $JWT_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"addressOrigin": "New Address After Lock"}')
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 500 ]; then
+    print_result 0 "Update personal data after lock correctly failed"
+else
+    print_result 1 "Update should have failed after lock (got HTTP $HTTP_CODE)"
+fi
+echo ""
+
 echo "=========================================="
 echo "✅ All Manual Tests Completed!"
 echo "=========================================="

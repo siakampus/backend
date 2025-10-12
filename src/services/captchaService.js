@@ -12,7 +12,6 @@ export class CaptchaService {
       throw new Error('CAPTCHA token is required');
     }
 
-    // Skip verification in test mode
     if (process.env.IS_TEST_MODE === 'true') {
       return { success: true };
     }

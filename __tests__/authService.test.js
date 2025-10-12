@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 
-// Build a mock prisma client shape used by AuthService
 const mockPrisma = {
   user: {
     findUnique: jest.fn(),
@@ -22,10 +21,8 @@ const mockPrisma = {
   $transaction: jest.fn(async (fn) => fn(mockPrisma)),
 };
 
-// Mock the prisma module used by AuthService BEFORE importing it
 await jest.unstable_mockModule('../src/utils/prisma.js', () => ({ default: mockPrisma }));
 
-// Now import the AuthService after prisma is mocked
 const { default: authServiceModule, AuthService } = await import('../src/services/authService.js');
 const authService = new AuthService(mockPrisma);
 

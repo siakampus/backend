@@ -1,7 +1,7 @@
 import prisma from '../utils/prisma.js';
 import { connectToMongoDB, File } from '../utils/mongodb.js';
 
-export class UserDataService {
+export class PersonalDataService {
   constructor(prismaClient = prisma) {
     this.prisma = prismaClient;
   }
@@ -104,6 +104,14 @@ export class UserDataService {
     }
 
     const { registrationData } = result;
+
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+    });
+    if (registration.isPersonalDataLocked) {
+      throw new Error('Personal data is locked and cannot be edited');
+    }
+
     const updateData = {};
 
     if (data.nik !== undefined) updateData.nik = data.nik;
@@ -217,6 +225,23 @@ export class UserDataService {
       ktp_file_path: fileDoc.ktp_file_path || null,
     };
   }
+
+  async lockPersonalData(userId) {
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+    });
+
+    if (!registration) {
+      throw new Error('Registration not found');
+    }
+
+    await this.prisma.registration.update({
+      where: { userId },
+      data: { isPersonalDataLocked: true },
+    });
+
+    return { message: 'Personal data locked successfully' };
+  }
 }
 
-export default new UserDataService(prisma);
+export default new PersonalDataService(prisma);

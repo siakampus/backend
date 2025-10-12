@@ -174,6 +174,12 @@ async function updatePersonalData(req, res) {
       if (req.files.ktp_file) {
         updateData.ktp_file_path = req.files.ktp_file[0].path;
       }
+      console.log('Upload files received:', {
+        files: Object.keys(req.files),
+        kk: req.files.kk_file && req.files.kk_file[0] && req.files.kk_file[0].path,
+        ktp: req.files.ktp_file && req.files.ktp_file[0] && req.files.ktp_file[0].path,
+        updateDataPreview: updateData,
+      });
     }
 
     let data;
@@ -204,6 +210,61 @@ async function updatePersonalData(req, res) {
       });
     }
 
+    if (error.message.toLowerCase().includes('locked')) {
+      return res.status(500).json({
+        error: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * @swagger
+ * /personaldata/lock:
+ *   put:
+ *     summary: Lock personal data
+ *     tags: [PersonalData]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Personal data locked successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Registration not found
+ *       500:
+ *         description: Internal server error
+ */
+async function lockPersonalData(req, res) {
+  try {
+    const userId = req.user.id;
+    const result = await personalDataService.lockPersonalData(userId);
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error('Lock personal data error:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    });
+    if (error.message.includes('not found')) {
+      return res.status(404).json({
+        error: 'Registration not found',
+        message: error.message,
+      });
+    }
     return res.status(500).json({
       error: 'Internal server error',
       message: error.message,
@@ -212,6 +273,7 @@ async function updatePersonalData(req, res) {
 }
 
 router.get('/:type', getPersonalData);
+router.put('/lock', lockPersonalData);
 router.put(
   '/:type',
   upload.fields([

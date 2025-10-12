@@ -13,17 +13,15 @@ export async function authenticateJWT(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // The decoded token is the user payload
+    req.user = decoded;
     next();
   } catch (err) {
     return res.status(401).json({ error: 'Token verification failed' });
   }
 }
 
-// Email verification functions
 export async function requestEmailVerification({ email }) {
   try {
-    // Check if email already exists in users table
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
@@ -32,13 +30,8 @@ export async function requestEmailVerification({ email }) {
       throw new Error('Email already registered');
     }
 
-    // Generate 6-digit verification code
     const verificationCode = crypto.randomInt(100000, 999999).toString();
-
-    // Set expiration time (15 minutes from now)
     const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-
-    // Store or update pending registration
     const pendingRegistration = await prisma.pendingRegistration.upsert({
       where: { email },
       update: {
@@ -55,12 +48,10 @@ export async function requestEmailVerification({ email }) {
     });
 
     // TODO: Send verification code via email
-    // For now, we'll return it in response (for development)
     console.log(`Verification code for ${email}: ${verificationCode}`);
 
     return {
       message: 'Verification code sent to your email',
-      // Remove this in production - only for development
       verificationCode:
         process.env.NODE_ENV === 'development' ? verificationCode : undefined,
     };
@@ -87,7 +78,6 @@ export async function verifyEmailCode({ email, code }) {
       throw new Error('Invalid verification code');
     }
 
-    // Mark as verified
     await prisma.pendingRegistration.update({
       where: { email },
       data: { isVerified: true },
