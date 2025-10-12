@@ -113,7 +113,6 @@ export class AuthService {
         },
       });
 
-      // Delete pending registration after successful user creation (if it exists)
       const pendingReg = await tx.pendingRegistration.findUnique({
         where: { email },
       });
@@ -160,8 +159,7 @@ export class AuthService {
       throw new UnauthorizedError('Account is not active');
     }
 
-    // Return user without password
-    const { password: _password, ...userWithoutPassword } = user; // eslint-disable-line no-unused-vars
+    const { password: _password, ...userWithoutPassword } = user;
     return userWithoutPassword;
   }
 }

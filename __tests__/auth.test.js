@@ -4,7 +4,6 @@ import express from 'express';
 import authController from '../src/controller/authcontrollers.js';
 import prisma from '../src/utils/prisma.js';
 
-// Create test app
 const app = express();
 app.use(express.json());
 app.use('/auth', authController);
@@ -14,9 +13,7 @@ describe('Auth API Endpoints', () => {
   const testPassword = 'TestPass123';
   let verificationCode;
 
-  // Clean up after each test
   afterEach(async () => {
-    // Clean up in reverse order
     await prisma.registrationData.deleteMany({ where: { registration: { user: { email: testEmail } } } });
     await prisma.registration.deleteMany({ where: { user: { email: testEmail } } });
     await prisma.pendingRegistration.deleteMany({ where: { email: testEmail } });
@@ -33,13 +30,11 @@ describe('Auth API Endpoints', () => {
       expect(response.body).toHaveProperty('message');
       expect(response.body.message).toContain('Verification code sent');
 
-      // In development, code is returned
       if (process.env.NODE_ENV === 'development' || response.body.verificationCode) {
         verificationCode = response.body.verificationCode;
         expect(verificationCode).toBeDefined();
       }
 
-      // Verify pendingRegistration was created
       const pending = await prisma.pendingRegistration.findUnique({
         where: { email: testEmail },
       });
@@ -50,7 +45,6 @@ describe('Auth API Endpoints', () => {
     });
 
     it('should reject request if email is already registered', async () => {
-      // Create a user first
       await prisma.user.create({
         data: {
           email: testEmail,
@@ -81,7 +75,6 @@ describe('Auth API Endpoints', () => {
 
   describe('POST /auth/verify-code', () => {
     beforeEach(async () => {
-      // Create a pending registration
       const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
       await prisma.pendingRegistration.create({
         data: {
@@ -105,7 +98,6 @@ describe('Auth API Endpoints', () => {
       expect(response.body).toHaveProperty('message');
       expect(response.body.message).toContain('verified successfully');
 
-      // Verify isVerified was updated
       const pending = await prisma.pendingRegistration.findUnique({
         where: { email: testEmail },
       });
@@ -126,11 +118,10 @@ describe('Auth API Endpoints', () => {
     });
 
     it('should reject expired verification code', async () => {
-      // Update to expired code
       await prisma.pendingRegistration.update({
         where: { email: testEmail },
         data: {
-          codeExpiresAt: new Date(Date.now() - 1000), // Expired 1 second ago
+          codeExpiresAt: new Date(Date.now() - 1000),
         },
       });
 
@@ -161,7 +152,6 @@ describe('Auth API Endpoints', () => {
 
   describe('POST /auth/register', () => {
     beforeEach(async () => {
-      // Create a verified pending registration
       const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
       await prisma.pendingRegistration.create({
         data: {
@@ -192,14 +182,12 @@ describe('Auth API Endpoints', () => {
       expect(response.body.data.registration).toHaveProperty('status', 'pending');
       expect(response.body.data.registrationData).toHaveProperty('fullName', 'Test User');
 
-      // Verify user was created in database
       const user = await prisma.user.findUnique({
         where: { email: testEmail },
       });
       expect(user).toBeDefined();
       expect(user.role).toBe('guest');
 
-      // Verify pending registration was deleted
       const pending = await prisma.pendingRegistration.findUnique({
         where: { email: testEmail },
       });
@@ -235,7 +223,6 @@ describe('Auth API Endpoints', () => {
 
       expect(response.body.data.registrationData).toHaveProperty('fullName', 'John Doe');
 
-      // Verify registration data was created with all fields
       const user = await prisma.user.findUnique({
         where: { email: testEmail },
         include: {
@@ -261,7 +248,6 @@ describe('Auth API Endpoints', () => {
           email: testEmail,
           token: '123456',
           password: testPassword,
-          // Missing confirmPassword and fullName
         })
         .expect(400);
 
@@ -317,7 +303,6 @@ describe('Auth API Endpoints', () => {
     });
 
     it('should reject registration with unverified email', async () => {
-      // Update to unverified
       await prisma.pendingRegistration.update({
         where: { email: testEmail },
         data: { isVerified: false },
@@ -383,7 +368,6 @@ describe('Auth API Endpoints', () => {
 
   describe('POST /auth/login', () => {
     beforeEach(async () => {
-      // Create a verified pending registration and register a user
       const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
       await prisma.pendingRegistration.create({
         data: {
@@ -394,7 +378,6 @@ describe('Auth API Endpoints', () => {
         },
       });
 
-      // Register the user
       await request(app)
         .post('/auth/register')
         .send({
@@ -452,7 +435,6 @@ describe('Auth API Endpoints', () => {
     });
 
     it('should reject login for inactive user', async () => {
-      // Update user to inactive
       await prisma.user.update({
         where: { email: testEmail },
         data: { recordStatus: 'inactive' },

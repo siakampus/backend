@@ -305,16 +305,14 @@ async function loginUser(req, res) {
   try {
     const { email, password, captchaToken } = req.body;
 
-    // Verify CAPTCHA token
     await captchaService.verifyToken(captchaToken);
 
     const user = await authService.authenticateUser(email, password);
 
-    // Create JWT token
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
       process.env.JWT_SECRET,
-      { expiresIn: '1h' } // Token expires in 1 hour
+      { expiresIn: '1h' }
     );
 
     res.status(200).json({
@@ -330,7 +328,6 @@ async function loginUser(req, res) {
       });
     }
 
-    // Handle CAPTCHA errors
     if (error.message.includes('CAPTCHA')) {
       return res.status(400).json({
         error: 'Bad request',

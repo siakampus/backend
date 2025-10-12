@@ -220,11 +220,12 @@ model Bill {
 
 // =========== registration ===========
 model Registration {
-  id       Int                @id @default(autoincrement())
-  userId   Int                @unique
-  status   String?
-  isLocked Boolean            @default(false)
-  data     RegistrationData[]
+  id                   Int                @id @default(autoincrement())
+  userId               Int                @unique
+  status               String?
+  isLocked             Boolean            @default(false)
+  isPersonalDataLocked Boolean            @default(false)
+  data                 RegistrationData[]
 
   user User @relation(fields: [userId], references: [id])
 
