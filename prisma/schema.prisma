@@ -57,6 +57,9 @@ model User {
   registrationData RegistrationData?
   registrationDataCreated RegistrationData[] @relation("RegistrationDataCreator")
   registrationDataUpdated RegistrationData[] @relation("RegistrationDataUpdater")
+  
+  // File upload relations
+  uploadedFiles FileMetadata[] @relation("FileUploader")
 
   @@map("users")
 }
@@ -361,14 +364,14 @@ model RegistrationData {
   scholarshipType       String?   @map("scholarship_type")
   scholarshipAmount     Float?    @map("scholarship_amount")
   
-  // Documents Section - MongoDB File IDs
-  photoFileId           String?   @map("photo_file_id")
-  ktpFileId             String?   @map("ktp_file_id")
-  diplomaFileId         String?   @map("diploma_file_id")
-  transcriptFileId      String?   @map("transcript_file_id")
-  certificateFileId     String?   @map("certificate_file_id")
+  // Documents Section - PostgreSQL File IDs
+  photoFileId           Int?      @map("photo_file_id")
+  ktpFileId             Int?      @map("ktp_file_id")
+  diplomaFileId         Int?      @map("diploma_file_id")
+  transcriptFileId      Int?      @map("transcript_file_id")
+  certificateFileId     Int?      @map("certificate_file_id")
   
-  // Additional document files (JSON array of MongoDB file IDs)
+  // Additional document files (JSON array of PostgreSQL file IDs)
   filesSchemaId         String?   @map("files_schema_id")
   
   // System fields
@@ -384,4 +387,23 @@ model RegistrationData {
   updater               User?     @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
 
   @@map("registration_data")
+}
+
+model FileMetadata {
+  id                    Int       @id @default(autoincrement())
+  originalName          String    @map("original_name")
+  filename              String    @unique
+  mimetype              String
+  size                  Int
+  path                  String
+  uploadedBy            Int?      @map("uploaded_by")
+  documentType          String?   @map("document_type")
+  description           String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  
+  // Relations
+  uploader              User?     @relation("FileUploader", fields: [uploadedBy], references: [id])
+
+  @@map("file_metadata")
 }

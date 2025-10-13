@@ -1,65 +1,38 @@
-import { MongoClient } from 'mongodb';
+import { PrismaClient } from '../../generated/prisma/index.js';
 
-// MongoDB connection
-const MONGODB_URI =
-  process.env.MONGODB_URI || 'mongodb://localhost:27017/sia_backend';
-let client;
-let db;
+const prisma = new PrismaClient();
 
-// Initialize MongoDB connection
-export async function connectMongoDB() {
+// Initialize database connection (PostgreSQL via Prisma)
+export async function connectDatabase() {
   try {
-    if (!client) {
-      client = new MongoClient(MONGODB_URI);
-      await client.connect();
-      db = client.db();
-      console.log('📄 Connected to MongoDB for file storage');
-    }
-    return db;
+    await prisma.$connect();
+    console.log('📄 Connected to PostgreSQL for file storage');
+    return true;
   } catch (error) {
-    console.error('MongoDB connection error:', error);
+    console.error('Database connection error:', error);
     throw error;
   }
 }
 
-// Get MongoDB database instance
-export function getMongoDB() {
-  if (!db) {
-    throw new Error('MongoDB not connected. Call connectMongoDB() first.');
-  }
-  return db;
-}
-
 // File metadata operations
 export class FileService {
-  constructor() {
-    this.collection = 'files';
-  }
-
-  // Save file metadata to MongoDB
+  // Save file metadata to PostgreSQL
   async saveFileMetadata(fileData) {
     try {
-      const db = getMongoDB();
-      const filesCollection = db.collection(this.collection);
+      const fileMetadata = await prisma.fileMetadata.create({
+        data: {
+          originalName: fileData.originalName,
+          filename: fileData.filename,
+          mimetype: fileData.mimetype,
+          size: fileData.size,
+          path: fileData.path,
+          uploadedBy: fileData.uploadedBy || null,
+          documentType: fileData.documentType || null,
+          description: fileData.description || null,
+        },
+      });
 
-      const fileMetadata = {
-        originalName: fileData.originalName,
-        filename: fileData.filename,
-        mimetype: fileData.mimetype,
-        size: fileData.size,
-        path: fileData.path,
-        uploadedAt: new Date(),
-        uploadedBy: fileData.uploadedBy || null,
-        documentType: fileData.documentType || null,
-        description: fileData.description || null,
-      };
-
-      const result = await filesCollection.insertOne(fileMetadata);
-
-      return {
-        _id: result.insertedId,
-        ...fileMetadata,
-      };
+      return fileMetadata;
     } catch (error) {
       console.error('Error saving file metadata:', error);
       throw new Error('Failed to save file metadata');
@@ -69,11 +42,14 @@ export class FileService {
   // Get file metadata by ID
   async getFileMetadata(fileId) {
     try {
-      const db = getMongoDB();
-      const filesCollection = db.collection(this.collection);
-
-      const { ObjectId } = await import('mongodb');
-      const file = await filesCollection.findOne({ _id: new ObjectId(fileId) });
+      const file = await prisma.fileMetadata.findUnique({
+        where: { id: parseInt(fileId) },
+        include: {
+          uploader: {
+            select: { id: true, email: true, role: true },
+          },
+        },
+      });
 
       if (!file) {
         throw new Error('File not found');
@@ -89,15 +65,17 @@ export class FileService {
   // Get multiple files by IDs
   async getMultipleFiles(fileIds) {
     try {
-      const db = getMongoDB();
-      const filesCollection = db.collection(this.collection);
+      const numericIds = fileIds.map((id) => parseInt(id));
 
-      const { ObjectId } = await import('mongodb');
-      const objectIds = fileIds.map((id) => new ObjectId(id));
+      const files = await prisma.fileMetadata.findMany({
+        where: { id: { in: numericIds } },
+        include: {
+          uploader: {
+            select: { id: true, email: true, role: true },
+          },
+        },
+      });
 
-      const files = await filesCollection
-        .find({ _id: { $in: objectIds } })
-        .toArray();
       return files;
     } catch (error) {
       console.error('Error getting multiple files:', error);
@@ -108,15 +86,11 @@ export class FileService {
   // Delete file metadata
   async deleteFileMetadata(fileId) {
     try {
-      const db = getMongoDB();
-      const filesCollection = db.collection(this.collection);
-
-      const { ObjectId } = await import('mongodb');
-      const result = await filesCollection.deleteOne({
-        _id: new ObjectId(fileId),
+      const result = await prisma.fileMetadata.delete({
+        where: { id: parseInt(fileId) },
       });
 
-      return result.deletedCount > 0;
+      return result !== null;
     } catch (error) {
       console.error('Error deleting file metadata:', error);
       throw new Error('Failed to delete file metadata');
@@ -126,12 +100,11 @@ export class FileService {
   // Get files by user ID
   async getFilesByUser(userId) {
     try {
-      const db = getMongoDB();
-      const filesCollection = db.collection(this.collection);
+      const files = await prisma.fileMetadata.findMany({
+        where: { uploadedBy: userId },
+        orderBy: { createdAt: 'desc' },
+      });
 
-      const files = await filesCollection
-        .find({ uploadedBy: userId })
-        .toArray();
       return files;
     } catch (error) {
       console.error('Error getting files by user:', error);
