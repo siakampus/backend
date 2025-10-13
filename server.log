@@ -1,0 +1,9 @@
+nohup: ignoring input
+
+> backend_sia@1.0.0 start
+> node src/index.js
+
+🚀 Server running on http://localhost:8000
+📚 API Documentation: http://localhost:8000/api-docs
+❤️  Health Check: http://localhost:8000/health
+🔧 Environment: development

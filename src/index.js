@@ -1,5 +1,4 @@
 import express from 'express';
-import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import { PrismaClient } from '../generated/prisma/index.js';
 
@@ -26,14 +25,13 @@ app.use((req, res, next) => {
   }
 });
 
-// Swagger configuration
+// Swagger configuration with inline API documentation
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
       title: 'Backend SIA API',
-      version: '1.0.0',
-      description: 'API documentation for Backend SIA',
+      version: '2.0.0',
     },
     servers: [
       {
@@ -41,11 +39,1128 @@ const swaggerOptions = {
         description: 'Development server',
       },
     ],
+    components: {
+      securitySchemes: {
+        BearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'Enter JWT token obtained from login endpoint',
+        },
+      },
+      schemas: {
+        User: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            email: { type: 'string', format: 'email' },
+            role: { type: 'string', enum: ['guest', 'student', 'lecturer'] },
+            accountType: {
+              type: 'string',
+              enum: ['guest', 'verified_student', 'full_student'],
+            },
+            isEmailVerified: { type: 'boolean' },
+            isStudentVerified: { type: 'boolean' },
+            personalDataCompleted: { type: 'boolean' },
+            recordStatus: { type: 'string', enum: ['active', 'inactive'] },
+          },
+        },
+        LoginResponse: {
+          type: 'object',
+          properties: {
+            user: { $ref: '#/components/schemas/User' },
+            token: { type: 'string' },
+            expiresIn: { type: 'string' },
+            nextSteps: { type: 'array', items: { type: 'string' } },
+            message: { type: 'string' },
+          },
+        },
+        ErrorResponse: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+          },
+        },
+        RegistrationData: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+            userId: { type: 'integer' },
+            // Personal Information
+            fullName: { type: 'string', nullable: true },
+            nik: { type: 'string', nullable: true },
+            birthPlace: { type: 'string', nullable: true },
+            dateOfBirth: { type: 'string', format: 'date', nullable: true },
+            gender: {
+              type: 'string',
+              enum: ['Male', 'Female'],
+              nullable: true,
+            },
+            motherName: { type: 'string', nullable: true },
+            fatherName: { type: 'string', nullable: true },
+            guardianName: { type: 'string', nullable: true },
+            religion: { type: 'string', nullable: true },
+            citizenship: { type: 'string', nullable: true },
+            maritalStatus: { type: 'string', nullable: true },
+            // Contact Information
+            phoneNumber: { type: 'string', nullable: true },
+            email: { type: 'string', format: 'email', nullable: true },
+            address: { type: 'string', nullable: true },
+            city: { type: 'string', nullable: true },
+            province: { type: 'string', nullable: true },
+            postalCode: { type: 'string', nullable: true },
+            country: { type: 'string', nullable: true },
+            emergencyContactName: { type: 'string', nullable: true },
+            emergencyContactPhone: { type: 'string', nullable: true },
+            // Educational Background
+            highSchoolName: { type: 'string', nullable: true },
+            highSchoolCity: { type: 'string', nullable: true },
+            highSchoolProvince: { type: 'string', nullable: true },
+            graduationYear: { type: 'integer', nullable: true },
+            major: { type: 'string', nullable: true },
+            gpa: { type: 'number', format: 'float', nullable: true },
+            // University Information
+            studentId: { type: 'string', nullable: true },
+            faculty: { type: 'string', nullable: true },
+            program: { type: 'string', nullable: true },
+            semester: { type: 'integer', nullable: true },
+            academicYear: { type: 'string', nullable: true },
+            // Financial Information
+            tuitionFee: { type: 'number', format: 'float', nullable: true },
+            scholarshipType: { type: 'string', nullable: true },
+            scholarshipAmount: {
+              type: 'number',
+              format: 'float',
+              nullable: true,
+            },
+            // Documents - MongoDB File IDs
+            photoFileId: {
+              type: 'string',
+              nullable: true,
+              description: 'MongoDB ID of photo file',
+            },
+            ktpFileId: {
+              type: 'string',
+              nullable: true,
+              description: 'MongoDB ID of KTP file',
+            },
+            diplomaFileId: {
+              type: 'string',
+              nullable: true,
+              description: 'MongoDB ID of diploma file',
+            },
+            transcriptFileId: {
+              type: 'string',
+              nullable: true,
+              description: 'MongoDB ID of transcript file',
+            },
+            certificateFileId: {
+              type: 'string',
+              nullable: true,
+              description: 'MongoDB ID of certificate file',
+            },
+            filesSchemaId: {
+              type: 'string',
+              nullable: true,
+              description: 'JSON array of additional file IDs',
+            },
+            // System fields
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+            createdBy: { type: 'integer', nullable: true },
+            updatedBy: { type: 'integer', nullable: true },
+            recordStatus: { type: 'string', enum: ['active', 'inactive'] },
+          },
+        },
+      },
+    },
+    tags: [
+      {
+        name: 'Authentication',
+        description: 'User authentication and registration endpoints',
+      },
+      {
+        name: 'Guest Registration',
+        description: 'Guest user registration with any email',
+      },
+      {
+        name: 'Student Verification',
+        description: 'Student status verification with university email',
+      },
+      {
+        name: 'Student Profile',
+        description: 'Complete student profile management',
+      },
+      {
+        name: 'Student Registration',
+        description: 'Student registration data management by form sections',
+      },
+      {
+        name: 'File Upload',
+        description: 'Document upload and management for student registration',
+      },
+      {
+        name: 'Protected Routes',
+        description: 'Role-based protected endpoints',
+      },
+      {
+        name: 'System',
+        description: 'System health and monitoring',
+      },
+    ],
+    paths: {
+      '/auth/request-verification': {
+        post: {
+          summary: 'Request email verification code',
+          description:
+            'Send verification code to email for registration process',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      example: 'user@example.com',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Verification code sent successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      email: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Bad request',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/verify-code': {
+        post: {
+          summary: 'Verify email verification code',
+          description: 'Verify the code sent to email address',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'code'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      example: 'user@example.com',
+                    },
+                    code: { type: 'string', example: '123456' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Email verified successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      isVerified: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid verification code',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/register-guest': {
+        post: {
+          summary: 'Register as guest user',
+          description: 'Register with any email address as a guest user',
+          tags: ['Guest Registration'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'password', 'verificationCode'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      example: 'guest@example.com',
+                    },
+                    password: {
+                      type: 'string',
+                      minLength: 6,
+                      example: 'password123',
+                    },
+                    verificationCode: { type: 'string', example: '123456' },
+                    firstName: { type: 'string', example: 'John' },
+                    lastName: { type: 'string', example: 'Doe' },
+                    phoneNumber: { type: 'string', example: '+62123456789' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Guest registration successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      user: { $ref: '#/components/schemas/User' },
+                      message: { type: 'string' },
+                      accountType: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Registration failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/login': {
+        post: {
+          summary: 'Login user',
+          description:
+            'Authenticate user and return JWT token with account information',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'password'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      example: 'user@example.com',
+                    },
+                    password: { type: 'string', example: 'password123' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Login successful',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/LoginResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/request-student-verification': {
+        post: {
+          summary: 'Request student verification',
+          description:
+            'Request student status verification with university email (requires guest account)',
+          tags: ['Student Verification'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['studentId', 'universityEmail'],
+                  properties: {
+                    studentId: {
+                      type: 'string',
+                      description: 'University student ID',
+                      example: 'STU2024001',
+                    },
+                    universityEmail: {
+                      type: 'string',
+                      format: 'email',
+                      description: 'University email address',
+                      example: 'student@university.edu',
+                    },
+                    verificationMethod: {
+                      type: 'string',
+                      enum: ['email', 'manual'],
+                      default: 'email',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Student verification request sent',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      requestId: { type: 'integer' },
+                      message: { type: 'string' },
+                      expiresAt: { type: 'string', format: 'date-time' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Request failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/verify-student': {
+        post: {
+          summary: 'Verify student verification code',
+          description: 'Verify the code sent to university email',
+          tags: ['Student Verification'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['verificationCode'],
+                  properties: {
+                    verificationCode: { type: 'string', example: '654321' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Student verification successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      user: { $ref: '#/components/schemas/User' },
+                      message: { type: 'string' },
+                      studentId: { type: 'string' },
+                      universityEmail: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Verification failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/upgrade-to-student': {
+        post: {
+          summary: 'Upgrade to full student account',
+          description:
+            'Complete student profile and upgrade verified guest to full student',
+          tags: ['Student Profile'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: [
+                    'fullName',
+                    'firstName',
+                    'lastName',
+                    'gender',
+                    'placeOfBirth',
+                    'dateOfBirth',
+                    'phoneNumber',
+                    'programStudy',
+                  ],
+                  properties: {
+                    fullName: { type: 'string', example: 'John Doe' },
+                    firstName: { type: 'string', example: 'John' },
+                    lastName: { type: 'string', example: 'Doe' },
+                    gender: {
+                      type: 'string',
+                      enum: ['male', 'female'],
+                      example: 'male',
+                    },
+                    placeOfBirth: { type: 'string', example: 'Jakarta' },
+                    dateOfBirth: {
+                      type: 'string',
+                      format: 'date',
+                      example: '2000-03-15',
+                    },
+                    phoneNumber: { type: 'string', example: '+62123456789' },
+                    whatsappNumber: { type: 'string', example: '+62123456789' },
+                    programStudy: {
+                      type: 'string',
+                      example: 'Computer Science',
+                    },
+                    faculty: { type: 'string', example: 'Engineering' },
+                    academicYear: { type: 'string', example: '2024' },
+                    semester: { type: 'integer', example: 3 },
+                    nationality: { type: 'string', example: 'Indonesian' },
+                    currentAddress: {
+                      type: 'string',
+                      example: '123 Main St, Jakarta',
+                    },
+                    city: { type: 'string', example: 'Jakarta' },
+                    province: { type: 'string', example: 'DKI Jakarta' },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Account upgraded successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      user: { $ref: '#/components/schemas/User' },
+                      studentProfile: { type: 'object' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Upgrade failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/profile': {
+        get: {
+          summary: 'Get user profile',
+          description: 'Get authenticated user profile information',
+          tags: ['Protected Routes'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'User profile retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      user: { $ref: '#/components/schemas/User' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/student-only': {
+        get: {
+          summary: 'Student-only route',
+          description: 'Access restricted to users with student role',
+          tags: ['Protected Routes'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Student access granted',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      user: { $ref: '#/components/schemas/User' },
+                    },
+                  },
+                },
+              },
+            },
+            403: {
+              description: 'Insufficient permissions',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/lecturer-only': {
+        get: {
+          summary: 'Lecturer-only route',
+          description: 'Access restricted to users with lecturer role',
+          tags: ['Protected Routes'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Lecturer access granted',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      user: { $ref: '#/components/schemas/User' },
+                    },
+                  },
+                },
+              },
+            },
+            403: {
+              description: 'Insufficient permissions',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/refresh-token': {
+        post: {
+          summary: 'Refresh JWT token',
+          description: 'Generate a new JWT token with extended expiration',
+          tags: ['Authentication'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Token refreshed successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      token: { type: 'string' },
+                      expiresIn: { type: 'string' },
+                      user: { $ref: '#/components/schemas/User' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/health': {
+        get: {
+          summary: 'Health check',
+          description: 'Check API and database health status',
+          tags: ['System'],
+          responses: {
+            200: {
+              description: 'System is healthy',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      status: { type: 'string' },
+                      timestamp: { type: 'string' },
+                      database: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'System error',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      status: { type: 'string' },
+                      timestamp: { type: 'string' },
+                      database: { type: 'string' },
+                      error: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/student-registration/section/{sectionId}': {
+        post: {
+          summary: 'Save student registration data by section',
+          description:
+            'Save or update student registration data for a specific form section',
+          tags: ['Student Registration'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'sectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration form section',
+              schema: { type: 'integer' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    fields: {
+                      type: 'object',
+                      description: 'Registration data fields for the section',
+                      example: {
+                        fullName: 'Rizky Amanda',
+                        nik: '3201050705010003',
+                        birthPlace: 'Yogyakarta',
+                        dateOfBirth: '2001-07-05',
+                        gender: 'Female',
+                        motherName: 'Siti Aminah',
+                      },
+                    },
+                  },
+                  required: ['fields'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Registration data saved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: {
+                        type: 'string',
+                        example:
+                          'Student registration data saved successfully.',
+                      },
+                      sectionId: { type: 'integer', example: 1 },
+                      data: { $ref: '#/components/schemas/RegistrationData' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid request data',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized - Invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            500: {
+              description: 'Server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/student-registration/data': {
+        get: {
+          summary: 'Get student registration data',
+          description:
+            'Retrieve all registration data for the authenticated user',
+          tags: ['Student Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Registration data retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: {
+                        type: 'string',
+                        example: 'Registration data retrieved successfully',
+                      },
+                      data: { $ref: '#/components/schemas/RegistrationData' },
+                    },
+                  },
+                },
+              },
+            },
+            404: {
+              description: 'No registration data found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: {
+                        type: 'string',
+                        example: 'No registration data found for this user',
+                      },
+                      data: { type: 'null' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized - Invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            500: {
+              description: 'Server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/files/upload/{documentType}': {
+        post: {
+          summary: 'Upload document file',
+          description:
+            'Upload a single document file (photo, KTP, diploma, transcript, certificate)',
+          tags: ['File Upload'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'documentType',
+              in: 'path',
+              required: true,
+              description: 'Type of document',
+              schema: {
+                type: 'string',
+                enum: ['photo', 'ktp', 'diploma', 'transcript', 'certificate'],
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    file: { type: 'string', format: 'binary' },
+                    description: { type: 'string' },
+                  },
+                  required: ['file'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'File uploaded successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      file: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string' },
+                          originalName: { type: 'string' },
+                          documentType: { type: 'string' },
+                          size: { type: 'integer' },
+                          uploadedAt: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Upload failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/files/upload-multiple': {
+        post: {
+          summary: 'Upload multiple document files',
+          description: 'Upload multiple document files',
+          tags: ['File Upload'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    files: {
+                      type: 'array',
+                      items: { type: 'string', format: 'binary' },
+                    },
+                    description: { type: 'string' },
+                  },
+                  required: ['files'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Files uploaded successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      files: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'string' },
+                            originalName: { type: 'string' },
+                            size: { type: 'integer' },
+                            uploadedAt: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/api/files/{fileId}': {
+        get: {
+          summary: 'View/download file',
+          description: 'Get file content for viewing',
+          tags: ['File Upload'],
+          parameters: [
+            {
+              name: 'fileId',
+              in: 'path',
+              required: true,
+              description: 'MongoDB file ID',
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'File content',
+              content: {
+                'application/octet-stream': {
+                  schema: { type: 'string', format: 'binary' },
+                },
+              },
+            },
+            404: {
+              description: 'File not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          summary: 'Delete file',
+          description: 'Delete uploaded file',
+          tags: ['File Upload'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'fileId',
+              in: 'path',
+              required: true,
+              description: 'MongoDB file ID',
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'File deleted successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
-  apis: ['./src/routes/*.js', './src/controller/*.js'], // paths to files containing OpenAPI definitions
 };
 
-const swaggerSpec = swaggerJsdoc(swaggerOptions);
+// Create Swagger specification object directly
+const swaggerSpec = swaggerOptions.definition;
 
 // Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
@@ -84,6 +1199,12 @@ app.get('/', (req, res) => {
 import authController from './controller/authcontrollers.js';
 if (authController) {
   app.use('/auth', authController);
+}
+
+// Import and use file controllers
+import fileController from './controller/fileController.js';
+if (fileController) {
+  app.use('/api/files', fileController);
 }
 
 // Error handling middleware

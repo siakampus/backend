@@ -52,6 +52,11 @@ model User {
   registrationSettsCreated RegistrationSett[] @relation("RegistrationSettCreator")
   registrationSettsUpdated RegistrationSett[] @relation("RegistrationSettUpdater")
   registrationSettsFeedback RegistrationSett[] @relation("RegistrationSettFeedbackUser")
+  
+  // Registration data relations
+  registrationData RegistrationData?
+  registrationDataCreated RegistrationData[] @relation("RegistrationDataCreator")
+  registrationDataUpdated RegistrationData[] @relation("RegistrationDataUpdater")
 
   @@map("users")
 }
@@ -306,4 +311,77 @@ model PendingRegistration {
   isVerified      Boolean   @default(false) @map("is_verified")
 
   @@map("pending_registrations")
+}
+
+model RegistrationData {
+  id                    Int       @id @default(autoincrement())
+  userId                Int       @unique @map("user_id")
+  
+  // Personal Information Section
+  fullName              String?   @map("full_name")
+  nik                   String?   @map("nik")
+  birthPlace            String?   @map("birth_place")
+  dateOfBirth           DateTime? @map("date_of_birth")
+  gender                String?   @map("gender")
+  motherName            String?   @map("mother_name")
+  fatherName            String?   @map("father_name")
+  guardianName          String?   @map("guardian_name")
+  religion              String?   @map("religion")
+  citizenship           String?   @map("citizenship")
+  maritalStatus         String?   @map("marital_status")
+  
+  // Contact Information Section
+  phoneNumber           String?   @map("phone_number")
+  email                 String?   @map("email")
+  address               String?   @map("address")
+  city                  String?   @map("city")
+  province              String?   @map("province")
+  postalCode            String?   @map("postal_code")
+  country               String?   @map("country")
+  emergencyContactName  String?   @map("emergency_contact_name")
+  emergencyContactPhone String?   @map("emergency_contact_phone")
+  
+  // Educational Background Section
+  highSchoolName        String?   @map("high_school_name")
+  highSchoolCity        String?   @map("high_school_city")
+  highSchoolProvince    String?   @map("high_school_province")
+  graduationYear        Int?      @map("graduation_year")
+  major                 String?   @map("major")
+  gpa                   Float?    @map("gpa")
+  
+  // University Information Section
+  studentId             String?   @map("student_id")
+  faculty               String?   @map("faculty")
+  program               String?   @map("program")
+  semester              Int?      @map("semester")
+  academicYear          String?   @map("academic_year")
+  
+  // Financial Information Section
+  tuitionFee            Float?    @map("tuition_fee")
+  scholarshipType       String?   @map("scholarship_type")
+  scholarshipAmount     Float?    @map("scholarship_amount")
+  
+  // Documents Section - MongoDB File IDs
+  photoFileId           String?   @map("photo_file_id")
+  ktpFileId             String?   @map("ktp_file_id")
+  diplomaFileId         String?   @map("diploma_file_id")
+  transcriptFileId      String?   @map("transcript_file_id")
+  certificateFileId     String?   @map("certificate_file_id")
+  
+  // Additional document files (JSON array of MongoDB file IDs)
+  filesSchemaId         String?   @map("files_schema_id")
+  
+  // System fields
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  createdBy             Int?      @map("created_by")
+  updatedBy             Int?      @map("updated_by")
+  recordStatus          String    @default("active") @map("record_status")
+  
+  // Relations
+  user                  User      @relation(fields: [userId], references: [id])
+  creator               User?     @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
+  updater               User?     @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
+
+  @@map("registration_data")
 }

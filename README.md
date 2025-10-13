@@ -19,6 +19,8 @@ A Node.js backend service built with Express.js, Prisma ORM, and PostgreSQL for 
    docker-compose up --build
    ```
 
+   **Note**: This starts both the application container and the PostgreSQL database.
+
 2. **Access the Container**
 
    ```bash
@@ -46,11 +48,14 @@ A Node.js backend service built with Express.js, Prisma ORM, and PostgreSQL for 
    # Step 2: Generate routes (placeholder for future implementation)
    pnpm gen:routes
 
-   # Step 3: Start database service
+   # Step 3: Check database connection (database should already be running)
    pnpm db:up
 
+   # If database connection fails, run this from your HOST machine (outside container):
+   # docker-compose up -d db
+
    # Step 4: Wait for database to be ready (give it 10-15 seconds)
-   # You can check if it's ready by running: docker-compose logs db
+   # You can check if it's ready by running: docker-compose logs db (from host)
 
    # Step 5: Migrate database
    pnpm db:migrate
@@ -89,7 +94,7 @@ A Node.js backend service built with Express.js, Prisma ORM, and PostgreSQL for 
 | ----------------- | ---------------------------------------- |
 | `pnpm gen:orm`    | Generate Prisma client from schema       |
 | `pnpm gen:routes` | Generate routes (placeholder for future) |
-| `pnpm db:up`      | Start PostgreSQL database service        |
+| `pnpm db:up`      | Check PostgreSQL database connection     |
 | `pnpm db:migrate` | Run database migrations                  |
 | `pnpm db:seed`    | Seed database with initial data          |
 | `pnpm dev`        | Start development server with hot reload |
@@ -101,12 +106,26 @@ A Node.js backend service built with Express.js, Prisma ORM, and PostgreSQL for 
 The project uses these environment variables (already configured in `.env`):
 
 ```env
+# Database Configuration
 DATABASE_URL="postgresql://postgres:password@db:5432/sia_backend"
+
+# Application Configuration
 NODE_ENV="development"
 PORT=8000
+
+# Authentication Configuration
 BETTER_AUTH_SECRET="your-secret-key"
 BETTER_AUTH_URL="http://localhost:8000"
+
+# Email Configuration (for production)
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT=587
+EMAIL_USER="your-email@gmail.com"
+EMAIL_PASS="your-app-password"
+FROM_EMAIL="noreply@sia.com"
 ```
+
+**Note**: In development mode, the system uses Ethereal Email for testing. No email configuration is required for development.
 
 ## 📁 Project Structure
 
@@ -129,28 +148,49 @@ BETTER_AUTH_URL="http://localhost:8000"
 
 ## 🔐 Authentication API
 
-The API supports user registration and authentication with role-based access.
+The API supports a secure two-step email verification registration process with role-based access.
+
+### 📧 Email Verification Registration Flow
+
+**Step 1: Request Email Verification**
+
+```bash
+curl -X POST http://localhost:8000/auth/request-verification \
+  -H "Content-Type: application/json" \
+  -d '{"email": "newuser@example.com"}'
+```
+
+- System sends 6-digit verification code to the provided email
+- Code expires in 15 minutes
+- Check your email inbox for the verification code
+
+**Step 2: Complete Registration with Password and Profile Data**
+
+```bash
+curl -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "newuser@example.com",
+    "verificationCode": "123456",
+    "password": "securePassword123",
+    "role": "student",
+    "userData": {
+      "fullName": "John Doe",
+      "motherName": "Jane Doe",
+      "nik": "1234567890",
+      "phoneNumber": "+1234567890",
+      "gender": "male",
+      "birthPlace": "Jakarta",
+      "dateOfBirth": "1990-01-01"
+    }
+  }'
+```
 
 ### Sample Accounts (Created by seed)
 
 - **Admin**: `admin@sia.com` / `admin123`
 - **Student**: `student@sia.com` / `student123`
 - **Lecturer**: `lecturer@sia.com` / `lecturer123`
-
-### Register New User
-
-```bash
-curl -X POST http://localhost:8000/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "securePassword123",
-    "role": "student"
-  }'
-```
-
-**Supported roles:** `student`, `lecturer`
 
 ### Login User
 
@@ -163,7 +203,9 @@ curl -X POST http://localhost:8000/auth/login \
   }'
 ```
 
-## 📚 API Access Points
+**Supported roles:** `student`, `lecturer`
+
+## 📚 API Endpoints
 
 Once the server is running:
 
@@ -171,6 +213,15 @@ Once the server is running:
 - **Swagger Documentation**: http://localhost:8000/api-docs
 - **Health Check**: http://localhost:8000/health
 - **Database Studio**: http://localhost:5555 (after running `pnpm db:serve`)
+
+### Authentication Endpoints
+
+| Endpoint                     | Method | Description                                     |
+| ---------------------------- | ------ | ----------------------------------------------- |
+| `/auth/request-verification` | POST   | Request email verification code                 |
+| `/auth/verify-code`          | POST   | Verify email code (optional step)               |
+| `/auth/register`             | POST   | Complete registration with password and profile |
+| `/auth/login`                | POST   | User login                                      |
 
 ## 🗃️ Database Schema
 
@@ -269,10 +320,13 @@ pnpm i
 **1. Database Connection Failed**
 
 ```bash
-# Check if database is running
+# Check if database is running (from host machine, not inside container)
 docker-compose ps
 
-# Start database service
+# If database is not running, start it from host machine
+docker-compose up -d db
+
+# Inside container, check database connection
 pnpm db:up
 
 # Wait 10-15 seconds, then retry migrations
@@ -344,7 +398,249 @@ curl -X POST http://localhost:8000/auth/login \
 
 Expected responses should return JSON with success messages and user data.
 
-## 📝 Important Notes
+## � JWT Authentication & Authorization
+
+### Overview
+
+This backend implements comprehensive JWT (JSON Web Token) authentication with role-based authorization using BetterAuth. The system supports email verification, secure password hashing, and role-based access control.
+
+### Authentication Flow
+
+1. **Registration**: Email verification required before account creation
+2. **Login**: Returns JWT token with user data and 24-hour expiration
+3. **Authorization**: Role-based middleware protects specific routes
+4. **Token Refresh**: Extend session without re-authentication
+
+### 🎫 JWT Token Structure
+
+Login successful response includes a JWT token:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "expiresIn": "24h",
+  "user": {
+    "id": "user-uuid",
+    "email": "user@example.com",
+    "role": "student"
+  },
+  "message": "Login successful"
+}
+```
+
+### 🛡️ Protected Routes
+
+#### Authentication Required Routes
+
+- `GET /auth/profile` - Get user profile
+- `POST /auth/refresh-token` - Refresh JWT token
+
+#### Role-Based Authorization Routes
+
+- `GET /auth/student-only` - Students only
+- `GET /auth/lecturer-only` - Lecturers only
+- `GET /auth/student-or-lecturer` - Students or Lecturers
+
+### 📨 API Usage Examples
+
+#### 1. Request Email Verification
+
+```bash
+curl -X POST http://localhost:8000/auth/request-verification \
+  -H "Content-Type: application/json" \
+  -d '{"email": "student@example.com"}'
+```
+
+#### 2. Verify Email Code
+
+```bash
+curl -X POST http://localhost:8000/auth/verify-code \
+  -H "Content-Type: application/json" \
+  -d '{"email": "student@example.com", "code": "123456"}'
+```
+
+#### 3. Register User
+
+```bash
+curl -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "student@example.com",
+    "password": "securepassword123",
+    "role": "student"
+  }'
+```
+
+#### 4. Login
+
+```bash
+curl -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "student@example.com",
+    "password": "securepassword123"
+  }'
+```
+
+#### 5. Access Protected Route
+
+```bash
+# Use the token from login response
+curl -X GET http://localhost:8000/auth/profile \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN_HERE"
+```
+
+#### 6. Test Role-Based Access
+
+```bash
+# Student accessing student-only route (should succeed)
+curl -X GET http://localhost:8000/auth/student-only \
+  -H "Authorization: Bearer STUDENT_JWT_TOKEN"
+
+# Student accessing lecturer-only route (should fail with 403)
+curl -X GET http://localhost:8000/auth/lecturer-only \
+  -H "Authorization: Bearer STUDENT_JWT_TOKEN"
+```
+
+#### 7. Refresh Token
+
+```bash
+curl -X POST http://localhost:8000/auth/refresh-token \
+  -H "Authorization: Bearer YOUR_JWT_TOKEN_HERE"
+```
+
+### 🧪 Testing JWT Authentication
+
+Run the comprehensive test suite:
+
+```bash
+# Inside the container
+node test-jwt-auth.js
+```
+
+This script tests:
+
+- ✅ Registration flow with email verification
+- ✅ Login and JWT token generation
+- ✅ Protected route access with valid tokens
+- ✅ Role-based authorization (403 for insufficient permissions)
+- ✅ Token refresh functionality
+- ✅ Invalid token rejection (401 unauthorized)
+
+### 🔧 JWT Middleware Usage
+
+#### In your route files:
+
+```javascript
+import {
+  authenticateJWT,
+  requireStudent,
+  requireLecturer,
+} from '../middleware/auth.js';
+
+// Protect route with authentication only
+router.get('/protected', authenticateJWT, (req, res) => {
+  res.json({ user: req.user, message: 'Access granted' });
+});
+
+// Protect route with role-based authorization
+router.get('/student-only', authenticateJWT, requireStudent, (req, res) => {
+  res.json({ message: 'Student access granted' });
+});
+
+// Multiple role access
+router.get(
+  '/staff-only',
+  authenticateJWT,
+  requireRole('lecturer', 'admin'),
+  (req, res) => {
+    res.json({ message: 'Staff access granted' });
+  }
+);
+```
+
+### 🔑 Environment Variables
+
+Ensure these are set for JWT functionality:
+
+```env
+# JWT Secret (required for token signing/verification)
+JWT_SECRET=your-super-secret-jwt-key-here
+
+# Base URL for BetterAuth (required)
+BASE_URL=http://localhost:8000
+
+# Database
+DATABASE_URL=postgresql://username:password@localhost:5432/dbname
+
+# Email (for verification)
+EMAIL_USER=your-email@gmail.com
+EMAIL_PASS=your-app-password
+```
+
+### 🚨 Security Features
+
+- **Password Hashing**: bcrypt with salt rounds
+- **JWT Expiration**: 24-hour token lifetime
+- **Role Validation**: Server-side role checking
+- **Email Verification**: Required before registration
+- **Token Verification**: BetterAuth JWT verification
+- **Error Handling**: Comprehensive error responses
+- **CORS Protection**: Configured for development
+
+### 🎯 Role-Based Authorization
+
+The system supports these roles:
+
+- `student` - Basic user access
+- `lecturer` - Educational staff access
+- `admin` - Full system access (if implemented)
+
+Middleware functions available:
+
+- `authenticateJWT` - Verify valid token
+- `requireStudent` - Student role required
+- `requireLecturer` - Lecturer role required
+- `requireStudentOrLecturer` - Either role accepted
+- `requireRole(...roles)` - Custom role requirements
+
+### 📚 **Consolidated API Documentation**
+
+**All API documentation is now centralized in `src/index.js`** for better maintainability:
+
+#### **✅ Features:**
+- **Complete OpenAPI 3.0 Specification** - Comprehensive API documentation
+- **Interactive Swagger UI** - Test endpoints directly in browser  
+- **Inline Documentation** - All endpoint definitions in single file
+- **Schema Definitions** - Reusable components for requests/responses
+- **Authentication Integration** - Bearer token support for protected routes
+- **Organized by Tags** - Grouped by functionality (Auth, Guest Registration, etc.)
+
+#### **📖 Access Documentation:**
+```
+http://localhost:8000/api-docs
+```
+
+#### **🗂️ Documentation Organization:**
+
+| Tag | Description | Endpoints |
+|-----|-------------|-----------|
+| **Authentication** | Basic auth & token management | `/auth/login`, `/auth/refresh-token` |
+| **Guest Registration** | Open registration with any email | `/auth/register-guest` |
+| **Student Verification** | University email verification | `/auth/request-student-verification` |
+| **Student Profile** | Complete student data | `/auth/upgrade-to-student` |
+| **Protected Routes** | Role-based access control | `/auth/profile`, `/auth/student-only` |
+| **System** | Health & monitoring | `/health` |
+
+#### **🔧 Technical Implementation:**
+- **No External Dependencies**: Removed `swagger-jsdoc` dependency
+- **Single Source of Truth**: All documentation in `src/index.js`
+- **Easy Maintenance**: Update docs alongside server configuration
+- **Rich Schema Support**: Complete request/response examples
+- **Security Definitions**: JWT Bearer token authentication
+- 🎯 Role-based endpoint organization
+
+## �📝 Important Notes
 
 - **pnpm Required**: Always install pnpm first with `npm install -g pnpm` then run `pnpm i` before following setup steps
 - **PostgreSQL Control**: The database does NOT auto-start when opening/rebuilding the container
@@ -353,13 +649,16 @@ Expected responses should return JSON with success messages and user data.
 - **Development Mode**: Hot reloading is enabled for efficient development
 - **Security**: Passwords are properly hashed using bcrypt
 - **Role Validation**: Only `student` and `lecturer` roles are accepted during registration
+- **JWT Security**: Tokens expire in 24 hours and must be refreshed
+- **Email Verification**: Required for all new registrations
 
 ## 🤝 Contributing
 
 1. Follow the container setup steps exactly as documented
 2. Make your changes and test thoroughly
 3. Ensure all tests pass and API endpoints work correctly
-4. Submit a pull request with detailed description
+4. Test JWT authentication and authorization flows
+5. Submit a pull request with detailed description
 
 ## 📞 Support
 
@@ -368,4 +667,5 @@ For issues:
 1. Check the troubleshooting section above
 2. Review container and database logs
 3. Ensure all setup steps were followed in order
-4. Contact the development team if issues persist
+4. Test JWT authentication with provided examples
+5. Contact the development team if issues persist

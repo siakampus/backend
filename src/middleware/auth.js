@@ -1,26 +1,17 @@
-import { betterAuth } from 'better-auth';
-import { jwt } from 'better-auth/plugins';
-import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { PrismaClient } from '../../generated/prisma/index.js';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
+import jsonwebtoken from 'jsonwebtoken';
+import {
+  sendVerificationEmail,
+  isValidEmail,
+} from '../services/emailService.js';
 
 const prisma = new PrismaClient();
 
-export const auth = betterAuth({
-  database: prismaAdapter(prisma, { provider: 'postgresql' }),
-  userSchema: {
-    email: { type: 'string', required: true, unique: true },
-    password: { type: 'string', required: true },
-    role: { type: 'string', required: false },
-    created_by: { type: 'number', required: false },
-    updated_by: { type: 'number', required: false },
-    record_status: { type: 'string', required: false },
-    email_token: { type: 'number', required: false },
-  },
-  hashingAlgorithm: 'bcrypt',
-  plugins: [jwt()],
-});
+// JWT secret for token operations
+const JWT_SECRET =
+  process.env.BETTER_AUTH_SECRET || '8SN0LwhSKGPGTTEs45AjvASkHYFiQW4V';
 
 // Updated registration function with email verification
 export async function register({
@@ -134,7 +125,7 @@ export async function register({
   }
 }
 
-// Custom login function
+// Custom login function with JWT
 export async function login({ email, password }) {
   try {
     // Find user by email
@@ -157,35 +148,119 @@ export async function login({ email, password }) {
       throw new Error('Account is not active');
     }
 
-    // Return user without password
+    // Create JWT payload with user data and role
+    const tokenPayload = {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      recordStatus: user.recordStatus,
+    };
+
+    // Generate JWT token using jsonwebtoken directly
+    const token = jsonwebtoken.sign(tokenPayload, JWT_SECRET, {
+      expiresIn: '24h',
+    });
+
+    // Return user data with token
     const { password: _, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return {
+      user: userWithoutPassword,
+      token,
+      expiresIn: '24h',
+      message: 'Login successful',
+    };
   } catch (error) {
     throw new Error(`Login failed: ${error.message}`);
   }
 }
 
+// JWT Authentication Middleware
 export async function authenticateJWT(req, res, next) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
-  const token = authHeader.split(' ')[1];
   try {
-    const user = await auth.verifyToken(token);
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid token' });
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Access token required' });
     }
+
+    const token = authHeader.split(' ')[1];
+
+    // Verify JWT token using jsonwebtoken
+    const payload = jsonwebtoken.verify(token, JWT_SECRET);
+
+    if (!payload) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    // Get fresh user data from database
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        recordStatus: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    if (user.recordStatus !== 'active') {
+      return res.status(401).json({ error: 'Account is not active' });
+    }
+
+    // Add user data to request object
     req.user = user;
+    req.token = payload;
+
     next();
-  } catch (err) {
+  } catch (error) {
+    console.error('JWT Authentication Error:', error);
     return res.status(401).json({ error: 'Token verification failed' });
   }
 }
 
+// Role-based Authorization Middleware
+export function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const userRole = req.user.role;
+
+    if (!allowedRoles.includes(userRole)) {
+      return res.status(403).json({
+        error: 'Insufficient permissions',
+        required: allowedRoles,
+        current: userRole,
+      });
+    }
+
+    next();
+  };
+}
+
+// Specific role middleware functions
+export const requireStudent = requireRole('student');
+export const requireLecturer = requireRole('lecturer');
+export const requireStudentOrLecturer = requireRole('student', 'lecturer');
+
+// Admin check (if you have admin role)
+export const requireAdmin = requireRole('admin');
+
 // Email verification functions
 export async function requestEmailVerification({ email }) {
   try {
+    // Validate email format
+    if (!isValidEmail(email)) {
+      throw new Error('Invalid email format');
+    }
+
     // Check if email already exists in users table
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -217,15 +292,14 @@ export async function requestEmailVerification({ email }) {
       },
     });
 
-    // TODO: Send verification code via email
-    // For now, we'll return it in response (for development)
-    console.log(`Verification code for ${email}: ${verificationCode}`);
+    // Send verification code via email
+    const emailResult = await sendVerificationEmail(email, verificationCode);
 
     return {
-      message: 'Verification code sent to your email',
-      // Remove this in production - only for development
-      verificationCode:
-        process.env.NODE_ENV === 'development' ? verificationCode : undefined,
+      message: 'Verification code sent to your email. Please check your inbox.',
+      emailSent: emailResult.success,
+      // Only show preview URL in development
+      previewUrl: emailResult.previewUrl,
     };
   } catch (error) {
     throw new Error(`Email verification request failed: ${error.message}`);
