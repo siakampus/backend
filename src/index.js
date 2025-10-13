@@ -11,6 +11,9 @@ const PORT = process.env.PORT;
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Serve static files from the "uploads" directory
+app.use('/uploads', express.static('uploads'));
+
 // CORS middleware for development
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -34,6 +37,20 @@ const swaggerOptions = {
       title: 'Backend SIA API',
       version: '2.0.0',
     },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+    },
+    security: [
+      {
+        bearerAuth: [],
+      },
+    ],
     servers: [
       {
         url: `http://localhost:${PORT}`,
@@ -212,9 +229,9 @@ const swaggerOptions = {
     paths: {
       '/auth/request-verification': {
         post: {
-          summary: 'Request email verification OTP',
+          summary: 'Request email verification code',
           description:
-            'Send OTP verification code to email using BetterAuth Email OTP system',
+            'Send verification code to email for registration process',
           tags: ['Authentication'],
           requestBody: {
             required: true,
@@ -236,19 +253,14 @@ const swaggerOptions = {
           },
           responses: {
             200: {
-              description: 'OTP sent successfully via BetterAuth',
+              description: 'Verification code sent successfully',
               content: {
                 'application/json': {
                   schema: {
                     type: 'object',
                     properties: {
                       message: { type: 'string' },
-                      emailSent: { type: 'boolean' },
-                      otpCode: {
-                        type: 'string',
-                        description: 'For testing only',
-                      },
-                      note: { type: 'string' },
+                      email: { type: 'string' },
                     },
                   },
                 },
@@ -267,8 +279,8 @@ const swaggerOptions = {
       },
       '/auth/verify-code': {
         post: {
-          summary: 'Verify email OTP code',
-          description: 'Verify the OTP code sent to email using BetterAuth',
+          summary: 'Verify email verification code',
+          description: 'Verify the code sent to email address',
           tags: ['Authentication'],
           requestBody: {
             required: true,
@@ -283,11 +295,7 @@ const swaggerOptions = {
                       format: 'email',
                       example: 'user@example.com',
                     },
-                    code: {
-                      type: 'string',
-                      example: '123456',
-                      pattern: '^[0-9]{6}$',
-                    },
+                    code: { type: 'string', example: '123456' },
                   },
                 },
               },
@@ -295,15 +303,14 @@ const swaggerOptions = {
           },
           responses: {
             200: {
-              description: 'OTP verified successfully via BetterAuth',
+              description: 'Email verified successfully',
               content: {
                 'application/json': {
                   schema: {
                     type: 'object',
                     properties: {
                       message: { type: 'string' },
-                      verified: { type: 'boolean' },
-                      note: { type: 'string' },
+                      isVerified: { type: 'boolean' },
                     },
                   },
                 },
@@ -363,94 +370,6 @@ const swaggerOptions = {
                       user: { $ref: '#/components/schemas/User' },
                       message: { type: 'string' },
                       accountType: { type: 'string' },
-                    },
-                  },
-                },
-              },
-            },
-            400: {
-              description: 'Registration failed',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-          },
-        },
-      },
-      '/auth/register': {
-        post: {
-          summary: 'Complete user registration',
-          description:
-            'Complete registration with verified email and user data',
-          tags: ['Authentication'],
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  required: ['email', 'verificationCode', 'password', 'role'],
-                  properties: {
-                    email: {
-                      type: 'string',
-                      format: 'email',
-                      example: 'user@example.com',
-                    },
-                    verificationCode: {
-                      type: 'string',
-                      pattern: '^[0-9]{6}$',
-                      example: '123456',
-                    },
-                    password: {
-                      type: 'string',
-                      minLength: 6,
-                      example: 'securePassword123',
-                    },
-                    role: {
-                      type: 'string',
-                      enum: ['student', 'lecturer', 'guest'],
-                      example: 'student',
-                    },
-                    userData: {
-                      type: 'object',
-                      properties: {
-                        fullName: { type: 'string', example: 'John Doe' },
-                        motherName: { type: 'string', example: 'Jane Doe' },
-                        nik: { type: 'string', example: '1234567890123456' },
-                        phoneNumber: {
-                          type: 'string',
-                          example: '+628123456789',
-                        },
-                        gender: {
-                          type: 'string',
-                          enum: ['male', 'female'],
-                          example: 'male',
-                        },
-                        birthPlace: { type: 'string', example: 'Jakarta' },
-                        dateOfBirth: {
-                          type: 'string',
-                          format: 'date',
-                          example: '1990-01-15',
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            200: {
-              description: 'Registration completed successfully',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      message: { type: 'string' },
-                      user: { $ref: '#/components/schemas/User' },
                     },
                   },
                 },
@@ -1258,7 +1177,7 @@ const swaggerOptions = {
   },
 };
 
-// Create complete swagger specification
+// Create Swagger specification object directly
 const swaggerSpec = swaggerOptions.definition;
 
 // Swagger UI
@@ -1294,20 +1213,11 @@ app.get('/', (req, res) => {
   });
 });
 
-// Import and use separated auth controllers
-import loginRegisterController from './controller/loginregistercontrollers.js';
+// Import and use auth controllers
 import authController from './controller/authcontrollers.js';
-
-if (loginRegisterController) {
-  app.use('/auth', loginRegisterController);
-}
-
 if (authController) {
   app.use('/auth', authController);
 }
-
-// BetterAuth integration - handled within the auth system
-// The auth handlers are integrated into the existing auth controller
 
 // Import and use file controllers
 import fileController from './controller/fileController.js';
@@ -1315,17 +1225,17 @@ if (fileController) {
   app.use('/api/files', fileController);
 }
 
+import personalDataController from './controller/personalDataController.js';
+import { authenticateJWT } from './middleware/auth.js';
+app.use('/personaldata', authenticateJWT, personalDataController);
+
+import adminController from './controller/adminController.js';
+app.use('/admin', adminController);
+
+import { errorHandler } from './middleware/errorHandler.js';
+
 // Error handling middleware
-app.use((error, req, res, next) => {
-  console.error('Error:', error);
-  res.status(500).json({
-    error: 'Internal Server Error',
-    message:
-      process.env.NODE_ENV === 'development'
-        ? error.message
-        : 'Something went wrong',
-  });
-});
+app.use(errorHandler);
 
 // Graceful shutdown
 process.on('SIGINT', async () => {

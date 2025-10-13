@@ -7,14 +7,14 @@ import {
   uploadMultiple,
   deleteFile,
 } from '../middleware/fileUpload.js';
-import fileService, { connectDatabase } from '../services/fileService.js';
+import fileService, { connectMongoDB } from '../services/fileService.js';
 import { PrismaClient } from '../../generated/prisma/index.js';
 
 const router = express.Router();
 const prisma = new PrismaClient();
 
 // Initialize MongoDB connection
-connectDatabase().catch(console.error);
+connectMongoDB().catch(console.error);
 
 // Upload single document file
 router.post(
@@ -45,12 +45,12 @@ router.post(
         await prisma.registrationData.upsert({
           where: { userId },
           update: {
-            [fieldName]: req.fileMetadata.id.toString(),
+            [fieldName]: req.fileMetadata._id.toString(),
             updatedBy: userId,
           },
           create: {
             userId,
-            [fieldName]: req.fileMetadata.id.toString(),
+            [fieldName]: req.fileMetadata._id.toString(),
             createdBy: userId,
             updatedBy: userId,
           },
@@ -60,11 +60,11 @@ router.post(
       res.status(200).json({
         message: 'File uploaded successfully',
         file: {
-          id: req.fileMetadata.id,
+          id: req.fileMetadata._id,
           originalName: req.fileMetadata.originalName,
           documentType: documentType,
           size: req.fileMetadata.size,
-          uploadedAt: req.fileMetadata.createdAt,
+          uploadedAt: req.fileMetadata.uploadedAt,
         },
       });
     } catch (error) {
@@ -90,7 +90,7 @@ router.post(
       }
 
       // Save file IDs to filesSchemaId as JSON array
-      const fileIds = req.filesMetadata.map((file) => file.id.toString());
+      const fileIds = req.filesMetadata.map((file) => file._id.toString());
 
       await prisma.registrationData.upsert({
         where: { userId },
@@ -109,10 +109,10 @@ router.post(
       res.status(200).json({
         message: 'Files uploaded successfully',
         files: req.filesMetadata.map((file) => ({
-          id: file.id,
+          id: file._id,
           originalName: file.originalName,
           size: file.size,
-          uploadedAt: file.createdAt,
+          uploadedAt: file.uploadedAt,
         })),
       });
     } catch (error) {
@@ -270,12 +270,12 @@ router.get('/user/files', authenticateJWT, async (req, res) => {
     res.status(200).json({
       message: 'Files retrieved successfully',
       files: files.map((file) => ({
-        id: file.id,
+        id: file._id,
         originalName: file.originalName,
         documentType: file.documentType,
         size: file.size,
         mimetype: file.mimetype,
-        uploadedAt: file.createdAt,
+        uploadedAt: file.uploadedAt,
         description: file.description,
       })),
     });
