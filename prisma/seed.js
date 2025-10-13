@@ -46,11 +46,25 @@ async function main() {
       },
     });
 
+    // Create sample guest user
+    const guestPassword = await bcrypt.hash('guest123', 10);
+    const guest = await prisma.user.upsert({
+      where: { email: 'guest@sia.com' },
+      update: {},
+      create: {
+        email: 'guest@sia.com',
+        password: guestPassword,
+        role: 'guest',
+        recordStatus: 'active',
+      },
+    });
+
     console.log('✅ Seed data created successfully!');
     console.log('📧 Sample accounts:');
     console.log('   Admin: admin@sia.com / admin123');
     console.log('   Student: student@sia.com / student123');
     console.log('   Lecturer: lecturer@sia.com / lecturer123');
+    console.log('   Guest: guest@sia.com / guest123');
   } catch (error) {
     console.error('❌ Error seeding database:', error);
     throw error;

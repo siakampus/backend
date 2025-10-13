@@ -12,6 +12,7 @@ import {
   requestEmailVerification,
   verifyEmailCode,
 } from '../middleware/auth.js';
+import { testEmailConnection } from '../services/emailService.js';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -362,5 +363,22 @@ router.get(
   studentOrLecturerRoute
 );
 router.post('/refresh-token', authenticateJWT, refreshToken);
+
+// Test email connection endpoint
+async function testEmail(req, res) {
+  try {
+    const isConnected = await testEmailConnection();
+    res.status(200).json({
+      success: isConnected,
+      message: isConnected
+        ? 'SMTP connection successful'
+        : 'SMTP connection failed',
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+}
+
+router.get('/test-email', testEmail);
 
 export default router;

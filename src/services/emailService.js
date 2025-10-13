@@ -37,14 +37,17 @@ const emailConfig = {
 const createTransporter = async () => {
   const config = emailConfig[process.env.NODE_ENV] || emailConfig.development;
 
-  if (process.env.NODE_ENV === 'development') {
-    // Create test account for development
-    const testAccount = await nodemailer.createTestAccount();
-    config.auth.user = testAccount.user;
-    config.auth.pass = testAccount.pass;
+  // Use actual credentials from environment variables instead of test accounts
+  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    config.auth.user = process.env.EMAIL_USER;
+    config.auth.pass = process.env.EMAIL_PASS;
+    // Use Gmail SMTP for reliability
+    config.host = 'smtp.gmail.com';
+    config.port = 587;
+    config.secure = false;
   }
 
-  return nodemailer.createTransporter(config);
+  return nodemailer.createTransport(config);
 };
 
 // Send verification email
@@ -104,7 +107,32 @@ export async function sendVerificationEmail(email, verificationCode) {
     };
   } catch (error) {
     console.error('Email sending failed:', error);
+    console.error('Error details:', {
+      code: error.code,
+      command: error.command,
+      response: error.response,
+      responseCode: error.responseCode,
+    });
     throw new Error('Failed to send verification email');
+  }
+}
+
+// Test email connection
+export async function testEmailConnection() {
+  try {
+    const transporter = await createTransporter();
+    await transporter.verify();
+    console.log('✅ SMTP connection verified successfully');
+    return true;
+  } catch (error) {
+    console.error('❌ SMTP connection failed:', error);
+    console.error('Error details:', {
+      code: error.code,
+      command: error.command,
+      response: error.response,
+      responseCode: error.responseCode,
+    });
+    return false;
   }
 }
 
