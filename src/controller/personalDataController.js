@@ -1,6 +1,7 @@
 import express from 'express';
 import personalDataService from '../services/personalDataService.js';
 import upload from '../middleware/upload.js';
+import pdfService from '../services/pdfService.js';
 
 const router = express.Router();
 
@@ -272,6 +273,54 @@ async function lockPersonalData(req, res) {
   }
 }
 
+/**
+ * @swagger
+ * /personaldata/generate-pdf:
+ *   post:
+ *     summary: Generate PDF proof of registration
+ *     tags: [PersonalData]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: PDF generated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 downloadUrl:
+ *                   type: string
+ *                 path:
+ *                   type: string
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Registration not found
+ *       500:
+ *         description: Internal server error
+ */
+async function generatePdf(req, res) {
+  try {
+    const userId = req.user.id;
+    const publicPath = await pdfService.generateParticipantPdf(userId);
+    const downloadUrl = `${req.protocol}://${req.get('host')}/${publicPath}`;
+    return res.status(200).json({
+      message: 'PDF generated successfully',
+      downloadUrl,
+      path: publicPath,
+    });
+  } catch (error) {
+    console.error('Generate PDF error:', error);
+    if (error.code === 'NOT_FOUND') {
+      return res.status(404).json({ error: 'Registration not found' });
+    }
+    return res.status(500).json({ error: 'Internal server error', message: error.message });
+  }
+}
+
 router.get('/:type', getPersonalData);
 router.put('/lock', lockPersonalData);
 router.put(
@@ -282,5 +331,8 @@ router.put(
   ]),
   updatePersonalData
 );
+
+// New route to generate downloadable PDF proof
+router.post('/generate-pdf', generatePdf);
 
 export default router;
