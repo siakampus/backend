@@ -1,16 +1,11 @@
 import express from 'express';
 import jsonwebtoken from 'jsonwebtoken';
-import bcrypt from 'bcrypt';
 import { PrismaClient } from '../../generated/prisma/index.js';
 import {
-  login,
   authenticateJWT,
   requireStudent,
   requireLecturer,
   requireStudentOrLecturer,
-  register,
-  requestEmailVerification,
-  verifyEmailCode,
 } from '../middleware/auth.js';
 import { testEmailConnection } from '../services/emailService.js';
 import authService from '../services/authService.js';
@@ -437,8 +432,7 @@ async function refreshToken(req, res) {
   try {
     const user = req.user;
 
-    const jwtSecret =
-      process.env.BETTER_AUTH_SECRET || '8SN0LwhSKGPGTTEs45AjvASkHYFiQW4V';
+    const jwtSecret = process.env.BETTER_AUTH_SECRET;
     const token = jsonwebtoken.sign(
       {
         userId: user.id,
@@ -446,29 +440,25 @@ async function refreshToken(req, res) {
         role: user.role,
       },
       jwtSecret,
-      {
-        expiresIn: '24h',
-      }
+      { expiresIn: '24h' }
     );
 
-    res.json({
+    res.status(200).json({
+      message: 'Token refreshed successfully',
       token,
-      expiresIn: '24h',
       user: {
         id: user.id,
         email: user.email,
         role: user.role,
       },
-      message: 'Token refreshed successfully',
     });
   } catch (error) {
-    console.error('Token Refresh Error:', error);
+    console.error('Refresh Token Error:', error);
     res.status(500).json({ error: 'Failed to refresh token' });
   }
 }
 
-// Student Registration Data endpoint
-async function saveStudentRegistrationData(req, res) {
+async function testEmail(req, res) {
   try {
     const { sectionId } = req.params;
     const { fields } = req.body;
@@ -516,91 +506,17 @@ async function saveStudentRegistrationData(req, res) {
     }
 
     res.status(200).json({
-      message: 'Student registration data saved successfully.',
-      sectionId: parseInt(sectionId),
-      data: registrationData,
+      success: isConnected,
+      message: isConnected
+        ? 'SMTP connection successful'
+        : 'SMTP connection failed',
     });
   } catch (error) {
-    console.error('Save Registration Data Error:', error);
-
-    // Handle Prisma validation errors
-    if (error.code === 'P2002') {
-      return res.status(409).json({
-        error: 'Registration data already exists for this user',
-        message: 'Use PUT method to update existing registration data',
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to save registration data',
-      message: error.message,
-    });
-  }
-}
-
-// Get Student Registration Data endpoint
-async function getStudentRegistrationData(req, res) {
-  try {
-    const userId = req.user.id;
-
-    const registrationData = await prisma.registrationData.findUnique({
-      where: { userId },
-      include: {
-        user: {
-          select: { id: true, email: true, role: true },
-        },
-      },
-    });
-
-    if (!registrationData) {
-      return res.status(404).json({
-        message: 'No registration data found for this user',
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      message: 'Registration data retrieved successfully',
-      data: registrationData,
-    });
-  } catch (error) {
-    console.error('Get Registration Data Error:', error);
-    res.status(500).json({
-      error: 'Failed to retrieve registration data',
-      message: error.message,
-    });
+    res.status(500).json({ error: error.message });
   }
 }
 
 // Route definitions
-router.post('/request-verification', requestVerification);
-router.post('/verify-code', verifyCode);
-router.post('/register-guest', registerGuestUser);
-router.post('/register', registerUser);
-router.post('/login', loginUser);
-
-// Student verification routes (require authentication) - placeholders
-router.post(
-  '/request-student-verification',
-  authenticateJWT,
-  requestStudentVerificationEndpoint
-);
-router.post('/verify-student', authenticateJWT, verifyStudentEndpoint);
-router.post('/upgrade-to-student', authenticateJWT, upgradeToStudentEndpoint);
-
-// Student Registration Data routes
-router.post(
-  '/student-registration/section/:sectionId',
-  authenticateJWT,
-  saveStudentRegistrationData
-);
-router.get(
-  '/student-registration/data',
-  authenticateJWT,
-  getStudentRegistrationData
-);
-
-// Protected routes
 router.get('/profile', authenticateJWT, getProfile);
 router.get('/student-only', authenticateJWT, requireStudent, studentOnlyRoute);
 router.get(
@@ -616,22 +532,6 @@ router.get(
   studentOrLecturerRoute
 );
 router.post('/refresh-token', authenticateJWT, refreshToken);
-
-// Test email connection endpoint
-async function testEmail(req, res) {
-  try {
-    const isConnected = await testEmailConnection();
-    res.status(200).json({
-      success: isConnected,
-      message: isConnected
-        ? 'SMTP connection successful'
-        : 'SMTP connection failed',
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-}
-
 router.get('/test-email', testEmail);
 
 export default router;

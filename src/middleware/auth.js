@@ -10,9 +10,7 @@ import jsonwebtoken from 'jsonwebtoken';
 const prisma = new PrismaClient();
 
 // JWT secret for token operations
-const JWT_SECRET =
-  process.env.BETTER_AUTH_SECRET || '8SN0LwhSKGPGTTEs45AjvASkHYFiQW4V';
-
+const JWT_SECRET = process.env.BETTER_AUTH_SECRET;
 // Updated registration function with email verification
 export async function register({
   email,
@@ -23,7 +21,7 @@ export async function register({
 }) {
   try {
     // Validate role
-    const validRoles = ['student', 'lecturer'];
+    const validRoles = ['student', 'lecturer', 'guest'];
     if (!validRoles.includes(role)) {
       throw new Error(`Invalid role. Must be one of: ${validRoles.join(', ')}`);
     }
@@ -270,6 +268,16 @@ export async function requestEmailVerification({ email }) {
     // Validate email format
     if (!isValidEmail(email)) {
       throw new Error('Invalid email format');
+    }
+
+    // Testing exception: Allow Gmail accounts for verification testing
+    const isGmailForTesting =
+      email.endsWith('@gmail.com') && process.env.NODE_ENV === 'development';
+
+    if (isGmailForTesting) {
+      console.log(
+        `Testing mode: Allowing Gmail account ${email} for verification`
+      );
     }
 
     // Check if email already exists in users table

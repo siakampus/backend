@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 export async function connectDatabase() {
   try {
     await prisma.$connect();
-    console.log('📄 Connected to PostgreSQL for file storage');
+    console.log('Connected to PostgreSQL for file storage');
     return true;
   } catch (error) {
     console.error('Database connection error:', error);

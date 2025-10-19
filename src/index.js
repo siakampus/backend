@@ -229,9 +229,9 @@ const swaggerOptions = {
     paths: {
       '/auth/request-verification': {
         post: {
-          summary: 'Request email verification code',
+          summary: 'Request email verification OTP',
           description:
-            'Send verification code to email for registration process',
+            'Send OTP verification code to email using BetterAuth Email OTP system',
           tags: ['Authentication'],
           requestBody: {
             required: true,
@@ -253,14 +253,19 @@ const swaggerOptions = {
           },
           responses: {
             200: {
-              description: 'Verification code sent successfully',
+              description: 'OTP sent successfully via BetterAuth',
               content: {
                 'application/json': {
                   schema: {
                     type: 'object',
                     properties: {
                       message: { type: 'string' },
-                      email: { type: 'string' },
+                      emailSent: { type: 'boolean' },
+                      otpCode: {
+                        type: 'string',
+                        description: 'For testing only',
+                      },
+                      note: { type: 'string' },
                     },
                   },
                 },
@@ -279,8 +284,8 @@ const swaggerOptions = {
       },
       '/auth/verify-code': {
         post: {
-          summary: 'Verify email verification code',
-          description: 'Verify the code sent to email address',
+          summary: 'Verify email OTP code',
+          description: 'Verify the OTP code sent to email using BetterAuth',
           tags: ['Authentication'],
           requestBody: {
             required: true,
@@ -295,7 +300,11 @@ const swaggerOptions = {
                       format: 'email',
                       example: 'user@example.com',
                     },
-                    code: { type: 'string', example: '123456' },
+                    code: {
+                      type: 'string',
+                      example: '123456',
+                      pattern: '^[0-9]{6}$',
+                    },
                   },
                 },
               },
@@ -303,14 +312,15 @@ const swaggerOptions = {
           },
           responses: {
             200: {
-              description: 'Email verified successfully',
+              description: 'OTP verified successfully via BetterAuth',
               content: {
                 'application/json': {
                   schema: {
                     type: 'object',
                     properties: {
                       message: { type: 'string' },
-                      isVerified: { type: 'boolean' },
+                      verified: { type: 'boolean' },
+                      note: { type: 'string' },
                     },
                   },
                 },
@@ -370,6 +380,94 @@ const swaggerOptions = {
                       user: { $ref: '#/components/schemas/User' },
                       message: { type: 'string' },
                       accountType: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Registration failed',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/register': {
+        post: {
+          summary: 'Complete user registration',
+          description:
+            'Complete registration with verified email and user data',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'verificationCode', 'password', 'role'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      example: 'user@example.com',
+                    },
+                    verificationCode: {
+                      type: 'string',
+                      pattern: '^[0-9]{6}$',
+                      example: '123456',
+                    },
+                    password: {
+                      type: 'string',
+                      minLength: 6,
+                      example: 'securePassword123',
+                    },
+                    role: {
+                      type: 'string',
+                      enum: ['student', 'lecturer', 'guest'],
+                      example: 'student',
+                    },
+                    userData: {
+                      type: 'object',
+                      properties: {
+                        fullName: { type: 'string', example: 'John Doe' },
+                        motherName: { type: 'string', example: 'Jane Doe' },
+                        nik: { type: 'string', example: '1234567890123456' },
+                        phoneNumber: {
+                          type: 'string',
+                          example: '+628123456789',
+                        },
+                        gender: {
+                          type: 'string',
+                          enum: ['male', 'female'],
+                          example: 'male',
+                        },
+                        birthPlace: { type: 'string', example: 'Jakarta' },
+                        dateOfBirth: {
+                          type: 'string',
+                          format: 'date',
+                          example: '1990-01-15',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Registration completed successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      user: { $ref: '#/components/schemas/User' },
                     },
                   },
                 },
@@ -1177,7 +1275,7 @@ const swaggerOptions = {
   },
 };
 
-// Create Swagger specification object directly
+// Create complete swagger specification
 const swaggerSpec = swaggerOptions.definition;
 
 // Swagger UI
@@ -1213,11 +1311,20 @@ app.get('/', (req, res) => {
   });
 });
 
-// Import and use auth controllers
+// Import and use separated auth controllers
+import loginRegisterController from './controller/loginregistercontrollers.js';
 import authController from './controller/authcontrollers.js';
+
+if (loginRegisterController) {
+  app.use('/auth', loginRegisterController);
+}
+
 if (authController) {
   app.use('/auth', authController);
 }
+
+// BetterAuth integration - handled within the auth system
+// The auth handlers are integrated into the existing auth controller
 
 // Import and use file controllers
 import fileController from './controller/fileController.js';

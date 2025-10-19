@@ -9,45 +9,53 @@ import nodemailer from 'nodemailer';
 // - SMTP_PORT: SMTP server port (production only)
 // - NODE_ENV: Environment (development/production)
 
-// Email configuration
-const emailConfig = {
-  development: {
-    // For development, use Ethereal Email (temporary email testing)
+// Email configuration using environment variables
+const createTransporter = async () => {
+  // Check if SMTP credentials are provided
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    // Production/configured SMTP
+    const config = {
+      host: process.env.SMTP_HOST,
+      port: parseInt(process.env.SMTP_PORT),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    };
+
+    console.log(`Using configured SMTP: ${config.host}:${config.port}`);
+    return nodemailer.createTransporter(config);
+  }
+
+  // Fallback to legacy EMAIL_ variables for backward compatibility
+  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+    const config = {
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: parseInt(process.env.SMTP_PORT) || 587,
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    };
+
+    console.log(`Using legacy email config: ${config.host}:${config.port}`);
+    return nodemailer.createTransporter(config);
+  }
+
+  // Development: Use Ethereal Email for testing
+  console.log('No SMTP credentials found, using Ethereal test email');
+  const testAccount = await nodemailer.createTestAccount();
+  return nodemailer.createTransporter({
     host: 'smtp.ethereal.email',
     port: 587,
     secure: false,
     auth: {
-      user: process.env.EMAIL_USER || 'ethereal.user@ethereal.email',
-      pass: process.env.EMAIL_PASS || 'ethereal.pass',
+      user: testAccount.user,
+      pass: testAccount.pass,
     },
-  },
-  production: {
-    // For production, configure with real SMTP provider
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT) || 587,
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  },
-};
-
-// Create transporter based on environment
-const createTransporter = async () => {
-  const config = emailConfig[process.env.NODE_ENV] || emailConfig.development;
-
-  // Use actual credentials from environment variables instead of test accounts
-  if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    config.auth.user = process.env.EMAIL_USER;
-    config.auth.pass = process.env.EMAIL_PASS;
-    // Use Gmail SMTP for reliability
-    config.host = 'smtp.gmail.com';
-    config.port = 587;
-    config.secure = false;
-  }
-
-  return nodemailer.createTransport(config);
+  });
 };
 
 // Send verification email
@@ -56,7 +64,7 @@ export async function sendVerificationEmail(email, verificationCode) {
     const transporter = await createTransporter();
 
     const mailOptions = {
-      from: process.env.FROM_EMAIL || 'noreply@sia.com',
+      from: process.env.FROM_EMAIL,
       to: email,
       subject: 'Email Verification - SIA Backend',
       html: `
@@ -93,7 +101,7 @@ export async function sendVerificationEmail(email, verificationCode) {
     const info = await transporter.sendMail(mailOptions);
 
     if (process.env.NODE_ENV === 'development') {
-      console.log('📧 Email sent successfully!');
+      console.log('Email sent successfully!');
       console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
     }
 
