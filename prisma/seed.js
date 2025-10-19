@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Starting database seed...');
+  console.log('Starting database seed...');
 
   try {
     // Create admin user
@@ -59,14 +59,14 @@ async function main() {
       },
     });
 
-    console.log('✅ Seed data created successfully!');
-    console.log('📧 Sample accounts:');
+    console.log('Seed data created successfully!');
+    console.log('Sample accounts:');
     console.log('   Admin: admin@sia.com / admin123');
     console.log('   Student: student@sia.com / student123');
     console.log('   Lecturer: lecturer@sia.com / lecturer123');
     console.log('   Guest: guest@sia.com / guest123');
   } catch (error) {
-    console.error('❌ Error seeding database:', error);
+    console.error('Error seeding database:', error);
     throw error;
   }
 }
