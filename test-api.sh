@@ -517,12 +517,7 @@ if [ -n "$ADMIN_TOKEN" ]; then
         print_result 1 "Should have returned 403 for non-admin (got HTTP $HTTP_CODE)"
     fi
     echo ""
-else
-    echo -e "${YELLOW}⚠ Skipping admin tests (no admin token provided)${NC}"
-    echo ""
-fi
 
-if [ -n "$ADMIN_TOKEN" ]; then
     echo "================================================"
     echo "Admin Test 7: Get Personal Data by ID (Admin)"
     echo "================================================"
@@ -645,6 +640,120 @@ if [ -n "$ADMIN_TOKEN" ]; then
         print_result 0 "Non-admin token correctly rejected with 403"
     else
         print_result 1 "Should have returned 403 for non-admin (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 13: Validate Single Registration"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $ADMIN_TOKEN" \
+        -d '{"ids": 1}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response (formatted):"
+    echo "$BODY" | jq '.' 2>/dev/null || echo "$BODY"
+    if [ "$HTTP_CODE" -eq 200 ]; then
+        print_result 0 "Single registration validation completed"
+    elif [ "$HTTP_CODE" -eq 404 ]; then
+        print_result 0 "Registration not found (HTTP 404)"
+    else
+        print_result 1 "Single registration validation failed (HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 14: Validate Multiple Registrations"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $ADMIN_TOKEN" \
+        -d '{"ids": [1, 2, 3]}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response (formatted):"
+    echo "$BODY" | jq '.' 2>/dev/null || echo "$BODY"
+    if [ "$HTTP_CODE" -eq 200 ]; then
+        print_result 0 "Multiple registrations validation completed"
+    elif [ "$HTTP_CODE" -eq 404 ]; then
+        print_result 0 "Registrations not found (HTTP 404)"
+    else
+        print_result 1 "Multiple registrations validation failed (HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 15: Validate Without IDs (Should Fail)"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $ADMIN_TOKEN" \
+        -d '{}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 400 ]; then
+        print_result 0 "Correctly rejected request without IDs (HTTP 400)"
+    else
+        print_result 1 "Should have returned 400 but got HTTP $HTTP_CODE"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 16: Validate Without Token (Should Fail)"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -d '{"ids": 1}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 401 ]; then
+        print_result 0 "Correctly rejected unauthorized request (HTTP 401)"
+    else
+        print_result 1 "Should have returned 401 but got HTTP $HTTP_CODE"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 17: Validate with Non-Admin Token (Should Fail)"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $JWT_TOKEN" \
+        -d '{"ids": 1}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 403 ]; then
+        print_result 0 "Correctly rejected non-admin token (HTTP 403)"
+    else
+        print_result 1 "Should have returned 403 but got HTTP $HTTP_CODE"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 18: Validate Non-Existent Registration"
+    echo "================================================"
+    echo "POST $BASE_URL/admin/registrations/validate"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+        -H "Content-Type: application/json" \
+        -H "Authorization: Bearer $ADMIN_TOKEN" \
+        -d '{"ids": 999999}')
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response (formatted):"
+    echo "$BODY" | jq '.' 2>/dev/null || echo "$BODY"
+    if [ "$HTTP_CODE" -eq 404 ] || [ "$HTTP_CODE" -eq 200 ]; then
+        print_result 0 "Non-existent registration handled (HTTP $HTTP_CODE)"
+    else
+        print_result 1 "Unexpected response (HTTP $HTTP_CODE)"
     fi
     echo ""
 fi

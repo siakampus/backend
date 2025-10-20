@@ -4,6 +4,14 @@ const mockRegistrationService = {
   getStudentRegistrationById: jest.fn(),
 };
 
+const mockValidationService = {
+  validateRegistrations: jest.fn(),
+};
+
+const mockAdminPersonalDataService = {
+  getPersonalDataById: jest.fn(),
+};
+
 const mockAsyncHandler = (fn) => async (req, res, next) => {
   try {
     await fn(req, res, next);
@@ -22,6 +30,14 @@ class MockAppError extends Error {
 
 await jest.unstable_mockModule('../src/services/registrationService.js', () => ({
   default: mockRegistrationService,
+}));
+
+await jest.unstable_mockModule('../src/services/validationService.js', () => ({
+  default: mockValidationService,
+}));
+
+await jest.unstable_mockModule('../src/services/adminPersonalDataService.js', () => ({
+  default: mockAdminPersonalDataService,
 }));
 
 await jest.unstable_mockModule('../src/middleware/errorHandler.js', () => ({
