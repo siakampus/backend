@@ -175,12 +175,6 @@ async function updatePersonalData(req, res) {
       if (req.files.ktp_file) {
         updateData.ktp_file_path = req.files.ktp_file[0].path;
       }
-      console.log('Upload files received:', {
-        files: Object.keys(req.files),
-        kk: req.files.kk_file && req.files.kk_file[0] && req.files.kk_file[0].path,
-        ktp: req.files.ktp_file && req.files.ktp_file[0] && req.files.ktp_file[0].path,
-        updateDataPreview: updateData,
-      });
     }
 
     let data;
@@ -198,12 +192,6 @@ async function updatePersonalData(req, res) {
       data,
     });
   } catch (error) {
-    console.error('Update personal data error:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-    });
-
     if (error.message.includes('not found')) {
       return res.status(404).json({
         error: 'Data not found',
@@ -332,7 +320,6 @@ router.put(
   updatePersonalData
 );
 
-// New route to generate downloadable PDF proof
 router.post('/generate-pdf', generatePdf);
 
 export default router;
