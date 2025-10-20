@@ -12,12 +12,21 @@ const mockAsyncHandler = (fn) => async (req, res, next) => {
   }
 };
 
+class MockAppError extends Error {
+  constructor(message, statusCode) {
+    super(message);
+    this.statusCode = statusCode;
+    this.isOperational = true;
+  }
+}
+
 await jest.unstable_mockModule('../src/services/registrationService.js', () => ({
   default: mockRegistrationService,
 }));
 
 await jest.unstable_mockModule('../src/middleware/errorHandler.js', () => ({
   asyncHandler: mockAsyncHandler,
+  AppError: MockAppError,
 }));
 
 await jest.unstable_mockModule('../src/middleware/auth.js', () => ({

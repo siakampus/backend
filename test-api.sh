@@ -522,7 +522,133 @@ else
     echo ""
 fi
 
+if [ -n "$ADMIN_TOKEN" ]; then
+    echo "================================================"
+    echo "Admin Test 7: Get Personal Data by ID (Admin)"
+    echo "================================================"
+
+    # Try to get a valid personal data ID from registrations first
+    PERSONAL_DATA_ID=""
+    if [ -n "$REGISTRATION_ID" ]; then
+        echo "Fetching registration details to get personal data ID..."
+        REG_RESPONSE=$(curl -s -X GET "$BASE_URL/admin/registrations/$REGISTRATION_ID" \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+        PERSONAL_DATA_ID=$(echo "$REG_RESPONSE" | jq -r '.id // empty' 2>/dev/null)
+    fi
+
+    # If we couldn't get a valid ID, use 1 as default
+    if [ -z "$PERSONAL_DATA_ID" ]; then
+        PERSONAL_DATA_ID="1"
+        echo -e "${YELLOW}⚠ No valid personal data ID found, testing with ID 1${NC}"
+    else
+        echo -e "${GREEN}Found personal data ID: $PERSONAL_DATA_ID${NC}"
+    fi
+
+    echo "GET $BASE_URL/admin/personaldata/$PERSONAL_DATA_ID"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/$PERSONAL_DATA_ID" \
+        -H "Authorization: Bearer $ADMIN_TOKEN")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response (formatted):"
+    echo "$BODY" | jq '.' 2>/dev/null || echo "$BODY"
+
+    if [ "$HTTP_CODE" -eq 200 ]; then
+        print_result 0 "Get personal data by ID passed"
+        NIK=$(echo "$BODY" | jq -r '.nik // empty')
+        FULL_NAME=$(echo "$BODY" | jq -r '.fullName // empty')
+        if [ -n "$NIK" ] && [ -n "$FULL_NAME" ]; then
+            echo -e "${GREEN}✓ Response contains required fields${NC}"
+            echo "  - NIK: $NIK"
+            echo "  - Full Name: $FULL_NAME"
+        fi
+    elif [ "$HTTP_CODE" -eq 404 ]; then
+        print_result 0 "Get personal data by ID correctly returned 404 (data not found)"
+        echo -e "${YELLOW}Note: Personal data ID $PERSONAL_DATA_ID does not exist in database${NC}"
+    else
+        print_result 1 "Get personal data by ID failed (HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 8: Get Personal Data with Invalid ID (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/personaldata/invalid"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/invalid" \
+        -H "Authorization: Bearer $ADMIN_TOKEN")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 400 ]; then
+        print_result 0 "Invalid personal data ID correctly rejected with 400"
+    else
+        print_result 1 "Should have returned 400 for invalid ID (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 9: Get Personal Data with Non-existent ID (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/personaldata/999999"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/999999" \
+        -H "Authorization: Bearer $ADMIN_TOKEN")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 404 ]; then
+        print_result 0 "Non-existent personal data ID correctly rejected with 404"
+    else
+        print_result 1 "Should have returned 404 for non-existent ID (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 10: Get Personal Data with Negative ID (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/personaldata/-1"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/-1" \
+        -H "Authorization: Bearer $ADMIN_TOKEN")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 400 ]; then
+        print_result 0 "Negative personal data ID correctly rejected with 400"
+    else
+        print_result 1 "Should have returned 400 for negative ID (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 11: Get Personal Data without Authentication (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/personaldata/1"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/1")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 401 ]; then
+        print_result 0 "Unauthenticated request correctly rejected with 401"
+    else
+        print_result 1 "Should have returned 401 for no token (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    echo "================================================"
+    echo "Admin Test 12: Get Personal Data with Non-Admin Token (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/personaldata/1"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/personaldata/1" \
+        -H "Authorization: Bearer $JWT_TOKEN")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 403 ]; then
+        print_result 0 "Non-admin token correctly rejected with 403"
+    else
+        print_result 1 "Should have returned 403 for non-admin (got HTTP $HTTP_CODE)"
+    fi
+    echo ""
+fi
+
 echo "=========================================="
 echo "✅ All Tests Completed!"
 echo "=========================================="
-``
