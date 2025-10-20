@@ -107,17 +107,13 @@ import personalDataController from './controller/personalDataController.js';
 import { authenticateJWT } from './middleware/auth.js';
 app.use('/personaldata', authenticateJWT, personalDataController);
 
+import adminController from './controller/adminController.js';
+app.use('/admin', adminController);
+
+import { errorHandler } from './middleware/errorHandler.js';
+
 // Error handling middleware
-app.use((error, req, res) => {
-  console.error('Error:', error);
-  res.status(500).json({
-    error: 'Internal Server Error',
-    message:
-      process.env.NODE_ENV === 'development'
-        ? error.message
-        : 'Something went wrong',
-  });
-});
+app.use(errorHandler);
 
 // Graceful shutdown
 process.on('SIGINT', async () => {

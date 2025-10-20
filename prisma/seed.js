@@ -7,7 +7,6 @@ async function main() {
   console.log('🌱 Starting database seed...');
 
   try {
-    // Create admin user
     const adminPassword = await bcrypt.hash('admin123', 10);
     await prisma.user.upsert({
       where: { email: 'admin@sia.com' },
@@ -20,7 +19,6 @@ async function main() {
       },
     });
 
-    // Create manager user
     const managerPassword = await bcrypt.hash('manager123', 10);
     await prisma.user.upsert({
       where: { email: 'manager@sia.com' },
@@ -33,7 +31,6 @@ async function main() {
       },
     });
 
-    // Create sample student
     const studentPassword = await bcrypt.hash('student123', 10);
     await prisma.user.upsert({
       where: { email: 'student@sia.com' },
@@ -46,7 +43,6 @@ async function main() {
       },
     });
 
-    // Create sample lecturer
     const lecturerPassword = await bcrypt.hash('lecturer123', 10);
     await prisma.user.upsert({
       where: { email: 'lecturer@sia.com' },

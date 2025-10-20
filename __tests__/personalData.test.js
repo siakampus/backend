@@ -3,40 +3,13 @@ import request from 'supertest';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import authController from '../src/controller/authcontrollers.js';
-import personalDataController from '../src/controller/personalDataController.js';
-import prisma from '../src/utils/prisma.js';
 import mongoose from 'mongoose';
-import { File, connectToMongoDB } from '../src/utils/mongodb.js';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/*
- * MongoDB Setup for Testing:
- * To run MongoDB tests, ensure MongoDB is running without authentication:
- * docker run -d -p 27017:27017 --name mongodb-test mongo:latest
- *
- * Or configure MongoDB with authentication and update MONGODB_URI in .env:
- * MONGODB_URI=mongodb://username:password@localhost:27017/backend-test?authSource=admin
- */
-
-// jest.mock('bcrypt');
-
-const app = express();
-app.use(express.json());
-app.use('/uploads', express.static('uploads'));
-app.use('/auth', authController);
-
-app.use('/personaldata', (req, res, next) => {
-  const mockUserId = req.headers['x-test-user-id'];
-  if (!mockUserId) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
-  req.user = { id: parseInt(mockUserId, 10) };
-  next();
-}, personalDataController);
+let authController, personalDataController, prisma, File, connectToMongoDB;
 
 describe('Personal Data API Endpoints', () => {
   const testEmail = `personaldata-test-${Date.now()}@example.com`;
@@ -47,8 +20,30 @@ describe('Personal Data API Endpoints', () => {
   let mongoFileId;
   let uploadedKtpPath;
   let uploadedKkPath;
+  let app;
 
   beforeAll(async () => {
+    authController = (await import('../src/controller/authcontrollers.js')).default;
+    personalDataController = (await import('../src/controller/personalDataController.js')).default;
+    prisma = (await import('../src/utils/prisma.js')).default;
+    const mongoModule = await import('../src/utils/mongodb.js');
+    File = mongoModule.File;
+    connectToMongoDB = mongoModule.connectToMongoDB;
+
+    app = express();
+    app.use(express.json());
+    app.use('/uploads', express.static('uploads'));
+    app.use('/auth', authController);
+
+    app.use('/personaldata', (req, res, next) => {
+      const mockUserId = req.headers['x-test-user-id'];
+      if (!mockUserId) {
+        return res.status(401).json({ error: 'No token provided' });
+      }
+      req.user = { id: parseInt(mockUserId, 10) };
+      next();
+    }, personalDataController);
+
     await connectToMongoDB();
 
     const verifyResponse = await request(app)
