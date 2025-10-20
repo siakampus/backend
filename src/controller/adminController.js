@@ -1,5 +1,6 @@
 import express from 'express';
 import registrationService from '../services/registrationService.js';
+import adminPersonalDataService from '../services/adminPersonalDataService.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roleAuth.js';
@@ -402,6 +403,141 @@ const getStudentRegistrationById = asyncHandler(async (req, res) => {
   res.status(200).json(result);
 });
 
+/**
+ * @swagger
+ * /admin/personaldata/{id}:
+ *   get:
+ *     summary: Get full personal data details of a single student (Admin only)
+ *     description: Retrieve complete personal data information for a specific student by personal data ID. Admin authentication required.
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: Personal Data ID
+ *         example: 1
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved personal data details
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 nik:
+ *                   type: string
+ *                   example: "1234567890123456"
+ *                 fullName:
+ *                   type: string
+ *                   example: "John Doe"
+ *                 lastDiplomaName:
+ *                   type: string
+ *                   example: "High School Diploma"
+ *                 birthPlace:
+ *                   type: string
+ *                   example: "Jakarta"
+ *                 dateOfBirth:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2000-01-15T00:00:00.000Z"
+ *                 gender:
+ *                   type: string
+ *                   example: "male"
+ *                 motherName:
+ *                   type: string
+ *                   example: "Jane Doe"
+ *                 nationality:
+ *                   type: string
+ *                   example: "Indonesian"
+ *                 addressOrigin:
+ *                   type: string
+ *                   example: "Jl. Example No. 123, Jakarta"
+ *                 countryOrigin:
+ *                   type: string
+ *                   example: "Indonesia"
+ *                 registrationId:
+ *                   type: integer
+ *                   example: 5
+ *                 createdAt:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2025-10-15T10:30:00.000Z"
+ *                 updatedAt:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2025-10-18T14:20:00.000Z"
+ *       400:
+ *         description: Bad request - Invalid personal data ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Invalid personal data ID"
+ *       401:
+ *         description: Unauthorized - No token provided or invalid token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "No token provided"
+ *       403:
+ *         description: Forbidden - Admin access required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Admin access required"
+ *       404:
+ *         description: Personal data not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Personal data not found"
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+const getPersonalDataById = asyncHandler(async (req, res) => {
+  const personalDataId = parseInt(req.params.id, 10);
+
+  if (isNaN(personalDataId) || personalDataId <= 0) {
+    const error = new Error('Invalid personal data ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const result = await adminPersonalDataService.getPersonalDataById(personalDataId);
+
+  res.status(200).json(result);
+});
+
 router.get(
   '/registrations',
   authenticateJWT,
@@ -418,5 +554,12 @@ router.get(
   getStudentRegistrationById
 );
 
+router.get(
+  '/personaldata/:id',
+  authenticateJWT,
+  requireAdmin,
+  getPersonalDataById
+);
+
 export default router;
-export { getStudentRegistrations, getStudentRegistrationById };
+export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById };
