@@ -14,7 +14,24 @@ class RegistrationService {
       total,
     });
   }
+
+  async getStudentRegistrationById(registrationId) {
+    const registration = await registrationRepository.findRegistrationById(registrationId);
+
+    if (!registration) {
+      const error = new Error('Registration not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    if (!registration.data || registration.data.length === 0) {
+      const error = new Error('Registration data not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    return registrationMapper.toDetailDTO(registration);
+  }
 }
 
 export default new RegistrationService();
-

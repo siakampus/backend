@@ -53,7 +53,20 @@ class RegistrationRepository {
 
     return await prisma.registration.count({ where });
   }
+
+  async findRegistrationById(registrationId) {
+    return await prisma.registration.findUnique({
+      where: { id: registrationId },
+      include: {
+        data: {
+          orderBy: {
+            createdAt: 'desc',
+          },
+          take: 1,
+        },
+      },
+    });
+  }
 }
 
 export default new RegistrationRepository();
-
