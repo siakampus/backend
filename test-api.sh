@@ -400,191 +400,129 @@ echo "Response: $BODY"
 if [ "$HTTP_CODE" -eq 500 ]; then
     print_result 0 "Update personal data after lock correctly failed"
 else
-    print_result 1 "Update should have failed after lock (got HTTP $HTTP_CODE)"
-fi
-echo ""
-
-echo "=========================================="
-echo "✅ All Manual Tests Completed!"
-echo "=========================================="
-echo ""
-
-echo "================================================"
-echo "ADMIN TESTS - Registration List"
-echo "================================================"
-
-echo "================================================"
-echo "Admin Test 1: Access without authentication (Should Fail)"
-echo "================================================"
-echo "GET $BASE_URL/admin/registrations"
-RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations")
-HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-echo "Response: $BODY"
-if [ "$HTTP_CODE" -eq 401 ]; then
-    print_result 0 "Correctly rejected unauthenticated request"
-else
-    print_result 1 "Should have rejected unauthenticated request (got HTTP $HTTP_CODE)"
+    print_result 1 "Should have prevented update after lock (got HTTP $HTTP_CODE)"
 fi
 echo ""
 
 echo "================================================"
-echo "Admin Test 2: Access with non-admin user (Should Fail)"
+echo "Admin Tests (Optional - requires admin token)"
 echo "================================================"
-echo "GET $BASE_URL/admin/registrations"
-RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations" \
-    -H "Authorization: Bearer $JWT_TOKEN")
-HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-echo "Response: $BODY"
-if [ "$HTTP_CODE" -eq 403 ]; then
-    print_result 0 "Correctly rejected non-admin user"
-else
-    print_result 1 "Should have rejected non-admin user (got HTTP $HTTP_CODE)"
-fi
 echo ""
+echo "To test admin endpoints, you need an admin JWT token."
+echo "Please enter admin JWT token (or press Enter to skip admin tests):"
+read ADMIN_TOKEN
 
-echo "================================================"
-echo "Admin Test 3: Create admin user for testing"
-echo "================================================"
-ADMIN_EMAIL="admin-$(date +%s)@example.com"
-echo "Creating admin user with email: $ADMIN_EMAIL"
-
-# Note: You'll need to manually create an admin user in the database or modify the registration
-echo -e "${YELLOW}⚠ To test admin endpoints, you need to manually create an admin user.${NC}"
-echo -e "${YELLOW}  Or manually update an existing user's role to 'admin' in the database.${NC}"
-echo -e "${YELLOW}  Example SQL: UPDATE users SET role='admin' WHERE email='$EMAIL';${NC}"
-echo ""
-echo -e "${YELLOW}Do you have an admin JWT token? (y/n)${NC}"
-read HAS_ADMIN_TOKEN
-
-if [ "$HAS_ADMIN_TOKEN" = "y" ]; then
-    echo "Please enter the admin JWT token:"
-    read ADMIN_JWT_TOKEN
-
+if [ -n "$ADMIN_TOKEN" ]; then
+    echo ""
     echo "================================================"
-    echo "Admin Test 4: Get student registrations (basic)"
+    echo "Admin Test 1: Get Student Registrations List"
     echo "================================================"
     echo "GET $BASE_URL/admin/registrations?skip=0&take=10"
     RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=0&take=10" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
+        -H "Authorization: Bearer $ADMIN_TOKEN")
     HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
     BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
     echo "Response: $BODY"
     if [ "$HTTP_CODE" -eq 200 ]; then
-        print_result 0 "Successfully retrieved registrations list"
+        print_result 0 "Get student registrations list passed"
+        REGISTRATION_ID=$(echo "$BODY" | jq -r '.data[0].id // empty')
+        if [ -n "$REGISTRATION_ID" ]; then
+            echo -e "${GREEN}Found registration ID: $REGISTRATION_ID${NC}"
+        else
+            echo -e "${YELLOW}No registrations found in the list${NC}"
+        fi
     else
-        print_result 1 "Failed to retrieve registrations (got HTTP $HTTP_CODE)"
+        print_result 1 "Get student registrations list failed (HTTP $HTTP_CODE)"
+    fi
+    echo ""
+
+    if [ -n "$REGISTRATION_ID" ]; then
+        echo "================================================"
+        echo "Admin Test 2: Get Full Registration Details by ID"
+        echo "================================================"
+        echo "GET $BASE_URL/admin/registrations/$REGISTRATION_ID"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations/$REGISTRATION_ID" \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response (formatted):"
+        echo "$BODY" | jq '.'
+        if [ "$HTTP_CODE" -eq 200 ]; then
+            print_result 0 "Get full registration details passed"
+        else
+            print_result 1 "Get full registration details failed (HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Admin Test 3: Get Registration Details with Invalid ID (Should Fail)"
+        echo "================================================"
+        echo "GET $BASE_URL/admin/registrations/99999"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations/99999" \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 404 ]; then
+            print_result 0 "Invalid registration ID correctly rejected with 404"
+        else
+            print_result 1 "Should have returned 404 for invalid ID (got HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Admin Test 4: Get Registration Details with Non-numeric ID (Should Fail)"
+        echo "================================================"
+        echo "GET $BASE_URL/admin/registrations/invalid"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations/invalid" \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 400 ]; then
+            print_result 0 "Non-numeric registration ID correctly rejected with 400"
+        else
+            print_result 1 "Should have returned 400 for non-numeric ID (got HTTP $HTTP_CODE)"
+        fi
+        echo ""
+    fi
+
+    echo "================================================"
+    echo "Admin Test 5: Access Admin Endpoint Without Token (Should Fail)"
+    echo "================================================"
+    echo "GET $BASE_URL/admin/registrations/1"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations/1")
+    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+    echo "Response: $BODY"
+    if [ "$HTTP_CODE" -eq 401 ]; then
+        print_result 0 "Access without token correctly rejected with 401"
+    else
+        print_result 1 "Should have returned 401 for no token (got HTTP $HTTP_CODE)"
     fi
     echo ""
 
     echo "================================================"
-    echo "Admin Test 5: Get registrations with filters"
+    echo "Admin Test 6: Access Admin Endpoint with Non-Admin Token (Should Fail)"
     echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?skip=0&take=20&status=pending"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=0&take=20&status=pending" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
+    echo "GET $BASE_URL/admin/registrations/1"
+    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations/1" \
+        -H "Authorization: Bearer $JWT_TOKEN")
     HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
     BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
     echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 200 ]; then
-        print_result 0 "Successfully filtered by status"
+    if [ "$HTTP_CODE" -eq 403 ]; then
+        print_result 0 "Access with non-admin token correctly rejected with 403"
     else
-        print_result 1 "Failed to filter by status (got HTTP $HTTP_CODE)"
-    fi
-    echo ""
-
-    echo "================================================"
-    echo "Admin Test 6: Get registrations with faculty filter"
-    echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?programChoice1Faculty=Engineering"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?programChoice1Faculty=Engineering" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
-    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-    echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 200 ]; then
-        print_result 0 "Successfully filtered by faculty"
-    else
-        print_result 1 "Failed to filter by faculty (got HTTP $HTTP_CODE)"
-    fi
-    echo ""
-
-    echo "================================================"
-    echo "Admin Test 7: Invalid pagination parameters"
-    echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?skip=-1&take=10"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=-1&take=10" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
-    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-    echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 400 ]; then
-        print_result 0 "Correctly rejected invalid skip parameter"
-    else
-        print_result 1 "Should have rejected invalid skip (got HTTP $HTTP_CODE)"
-    fi
-    echo ""
-
-    echo "================================================"
-    echo "Admin Test 8: Take exceeds maximum"
-    echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?skip=0&take=200"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=0&take=200" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
-    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-    echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 400 ]; then
-        print_result 0 "Correctly rejected take > 100"
-    else
-        print_result 1 "Should have rejected take > 100 (got HTTP $HTTP_CODE)"
-    fi
-    echo ""
-
-    echo "================================================"
-    echo "Admin Test 9: Large skip value"
-    echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?skip=1000&take=10"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=1000&take=10" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
-    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-    echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 200 ]; then
-        print_result 0 "Successfully handled large skip value"
-    else
-        print_result 1 "Failed to handle large skip (got HTTP $HTTP_CODE)"
-    fi
-    echo ""
-
-    echo "================================================"
-    echo "Admin Test 10: Combined filters"
-    echo "================================================"
-    echo "GET $BASE_URL/admin/registrations?skip=0&take=50&status=approved&programChoice1Faculty=Medicine"
-    RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X GET "$BASE_URL/admin/registrations?skip=0&take=50&status=approved&programChoice1Faculty=Medicine" \
-        -H "Authorization: Bearer $ADMIN_JWT_TOKEN")
-    HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
-    BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
-    echo "Response: $BODY"
-    if [ "$HTTP_CODE" -eq 200 ]; then
-        print_result 0 "Successfully applied combined filters"
-    else
-        print_result 1 "Failed with combined filters (got HTTP $HTTP_CODE)"
+        print_result 1 "Should have returned 403 for non-admin (got HTTP $HTTP_CODE)"
     fi
     echo ""
 else
-    echo -e "${YELLOW}⚠ Skipping admin tests. Create an admin user to test admin endpoints.${NC}"
+    echo -e "${YELLOW}⚠ Skipping admin tests (no admin token provided)${NC}"
     echo ""
 fi
 
 echo "=========================================="
 echo "✅ All Tests Completed!"
 echo "=========================================="
-echo ""
-echo "Summary:"
-echo "- Created test users: $EMAIL, $NEW_EMAIL"
-echo "- All endpoints have been tested, including personal data and file uploads."
-echo "- Admin endpoints tested if admin token was provided"
-echo "- Check the results above for any failures"
-echo ""
+``

@@ -171,6 +171,237 @@ const getStudentRegistrations = asyncHandler(async (req, res) => {
   res.status(200).json(result);
 });
 
+/**
+ * @swagger
+ * /admin/registrations/{id}:
+ *   get:
+ *     summary: Get full registration details of a single student (Admin only)
+ *     description: Retrieve complete registration information for a specific student by registration ID. Admin authentication required.
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: Registration ID
+ *         example: 1
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved registration details
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 fullName:
+ *                   type: string
+ *                   example: "John Doe"
+ *                 nik:
+ *                   type: string
+ *                   example: "1234567890123456"
+ *                 birthPlace:
+ *                   type: string
+ *                   example: "Jakarta"
+ *                 dateOfBirth:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2000-01-15T00:00:00.000Z"
+ *                 gender:
+ *                   type: string
+ *                   example: "male"
+ *                 motherName:
+ *                   type: string
+ *                   example: "Jane Doe"
+ *                 nationality:
+ *                   type: string
+ *                   example: "Indonesian"
+ *                 academicTitle:
+ *                   type: string
+ *                   example: "S.Kom"
+ *                 lastDiplomaName:
+ *                   type: string
+ *                   example: "High School Diploma"
+ *                 phoneNumber:
+ *                   type: string
+ *                   example: "+628123456789"
+ *                 whatsappNumber:
+ *                   type: string
+ *                   example: "+628123456789"
+ *                 telegramNumber:
+ *                   type: string
+ *                   example: "+628123456789"
+ *                 telegramUsername:
+ *                   type: string
+ *                   example: "@johndoe"
+ *                 lineNumber:
+ *                   type: string
+ *                   example: "0812345678"
+ *                 lineId:
+ *                   type: string
+ *                   example: "johndoe123"
+ *                 checkDisclaimer:
+ *                   type: boolean
+ *                   example: true
+ *                 addressOrigin:
+ *                   type: string
+ *                   example: "Jl. Example No. 123"
+ *                 countryOrigin:
+ *                   type: string
+ *                   example: "Indonesia"
+ *                 provinceOrigin:
+ *                   type: string
+ *                   example: "DKI Jakarta"
+ *                 cityOrigin:
+ *                   type: string
+ *                   example: "Jakarta Selatan"
+ *                 postalCodeOrigin:
+ *                   type: string
+ *                   example: "12345"
+ *                 schoolProvince:
+ *                   type: string
+ *                   example: "DKI Jakarta"
+ *                 schoolCity:
+ *                   type: string
+ *                   example: "Jakarta Pusat"
+ *                 schoolName:
+ *                   type: string
+ *                   example: "SMA Negeri 1"
+ *                 schoolNameOther:
+ *                   type: string
+ *                   example: null
+ *                 schoolMajor:
+ *                   type: string
+ *                   example: "IPA"
+ *                 schoolDuration:
+ *                   type: string
+ *                   example: "3 years"
+ *                 classType:
+ *                   type: string
+ *                   example: "Regular"
+ *                 schoolYearStart:
+ *                   type: integer
+ *                   example: 2015
+ *                 schoolYearEnd:
+ *                   type: integer
+ *                   example: 2018
+ *                 utbkNumber:
+ *                   type: string
+ *                   example: "1234567890"
+ *                 nisn:
+ *                   type: string
+ *                   example: "0012345678"
+ *                 npsn:
+ *                   type: string
+ *                   example: "12345678"
+ *                 isDisabled:
+ *                   type: boolean
+ *                   example: false
+ *                 disabilityDetail:
+ *                   type: string
+ *                   example: null
+ *                 programChoice1Faculty:
+ *                   type: string
+ *                   example: "Engineering"
+ *                 programChoice1Major:
+ *                   type: string
+ *                   example: "Computer Science"
+ *                 programChoice2Faculty:
+ *                   type: string
+ *                   example: "Science"
+ *                 programChoice2Major:
+ *                   type: string
+ *                   example: "Mathematics"
+ *                 filesSchemaId:
+ *                   type: string
+ *                   example: "abc123-def456-ghi789"
+ *                 feedback:
+ *                   type: string
+ *                   nullable: true
+ *                   example: "Please provide additional documents"
+ *                 createdAt:
+ *                   type: string
+ *                   format: date-time
+ *                   example: "2025-10-15T10:30:00.000Z"
+ *                 status:
+ *                   type: string
+ *                   example: "pending"
+ *                 isLocked:
+ *                   type: boolean
+ *                   example: false
+ *                 isPersonalDataLocked:
+ *                   type: boolean
+ *                   example: false
+ *       400:
+ *         description: Bad request - Invalid registration ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Invalid registration ID"
+ *       401:
+ *         description: Unauthorized - No token provided or invalid token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "No token provided"
+ *       403:
+ *         description: Forbidden - Admin access required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Admin access required"
+ *       404:
+ *         description: Registration not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Registration not found"
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+const getStudentRegistrationById = asyncHandler(async (req, res) => {
+  const registrationId = parseInt(req.params.id, 10);
+
+  if (isNaN(registrationId) || registrationId <= 0) {
+    const error = new Error('Invalid registration ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const result = await registrationService.getStudentRegistrationById(registrationId);
+
+  res.status(200).json(result);
+});
+
 router.get(
   '/registrations',
   authenticateJWT,
@@ -180,5 +411,12 @@ router.get(
   getStudentRegistrations
 );
 
+router.get(
+  '/registrations/:id',
+  authenticateJWT,
+  requireAdmin,
+  getStudentRegistrationById
+);
+
 export default router;
-export { getStudentRegistrations };
+export { getStudentRegistrations, getStudentRegistrationById };
