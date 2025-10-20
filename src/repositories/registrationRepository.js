@@ -67,6 +67,41 @@ class RegistrationRepository {
       },
     });
   }
+
+  async findRegistrationsByIds(ids) {
+    return await prisma.registration.findMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      select: {
+        id: true,
+        isLocked: true,
+        isValidated: true,
+        status: true,
+      },
+    });
+  }
+
+  async updateValidationStatus(id, isValidated) {
+    return await prisma.registration.update({
+      where: { id },
+      data: { isValidated },
+    });
+  }
+
+  async updateMultipleValidationStatus(ids, isValidated) {
+    return await prisma.registration.updateMany({
+      where: {
+        id: {
+          in: ids,
+        },
+        isLocked: true,
+      },
+      data: { isValidated },
+    });
+  }
 }
 
 export default new RegistrationRepository();

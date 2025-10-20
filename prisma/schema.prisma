@@ -225,6 +225,7 @@ model Registration {
   status               String?
   isLocked             Boolean            @default(false)
   isPersonalDataLocked Boolean            @default(false)
+  isValidated          Boolean            @default(false)
   data                 RegistrationData[]
 
   user User @relation(fields: [userId], references: [id])
