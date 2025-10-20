@@ -9,20 +9,33 @@ async function main() {
   try {
     // Create admin user
     const adminPassword = await bcrypt.hash('admin123', 10);
-    const admin = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'admin@sia.com' },
       update: {},
       create: {
         email: 'admin@sia.com',
         password: adminPassword,
-        role: 'lecturer',
+        role: 'admin',
+        recordStatus: 'active',
+      },
+    });
+
+    // Create manager user
+    const managerPassword = await bcrypt.hash('manager123', 10);
+    await prisma.user.upsert({
+      where: { email: 'manager@sia.com' },
+      update: {},
+      create: {
+        email: 'manager@sia.com',
+        password: managerPassword,
+        role: 'manager',
         recordStatus: 'active',
       },
     });
 
     // Create sample student
     const studentPassword = await bcrypt.hash('student123', 10);
-    const student = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'student@sia.com' },
       update: {},
       create: {
@@ -35,7 +48,7 @@ async function main() {
 
     // Create sample lecturer
     const lecturerPassword = await bcrypt.hash('lecturer123', 10);
-    const lecturer = await prisma.user.upsert({
+    await prisma.user.upsert({
       where: { email: 'lecturer@sia.com' },
       update: {},
       create: {
@@ -49,6 +62,7 @@ async function main() {
     console.log('✅ Seed data created successfully!');
     console.log('📧 Sample accounts:');
     console.log('   Admin: admin@sia.com / admin123');
+    console.log('   Manager: manager@sia.com / manager123');
     console.log('   Student: student@sia.com / student123');
     console.log('   Lecturer: lecturer@sia.com / lecturer123');
   } catch (error) {
