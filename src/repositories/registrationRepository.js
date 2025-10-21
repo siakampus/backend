@@ -91,6 +91,36 @@ class RegistrationRepository {
     });
   }
 
+  async findLatestRegistrationDataById(registrationId) {
+    return await prisma.registrationData.findFirst({
+      where: { registrationId },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
+
+  async updateRegistrationDataFeedback(id, feedback, feedbackBy) {
+    return await prisma.registrationData.update({
+      where: { id },
+      data: {
+        feedback,
+        feedbackBy,
+      },
+      select: {
+        id: true,
+        feedback: true,
+        feedbackBy: true,
+        registrationId: true,
+        feedbackUser: {
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+  }
+
   async updateMultipleValidationStatus(ids, isValidated) {
     return await prisma.registration.updateMany({
       where: {

@@ -756,6 +756,89 @@ if [ -n "$ADMIN_TOKEN" ]; then
         print_result 1 "Unexpected response (HTTP $HTTP_CODE)"
     fi
     echo ""
+
+    if [ -n "$REGISTRATION_ID" ]; then
+        echo "================================================"
+        echo "Admin Test 19: Provide Feedback on Registration"
+        echo "================================================"
+        echo "PATCH $BASE_URL/admin/registration/$REGISTRATION_ID/feedback"
+        FEEDBACK_MESSAGE="Please provide additional documents for verification"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH "$BASE_URL/admin/registration/$REGISTRATION_ID/feedback" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d "{\"feedback\":\"$FEEDBACK_MESSAGE\"}")
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response (formatted):"
+        echo "$BODY" | jq '.' 2>/dev/null || echo "$BODY"
+        if [ "$HTTP_CODE" -eq 200 ]; then
+            print_result 0 "Provide feedback passed"
+            FEEDBACK_BY=$(echo "$BODY" | jq -r '.feedbackBy // empty')
+            RETURNED_FEEDBACK=$(echo "$BODY" | jq -r '.feedback // empty')
+            if [ -n "$FEEDBACK_BY" ] && [ -n "$RETURNED_FEEDBACK" ]; then
+                echo -e "${GREEN}✓ Response contains required fields${NC}"
+                echo "  - Feedback: $RETURNED_FEEDBACK"
+                echo "  - Feedback By: $FEEDBACK_BY"
+            fi
+        else
+            print_result 1 "Provide feedback failed (HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Admin Test 20: Provide Feedback Without Feedback Field (Should Fail)"
+        echo "================================================"
+        echo "PATCH $BASE_URL/admin/registration/$REGISTRATION_ID/feedback"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH "$BASE_URL/admin/registration/$REGISTRATION_ID/feedback" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d '{}')
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 400 ]; then
+            print_result 0 "Empty feedback correctly rejected with 400"
+        else
+            print_result 1 "Should have returned 400 for missing feedback (got HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Admin Test 21: Provide Feedback on Non-Existent Registration (Should Fail)"
+        echo "================================================"
+        echo "PATCH $BASE_URL/admin/registration/999999/feedback"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH "$BASE_URL/admin/registration/999999/feedback" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d '{"feedback":"Test feedback"}')
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 404 ]; then
+            print_result 0 "Non-existent registration correctly rejected with 404"
+        else
+            print_result 1 "Should have returned 404 for non-existent registration (got HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Admin Test 22: Provide Feedback Without Admin Token (Should Fail)"
+        echo "================================================"
+        echo "PATCH $BASE_URL/admin/registration/$REGISTRATION_ID/feedback"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH "$BASE_URL/admin/registration/$REGISTRATION_ID/feedback" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $JWT_TOKEN" \
+            -d '{"feedback":"Test feedback"}')
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 403 ]; then
+            print_result 0 "Non-admin token correctly rejected with 403"
+        else
+            print_result 1 "Should have returned 403 for non-admin (got HTTP $HTTP_CODE)"
+        fi
+        echo ""
+    fi
 fi
 
 echo "=========================================="
