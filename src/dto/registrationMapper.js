@@ -86,6 +86,14 @@ class RegistrationMapper {
       isPersonalDataLocked: registration.isPersonalDataLocked,
     };
   }
+
+  toFeedbackDTO(feedbackData) {
+    return {
+      id: feedbackData.id,
+      feedback: feedbackData.feedback,
+      feedbackBy: feedbackData.feedbackBy,
+    };
+  }
 }
 
 export default new RegistrationMapper();

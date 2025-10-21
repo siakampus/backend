@@ -29,21 +29,24 @@ await jest.unstable_mockModule('../src/middleware/roleAuth.js', () => ({
 }));
 
 await jest.unstable_mockModule('../src/services/registrationService.js', () => ({
-  default: {
-    getStudentRegistrations: jest.fn(),
-    getStudentRegistrationById: jest.fn(),
-  },
+  default: jest.fn(),
 }));
 
 await jest.unstable_mockModule('../src/services/adminPersonalDataService.js', () => ({
-  default: {
-    getPersonalDataById: jest.fn(),
-  },
+  default: jest.fn(),
 }));
 
 await jest.unstable_mockModule('../src/middleware/validation.js', () => ({
   validatePagination: jest.fn(),
   validateRegistrationFilters: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/services/adminFeedbackService.js', () => ({
+  default: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/dto/registrationMapper.js', () => ({
+  default: jest.fn(),
 }));
 
 const { validateRegistrations } = await import('../src/controller/adminController.js');

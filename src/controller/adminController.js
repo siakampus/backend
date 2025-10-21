@@ -2,6 +2,8 @@ import express from 'express';
 import registrationService from '../services/registrationService.js';
 import adminPersonalDataService from '../services/adminPersonalDataService.js';
 import validationService from '../services/validationService.js';
+import adminFeedbackService from '../services/adminFeedbackService.js';
+import registrationMapper from '../dto/registrationMapper.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roleAuth.js';
@@ -695,5 +697,139 @@ router.get(
   getPersonalDataById
 );
 
+/**
+ * @swagger
+ * /admin/registration/{id}/feedback:
+ *   patch:
+ *     summary: Provide feedback on a registration (Admin only)
+ *     description: Update the feedback field for a specific registration. The feedbackBy field is automatically derived from the authenticated admin's email. Admin authentication required.
+ *     tags: [Admin]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: Registration ID
+ *         example: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - feedback
+ *             properties:
+ *               feedback:
+ *                 type: string
+ *                 description: Feedback message for the registration
+ *                 example: "Please provide additional documents for verification"
+ *     responses:
+ *       200:
+ *         description: Feedback successfully updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                   example: 1
+ *                 feedback:
+ *                   type: string
+ *                   example: "Please provide additional documents for verification"
+ *                 feedbackBy:
+ *                   type: string
+ *                   example: "admin"
+ *       400:
+ *         description: Bad request - Invalid registration ID or missing feedback
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Feedback is required"
+ *       401:
+ *         description: Unauthorized - No token provided or invalid token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "No token provided"
+ *       403:
+ *         description: Forbidden - Admin access required
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Admin access required"
+ *       404:
+ *         description: Registration not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Registration not found"
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 error:
+ *                   type: string
+ *                   example: "Internal server error"
+ */
+const provideFeedback = asyncHandler(async (req, res) => {
+  const registrationId = parseInt(req.params.id, 10);
+  const { feedback } = req.body;
+
+  if (isNaN(registrationId) || registrationId <= 0) {
+    const error = new Error('Invalid registration ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!feedback || typeof feedback !== 'string' || feedback.trim() === '') {
+    const error = new Error('Feedback is required');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const userEmail = req.user.email;
+
+  const result = await adminFeedbackService.provideFeedback(
+    registrationId,
+    feedback,
+    userEmail
+  );
+
+  const responseData = registrationMapper.toFeedbackDTO(result);
+
+  res.status(200).json(responseData);
+});
+
+router.patch(
+  '/registration/:id/feedback',
+  authenticateJWT,
+  requireAdmin,
+  provideFeedback
+);
+
 export default router;
-export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById, validateRegistrations };
+export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById, validateRegistrations, provideFeedback };

@@ -28,6 +28,27 @@ await jest.unstable_mockModule('../src/middleware/roleAuth.js', () => ({
   requireAdmin: jest.fn(),
 }));
 
+await jest.unstable_mockModule('../src/services/registrationService.js', () => ({
+  default: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/services/validationService.js', () => ({
+  default: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/services/adminFeedbackService.js', () => ({
+  default: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/dto/registrationMapper.js', () => ({
+  default: jest.fn(),
+}));
+
+await jest.unstable_mockModule('../src/middleware/validation.js', () => ({
+  validatePagination: jest.fn(),
+  validateRegistrationFilters: jest.fn(),
+}));
+
 const { getPersonalDataById } = await import('../src/controller/adminController.js');
 
 describe('AdminController - getPersonalDataById', () => {
