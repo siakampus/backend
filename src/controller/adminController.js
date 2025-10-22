@@ -8,6 +8,8 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { requireAdmin } from '../middleware/roleAuth.js';
 import { validatePagination, validateRegistrationFilters } from '../middleware/validation.js';
+import adminRegistrationResultController from './adminRegistrationResultController.js';
+import adminLockController from './adminLockController.js';
 
 const router = express.Router();
 
@@ -830,6 +832,9 @@ router.patch(
   requireAdmin,
   provideFeedback
 );
+router.use('/registrations', adminLockController);
+
+router.use('/registration', adminRegistrationResultController);
 
 export default router;
 export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById, validateRegistrations, provideFeedback };

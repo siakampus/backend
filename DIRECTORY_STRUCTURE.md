@@ -88,7 +88,7 @@ Project ini menggunakan **5-layer architecture** dengan separation of concerns y
 
 ---
 
-### **3. `src/repositories/`** - Data Access Layer ⭐ NEW
+### **3. `src/repositories/`** - Data Access Layer 
 **Fungsi:** Semua interaksi dengan database  
 **Tanggung Jawab:**
 - Query database (Prisma ORM)
@@ -101,7 +101,7 @@ Project ini menggunakan **5-layer architecture** dengan separation of concerns y
 
 ---
 
-### **4. `src/dto/`** - Data Transformation Layer ⭐ NEW
+### **4. `src/dto/`** - Data Transformation Layer 
 **Fungsi:** Transform data antara layers  
 **Tanggung Jawab:**
 - Map database entities → API responses
@@ -145,7 +145,6 @@ Project ini menggunakan **5-layer architecture** dengan separation of concerns y
 
 ### **8. `__tests__/`** - Testing
 **Fungsi:** Unit & integration tests  
-**Coverage:** 89 tests across 8 test suites
 - Controller tests
 - Service tests  
 - Middleware tests
@@ -229,83 +228,15 @@ Controller → Service → Repository → Database
 
 ## 📊 Architecture Benefits
 
-### **1. Maintainability**
-- Mudah mencari & fix bugs
-- Setiap layer punya fokus jelas
-
-### **2. Testability**
-- Setiap layer dapat di-test terpisah
-- Easy mocking & isolation
-
-### **3. Scalability**
-- Mudah menambah fitur baru
-- Reusable components
-
-### **4. Flexibility**
+### **Flexibility**
 - Ganti database? Ubah repository saja
 - Ganti response format? Ubah DTO saja
 - Ganti business rule? Ubah service saja
 
----
-
-## 🆕 New Architecture Components
-
-**Penambahan 2 Layer Baru:**
-
-### **Repository Layer** (`src/repositories/`)
-- Pisahkan database logic dari service
-- Centralized data access
-- Easy switch database/ORM
-
-### **DTO/Mapper Layer** (`src/dto/`)
-- Konsisten response format
-- Expose minimal fields (security)
-- Transform complex data structures
-
----
-
-## 🔧 Tech Stack
-
-- **Backend Framework:** Express.js
-- **Database ORM:** Prisma (PostgreSQL)
-- **NoSQL Database:** MongoDB (file storage)
-- **Authentication:** JWT
-- **Testing:** Jest
-- **Package Manager:** pnpm
-- **Containerization:** Docker
-
----
-
-## 📈 Quality Metrics
-
-- ✅ **89 tests passing** (100% success rate)
-- ✅ **5 architecture layers** (clean separation)
-- ✅ **8 test suites** (comprehensive coverage)
-- ✅ **Centralized error handling**
-- ✅ **Role-based access control**
-- ✅ **Clean code principles**
-
----
-
-## 🚀 Quick Start
-
-```bash
-# Install dependencies
-pnpm install
-
-# Setup database
-npx prisma migrate dev
-
-# Run tests
-npm test
-
-# Start server
-pnpm dev
-```
 
 ---
 
 **Architecture Type:** Layered (N-Tier) Architecture  
 **Pattern:** Repository Pattern + DTO Pattern  
 **Principle:** Separation of Concerns, Single Responsibility  
-**Last Updated:** January 2025
+**Last Updated:** October 2025
