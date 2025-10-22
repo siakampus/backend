@@ -132,6 +132,45 @@ class RegistrationRepository {
       data: { isValidated },
     });
   }
+
+  async findRegistrationForResult(registrationId) {
+    return await prisma.registration.findUnique({
+      where: { id: registrationId },
+      select: {
+        id: true,
+        status: true,
+        isLocked: true,
+        isValidated: true,
+      },
+    });
+  }
+
+  async updateRegistrationStatus(registrationId, status) {
+    return await prisma.registration.update({
+      where: { id: registrationId },
+      data: {
+        status,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+  }
+
+  async lockRegistrations(ids) {
+    const result = await prisma.registration.updateMany({
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+      data: {
+        isLocked: true,
+      },
+    });
+    return result.count;
+  }
 }
 
 export default new RegistrationRepository();

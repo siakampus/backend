@@ -49,6 +49,24 @@ await jest.unstable_mockModule('../src/dto/registrationMapper.js', () => ({
   default: jest.fn(),
 }));
 
+await jest.unstable_mockModule('../src/controller/adminRegistrationResultController.js', () => {
+  const mockRouter = jest.fn();
+  mockRouter.use = jest.fn();
+  mockRouter.get = jest.fn();
+  mockRouter.post = jest.fn();
+  mockRouter.patch = jest.fn();
+  return { default: mockRouter };
+});
+
+await jest.unstable_mockModule('../src/controller/adminLockController.js', () => {
+  const mockRouter = jest.fn();
+  mockRouter.use = jest.fn();
+  mockRouter.get = jest.fn();
+  mockRouter.post = jest.fn();
+  mockRouter.patch = jest.fn();
+  return { default: mockRouter };
+});
+
 const { validateRegistrations } = await import('../src/controller/adminController.js');
 
 describe('AdminController - validateRegistrations', () => {

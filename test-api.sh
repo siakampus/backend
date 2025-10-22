@@ -841,6 +841,198 @@ if [ -n "$ADMIN_TOKEN" ]; then
     fi
 fi
 
+if [ -n "$ADMIN_TOKEN" ] && [ -n "$REGISTRATION_ID" ]; then
+    echo "================================================"
+    echo "Test: User Lock Registration (Student Side)"
+    echo "================================================"
+    echo "Note: Registration lock should be done by the student/user, not admin"
+    echo "Checking if registration $REGISTRATION_ID is already locked by user..."
+
+    # Check registration status
+    REG_STATUS=$(curl -s -X GET "$BASE_URL/admin/registrations/$REGISTRATION_ID" \
+        -H "Authorization: Bearer $ADMIN_TOKEN")
+    IS_LOCKED=$(echo "$REG_STATUS" | jq -r '.isLocked // false')
+
+    if [ "$IS_LOCKED" = "true" ]; then
+        echo -e "${GREEN}✓ Registration is already locked by user${NC}"
+    else
+        echo -e "${YELLOW}⚠ Registration is NOT locked yet${NC}"
+        echo -e "${YELLOW}  Student needs to lock their registration first via their endpoint${NC}"
+        echo -e "${YELLOW}  Expected flow: Student locks → Admin validates → Admin sets result${NC}"
+        echo ""
+        echo "Skipping result tests as registration is not locked..."
+        echo "Please ensure student locks their registration first."
+    fi
+    echo ""
+
+    # Only proceed if registration is locked
+    if [ "$IS_LOCKED" = "true" ]; then
+        echo "================================================"
+        echo "Test: Admin Validate Registration"
+        echo "================================================"
+        echo "Admin validating registration $REGISTRATION_ID..."
+
+        VALIDATE_RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X POST $BASE_URL/admin/registrations/validate \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d "{\"ids\":[$REGISTRATION_ID]}")
+        VALIDATE_HTTP_CODE=$(echo "$VALIDATE_RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        VALIDATE_BODY=$(echo "$VALIDATE_RESPONSE" | sed '/HTTP_CODE/d')
+
+        if [ "$VALIDATE_HTTP_CODE" -eq 200 ]; then
+            echo -e "${GREEN}✓ Registration validated successfully by admin${NC}"
+            echo "Response: $VALIDATE_BODY"
+        else
+            echo -e "${YELLOW}⚠ Validate response (HTTP $VALIDATE_HTTP_CODE): $VALIDATE_BODY${NC}"
+        fi
+        echo ""
+
+        echo "================================================"
+        echo "Test: Admin Set Registration Result - ACCEPTED"
+        echo "================================================"
+        echo "PATCH $BASE_URL/admin/registration/$REGISTRATION_ID/result"
+        RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH $BASE_URL/admin/registration/$REGISTRATION_ID/result \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            -d "{\"isAccepted\":true}")
+        HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+        BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+        echo "Response: $BODY"
+        if [ "$HTTP_CODE" -eq 200 ]; then
+            print_result 0 "Admin set registration result to ACCEPTED passed"
+            STATUS=$(echo "$BODY" | jq -r '.data.status // empty')
+            if [ "$STATUS" = "ACCEPTED" ]; then
+                echo -e "${GREEN}✓ Status correctly set to ACCEPTED${NC}"
+            fi
+        elif [ "$HTTP_CODE" -eq 400 ]; then
+            ERROR_MSG=$(echo "$BODY" | jq -r '.message // .error // empty')
+            echo -e "${YELLOW}⚠ Error: $ERROR_MSG${NC}"
+            print_result 1 "Admin set registration result to ACCEPTED failed (HTTP $HTTP_CODE)"
+        else
+            print_result 1 "Admin set registration result to ACCEPTED failed (HTTP $HTTP_CODE)"
+        fi
+        echo ""
+
+        # Get another registration ID for REJECTED test
+        SECOND_REG_ID=""
+        REG_LIST=$(curl -s -X GET "$BASE_URL/admin/registrations?skip=1&take=1" \
+            -H "Authorization: Bearer $ADMIN_TOKEN")
+        SECOND_REG_ID=$(echo "$REG_LIST" | jq -r '.data[0].id // empty')
+
+        if [ -n "$SECOND_REG_ID" ] && [ "$SECOND_REG_ID" != "$REGISTRATION_ID" ]; then
+            # Check if second registration is locked by user
+            SECOND_REG_STATUS=$(curl -s -X GET "$BASE_URL/admin/registrations/$SECOND_REG_ID" \
+                -H "Authorization: Bearer $ADMIN_TOKEN" 2>/dev/null)
+            SECOND_IS_LOCKED=$(echo "$SECOND_REG_STATUS" | jq -r '.isLocked // false')
+
+            if [ "$SECOND_IS_LOCKED" = "true" ]; then
+                echo "================================================"
+                echo "Test: Admin Set Registration Result - REJECTED"
+                echo "================================================"
+                echo "Using registration ID: $SECOND_REG_ID (already locked by user)"
+
+                # Validate the second registration
+                echo "Validating registration $SECOND_REG_ID..."
+                curl -s -X POST $BASE_URL/admin/registrations/validate \
+                    -H "Content-Type: application/json" \
+                    -H "Authorization: Bearer $ADMIN_TOKEN" \
+                    -d "{\"ids\":[$SECOND_REG_ID]}" > /dev/null
+
+                echo "PATCH $BASE_URL/admin/registration/$SECOND_REG_ID/result"
+                RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH $BASE_URL/admin/registration/$SECOND_REG_ID/result \
+                    -H "Content-Type: application/json" \
+                    -H "Authorization: Bearer $ADMIN_TOKEN" \
+                    -d "{\"isAccepted\":false}")
+                HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+                BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+                echo "Response: $BODY"
+                if [ "$HTTP_CODE" -eq 200 ]; then
+                    print_result 0 "Admin set registration result to REJECTED passed"
+                    STATUS=$(echo "$BODY" | jq -r '.data.status // empty')
+                    if [ "$STATUS" = "REJECTED" ]; then
+                        echo -e "${GREEN}✓ Status correctly set to REJECTED${NC}"
+                    fi
+                else
+                    print_result 1 "Admin set registration result to REJECTED failed (HTTP $HTTP_CODE)"
+                fi
+                echo ""
+            else
+                echo "================================================"
+                echo "Test: Admin Set Registration Result - REJECTED (Skipped)"
+                echo "================================================"
+                echo -e "${YELLOW}⚠ Second registration not locked by user yet${NC}"
+                echo -e "${YELLOW}  Student needs to lock their registration first${NC}"
+                echo ""
+            fi
+        else
+            echo "================================================"
+            echo "Test: Admin Set Registration Result - REJECTED (Skipped)"
+            echo "================================================"
+            echo -e "${YELLOW}⚠ No second registration found for REJECTED test${NC}"
+            echo ""
+        fi
+    fi
+else
+    echo "================================================"
+    echo "Test: Admin Update Registration Result - SKIPPED"
+    echo "================================================"
+    echo -e "${YELLOW}⚠ Admin token or registration ID not available${NC}"
+    echo ""
+fi
+
+echo "================================================"
+echo "Test: Admin Update Registration Result - Invalid Boolean"
+echo "================================================"
+echo "PATCH $BASE_URL/admin/registration/1/result"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH $BASE_URL/admin/registration/1/result \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $ADMIN_TOKEN" \
+    -d "{\"isAccepted\":\"invalid\"}")
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 400 ]; then
+    print_result 0 "Admin update registration result with invalid boolean rejected correctly"
+else
+    print_result 1 "Admin update registration result with invalid boolean should return 400 (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+echo "================================================"
+echo "Test: Admin Update Registration Result - Not Found"
+echo "================================================"
+echo "PATCH $BASE_URL/admin/registration/99999/result"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH $BASE_URL/admin/registration/99999/result \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $ADMIN_TOKEN" \
+    -d "{\"isAccepted\":true}")
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 404 ]; then
+    print_result 0 "Admin update registration result for non-existent registration rejected correctly"
+else
+    print_result 1 "Admin update registration result for non-existent registration should return 404 (HTTP $HTTP_CODE)"
+fi
+echo ""
+
+echo "================================================"
+echo "Test: Admin Update Registration Result - Unauthorized (No Token)"
+echo "================================================"
+echo "PATCH $BASE_URL/admin/registration/1/result"
+RESPONSE=$(curl -s -w "\nHTTP_CODE:%{http_code}" -X PATCH $BASE_URL/admin/registration/1/result \
+    -H "Content-Type: application/json" \
+    -d "{\"isAccepted\":true}")
+HTTP_CODE=$(echo "$RESPONSE" | grep "HTTP_CODE" | cut -d':' -f2)
+BODY=$(echo "$RESPONSE" | sed '/HTTP_CODE/d')
+echo "Response: $BODY"
+if [ "$HTTP_CODE" -eq 401 ]; then
+    print_result 0 "Admin update registration result without token rejected correctly"
+else
+    print_result 1 "Admin update registration result without token should return 401 (HTTP $HTTP_CODE)"
+fi
+echo ""
+
 echo "=========================================="
 echo "✅ All Tests Completed!"
 echo "=========================================="
