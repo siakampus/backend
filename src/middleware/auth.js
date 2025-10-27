@@ -1,10 +1,5 @@
-<<<<<<< HEAD
-import jwt from 'jsonwebtoken';
-import prisma from '../utils/prisma.js';
-=======
 import { PrismaClient } from '../../generated/prisma/index.js';
 import bcrypt from 'bcrypt';
->>>>>>> mainfeature/login-register
 import crypto from 'crypto';
 import jsonwebtoken from 'jsonwebtoken';
 import {
@@ -12,20 +7,6 @@ import {
   isValidEmail,
 } from '../services/emailService.js';
 
-<<<<<<< HEAD
-export async function authenticateJWT(req, res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
-
-  const token = authHeader.split(' ')[1];
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-=======
 const prisma = new PrismaClient();
 
 // JWT secret for token operations
@@ -234,7 +215,6 @@ export async function authenticateJWT(req, res, next) {
     req.user = user;
     req.token = payload;
 
->>>>>>> mainfeature/login-register
     next();
   } catch (error) {
     console.error('JWT Authentication Error:', error);
@@ -242,10 +222,6 @@ export async function authenticateJWT(req, res, next) {
   }
 }
 
-<<<<<<< HEAD
-export async function requestEmailVerification({ email }) {
-  try {
-=======
 // Role-based Authorization Middleware
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
@@ -294,7 +270,6 @@ export async function requestEmailVerification({ email }) {
     }
 
     // Check if email already exists in users table
->>>>>>> mainfeature/login-register
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
@@ -303,8 +278,13 @@ export async function requestEmailVerification({ email }) {
       throw new Error('Email Sudah Ada');
     }
 
+    // Generate 6-digit verification code
     const verificationCode = crypto.randomInt(100000, 999999).toString();
+
+    // Set expiration time (15 minutes from now)
     const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    // Store or update pending registration
     const pendingRegistration = await prisma.pendingRegistration.upsert({
       where: { email },
       update: {
@@ -320,15 +300,6 @@ export async function requestEmailVerification({ email }) {
       },
     });
 
-<<<<<<< HEAD
-    // TODO: Send verification code via email
-    console.log(`Verification code for ${email}: ${verificationCode}`);
-
-    return {
-      message: 'Verification code sent to your email',
-      verificationCode:
-        process.env.NODE_ENV === 'development' ? verificationCode : undefined,
-=======
     // Send verification code via email
     const emailResult = await sendVerificationEmail(email, verificationCode);
 
@@ -337,7 +308,6 @@ export async function requestEmailVerification({ email }) {
       emailSent: emailResult.success,
       // Only show preview URL in development
       previewUrl: emailResult.previewUrl,
->>>>>>> mainfeature/login-register
     };
   } catch (error) {
     throw new Error(`Email verification request failed: ${error.message}`);
@@ -362,6 +332,7 @@ export async function verifyEmailCode({ email, code }) {
       throw new Error('Invalid verification code');
     }
 
+    // Mark as verified
     await prisma.pendingRegistration.update({
       where: { email },
       data: { isVerified: true },
