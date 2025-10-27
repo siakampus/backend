@@ -1,5 +1,5 @@
-import { PrismaClient } from '../../generated/prisma/index.js';
-import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import prisma from '../utils/prisma.js';
 import crypto from 'crypto';
 import jsonwebtoken from 'jsonwebtoken';
 import {
