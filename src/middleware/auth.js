@@ -275,7 +275,7 @@ export async function requestEmailVerification({ email }) {
     });
 
     if (existingUser) {
-      throw new Error('Email already registered');
+      throw new Error('Email Sudah Ada');
     }
 
     // Generate 6-digit verification code
@@ -304,7 +304,7 @@ export async function requestEmailVerification({ email }) {
     const emailResult = await sendVerificationEmail(email, verificationCode);
 
     return {
-      message: 'Verification code sent to your email. Please check your inbox.',
+      message: 'Kode Verifikasi sudah dikirim, Cek Inbox atau Spam Anda.',
       emailSent: emailResult.success,
       // Only show preview URL in development
       previewUrl: emailResult.previewUrl,
