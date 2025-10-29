@@ -1,10 +1,10 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 import {
   sendVerificationEmail,
   isValidEmail,
 } from '../services/emailService.js';
-import jsonwebtoken from 'jsonwebtoken';
 import {PrismaClient} from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -154,8 +154,8 @@ export async function login({ email, password }) {
       recordStatus: user.recordStatus,
     };
 
-    // Generate JWT token using jsonwebtoken directly
-    const token = jsonwebtoken.sign(tokenPayload, JWT_SECRET, {
+    // Generate JWT token
+    const token = jwt.sign(tokenPayload, JWT_SECRET, {
       expiresIn: '24h',
     });
 
@@ -177,25 +177,15 @@ export async function authenticateJWT(req, res, next) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'No token provided' });
+    return res.status(401).json({ error: 'Access token required' });
   }
 
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
 
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Access token required' });
-    }
-
-    const token = authHeader.split(' ')[1];
-
-    // Verify JWT token using jsonwebtoken
-    const payload = jsonwebtoken.verify(token, JWT_SECRET);
+    // Verify JWT token
+    const payload = jwt.verify(token, JWT_SECRET);
 
     if (!payload) {
       return res.status(401).json({ error: 'Invalid or expired token' });
