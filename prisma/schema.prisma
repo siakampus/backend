@@ -16,51 +16,47 @@ datasource db {
 //  =========== users ===========
 model User {
   messageRecipients MessageRecipient[] @relation("MessageRecipientReceiver")
-  gradesUpdated Grade[]  @relation("GradeUpdater")
-  id            Int      @id @default(autoincrement())
-  email         String   @unique
-  password      String
-  role          String
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
-  createdBy     Int?      @map("created_by")
-  updatedBy     Int?      @map("updated_by")
-  recordStatus  String    @map("record_status")
-  emailToken    Int?      @map("email_token")
+  gradesUpdated     Grade[]            @relation("GradeUpdater")
+  id                Int                @id @default(autoincrement())
+  email             String             @unique
+  password          String
+  role              String
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  createdBy         Int?               @map("created_by")
+  updatedBy         Int?               @map("updated_by")
+  recordStatus      String             @map("record_status")
+  emailToken        Int?               @map("email_token")
 
-  creator       User?     @relation("UserCreator", fields: [createdBy], references: [id])
-  updater       User?     @relation("UserUpdater", fields: [updatedBy], references: [id])
-  createdUsers  User[]    @relation("UserCreator")
-  updatedUsers  User[]    @relation("UserUpdater")
+  creator      User?  @relation("UserCreator", fields: [createdBy], references: [id])
+  updater      User?  @relation("UserUpdater", fields: [updatedBy], references: [id])
+  createdUsers User[] @relation("UserCreator")
+  updatedUsers User[] @relation("UserUpdater")
 
-  students      Student[] @relation("StudentCreator")
-  updatedStudents Student[] @relation("StudentUpdater")
-  attendancesCreated Attendance[] @relation("AttendanceCreator")
-  attendancesUpdated Attendance[] @relation("AttendanceUpdater")
-  messages      Message[]     @relation("SentMessages")
-  messagesCreated Message[] @relation("MessageCreator")
-  messagesUpdated Message[] @relation("MessageUpdater")
-  classesCreated Class[] @relation("ClassCreator")
-  classesUpdated Class[] @relation("ClassUpdater")
-  paymentsCreated Payment[] @relation("PaymentCreator")
-  paymentsUpdated Payment[] @relation("PaymentUpdater")
-  billsCreated Bill[] @relation("BillCreator")
-  billsUpdated Bill[] @relation("BillUpdater")
-  lecturer      Lecturer? @relation("LecturerUser")
-  lecturersCreated Lecturer[] @relation("LecturerCreator")
-  lecturersUpdated Lecturer[] @relation("LecturerUpdater")
-  registration  Registration?
-  grades        Grade[]       @relation("GradeCreatedBy")
-  registrationSett RegistrationSett? @relation("RegistrationSettUser")
-  registrationSettsCreated RegistrationSett[] @relation("RegistrationSettCreator")
-  registrationSettsUpdated RegistrationSett[] @relation("RegistrationSettUpdater")
-  registrationSettsFeedback RegistrationSett[] @relation("RegistrationSettFeedbackUser")
+  students           Student[]     @relation("StudentCreator")
+  updatedStudents    Student[]     @relation("StudentUpdater")
+  attendancesCreated Attendance[]  @relation("AttendanceCreator")
+  attendancesUpdated Attendance[]  @relation("AttendanceUpdater")
+  messages           Message[]     @relation("SentMessages")
+  messagesCreated    Message[]     @relation("MessageCreator")
+  messagesUpdated    Message[]     @relation("MessageUpdater")
+  classesCreated     Class[]       @relation("ClassCreator")
+  classesUpdated     Class[]       @relation("ClassUpdater")
+  paymentsCreated    Payment[]     @relation("PaymentCreator")
+  paymentsUpdated    Payment[]     @relation("PaymentUpdater")
+  billsCreated       Bill[]        @relation("BillCreator")
+  billsUpdated       Bill[]        @relation("BillUpdater")
+  lecturer           Lecturer?     @relation("LecturerUser")
+  lecturersCreated   Lecturer[]    @relation("LecturerCreator")
+  lecturersUpdated   Lecturer[]    @relation("LecturerUpdater")
+  registration       Registration?
+  grades             Grade[]       @relation("GradeCreatedBy")
 
   // Registration data relations
-  registrationData RegistrationData?
+  registrationData         RegistrationData?
   registrationDataFeedback RegistrationData[] @relation("RegistrationDataFeedbackUser")
-  registrationDataCreated RegistrationData[] @relation("RegistrationDataCreator")
-  registrationDataUpdated RegistrationData[] @relation("RegistrationDataUpdater")
+  registrationDataCreated  RegistrationData[] @relation("RegistrationDataCreator")
+  registrationDataUpdated  RegistrationData[] @relation("RegistrationDataUpdater")
 
   // File upload relations
   uploadedFiles FileMetadata[] @relation("FileUploader")
@@ -175,6 +171,35 @@ model Attendance {
   @@map("attendance")
 }
 
+model Message {
+  id           Int      @id @default(autoincrement())
+  senderId     Int      @map("sender_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdBy    Int      @map("created_by")
+  updatedBy    Int      @map("updated_by")
+  recordStatus String   @map("record_status")
+  messageText  String   @map("message_text")
+
+  sender     User               @relation("SentMessages", fields: [senderId], references: [id])
+  creator    User               @relation("MessageCreator", fields: [createdBy], references: [id])
+  updater    User               @relation("MessageUpdater", fields: [updatedBy], references: [id])
+  recipients MessageRecipient[]
+
+  @@map("messages")
+}
+
+model MessageRecipient {
+  id         Int @id @default(autoincrement())
+  messageId  Int @map("message_id")
+  receiverId Int @map("receiver_id")
+
+  message  Message @relation(fields: [messageId], references: [id])
+  receiver User    @relation("MessageRecipientReceiver", fields: [receiverId], references: [id])
+
+  @@map("message_recipients")
+}
+
 model Grade {
   id           Int      @id @default(autoincrement())
   gradeLetter  String   @map("grade_letter")
@@ -252,42 +277,79 @@ model Registration {
 model RegistrationData {
   id             Int @id @default(autoincrement())
   registrationId Int @map("registration_id")
+  userId         Int @unique @map("user_id")
 
-  fullName    String    @map("full_name")
-  nik         String?
-  birthPlace  String?   @map("birth_place")
-  dateOfBirth DateTime? @map("date_of_birth")
-  gender      String?
-  motherName  String?   @map("mother_name")
-  nationality String?
+  // Personal Information Section
+  fullName      String    @map("full_name")
+  nik           String?
+  birthPlace    String?   @map("birth_place")
+  dateOfBirth   DateTime? @map("date_of_birth")
+  gender        String?
+  motherName    String?   @map("mother_name")
+  fatherName    String?   @map("father_name")
+  guardianName  String?   @map("guardian_name")
+  religion      String?   @map("religion")
+  citizenship   String?   @map("citizenship")
+  maritalStatus String?   @map("marital_status")
+  nationality   String?
 
   academicTitle   String? @map("academic_title")
   lastDiplomaName String? @map("last_diploma_name")
 
-  phoneNumber      String? @map("phone_number")
-  whatsappNumber   String? @map("whatsapp_number")
-  telegramNumber   String? @map("telegram_number")
-  telegramUsername String? @map("telegram_username")
-  lineNumber       String? @map("line_number")
-  lineId           String? @map("line_id")
+  // Contact Information Section
+  phoneNumber           String? @map("phone_number")
+  email                 String? @map("email")
+  address               String? @map("address")
+  city                  String? @map("city")
+  province              String? @map("province")
+  postalCode            String? @map("postal_code")
+  country               String? @map("country")
+  emergencyContactName  String? @map("emergency_contact_name")
+  emergencyContactPhone String? @map("emergency_contact_phone")
+  whatsappNumber        String? @map("whatsapp_number")
+  telegramNumber        String? @map("telegram_number")
+  telegramUsername      String? @map("telegram_username")
+  lineNumber            String? @map("line_number")
+  lineId                String? @map("line_id")
 
-  checkDisclaimer Boolean? @map("check_disclaimer")
+  // Educational Background Section
+  highSchoolName     String? @map("high_school_name")
+  highSchoolCity     String? @map("high_school_city")
+  highSchoolProvince String? @map("high_school_province")
+  graduationYear     Int?    @map("graduation_year")
+  major              String? @map("major")
+  gpa                Float?  @map("gpa")
+  schoolProvince     String? @map("school_province")
+  schoolCity         String? @map("school_city")
+  schoolName         String? @map("school_name")
+  schoolNameOther    String? @map("school_name_other")
+  schoolMajor        String? @map("school_major")
+  schoolDuration     String? @map("school_duration")
+  classType          String? @map("class_type")
+  schoolYearStart    Int?    @map("school_year_start")
+  schoolYearEnd      Int?    @map("school_year_end")
 
-  addressOrigin    String? @map("address_origin")
-  countryOrigin    String? @map("country_origin")
-  provinceOrigin   String? @map("province_origin")
-  cityOrigin       String? @map("city_origin")
-  postalCodeOrigin String? @map("postal_code_origin")
+  // University Information Section
+  studentId    String? @map("student_id")
+  faculty      String? @map("faculty")
+  program      String? @map("program")
+  semester     Int?    @map("semester")
+  academicYear String? @map("academic_year")
 
-  schoolProvince  String? @map("school_province")
-  schoolCity      String? @map("school_city")
-  schoolName      String? @map("school_name")
-  schoolNameOther String? @map("school_name_other")
-  schoolMajor     String? @map("school_major")
-  schoolDuration  String? @map("school_duration")
-  classType       String? @map("class_type")
-  schoolYearStart Int?    @map("school_year_start")
-  schoolYearEnd   Int?    @map("school_year_end")
+  // Financial Information Section
+  tuitionFee        Float?  @map("tuition_fee")
+  scholarshipType   String? @map("scholarship_type")
+  scholarshipAmount Float?  @map("scholarship_amount")
+
+  // Documents Section - MongoDB File IDs
+  photoFileId       String? @map("photo_file_id")
+  ktpFileId         String? @map("ktp_file_id")
+  diplomaFileId     String? @map("diploma_file_id")
+  transcriptFileId  String? @map("transcript_file_id")
+  certificateFileId String? @map("certificate_file_id")
+
+  // Additional document files (JSON array of MongoDB file IDs)
+  filesSchemaId String? @map("files_schema_id")
 
   utbkNumber String? @map("utbk_number")
   nisn       String? @map("nisn")
@@ -301,7 +363,7 @@ model RegistrationData {
   programChoice2Faculty String? @map("program_choice2_faculty")
   programChoice2Major   String? @map("program_choice2_major")
 
-  filesSchemaId String? @map("files_schema_id")
+  checkDisclaimer Boolean? @map("check_disclaimer")
 
   feedback   String?
   feedbackBy Int?    @map("feedback_by")
@@ -312,6 +374,10 @@ model RegistrationData {
   updatedBy    Int?     @map("updated_by")
   recordStatus String?  @map("record_status")
 
+  // Relations
+  user         User         @relation(fields: [userId], references: [id])
+  creator      User?        @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
+  updater      User?        @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
   registration Registration @relation(fields: [registrationId], references: [id])
   feedbackUser User?        @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id])
 
@@ -383,94 +449,21 @@ model PendingRegistration {
   @@map("pending_registrations")
 }
 
-model RegistrationData {
-  id                    Int       @id @default(autoincrement())
-  userId                Int       @unique @map("user_id")
-
-  // Personal Information Section
-  fullName              String?   @map("full_name")
-  nik                   String?   @map("nik")
-  birthPlace            String?   @map("birth_place")
-  dateOfBirth           DateTime? @map("date_of_birth")
-  gender                String?   @map("gender")
-  motherName            String?   @map("mother_name")
-  fatherName            String?   @map("father_name")
-  guardianName          String?   @map("guardian_name")
-  religion              String?   @map("religion")
-  citizenship           String?   @map("citizenship")
-  maritalStatus         String?   @map("marital_status")
-
-  // Contact Information Section
-  phoneNumber           String?   @map("phone_number")
-  email                 String?   @map("email")
-  address               String?   @map("address")
-  city                  String?   @map("city")
-  province              String?   @map("province")
-  postalCode            String?   @map("postal_code")
-  country               String?   @map("country")
-  emergencyContactName  String?   @map("emergency_contact_name")
-  emergencyContactPhone String?   @map("emergency_contact_phone")
-
-  // Educational Background Section
-  highSchoolName        String?   @map("high_school_name")
-  highSchoolCity        String?   @map("high_school_city")
-  highSchoolProvince    String?   @map("high_school_province")
-  graduationYear        Int?      @map("graduation_year")
-  major                 String?   @map("major")
-  gpa                   Float?    @map("gpa")
-
-  // University Information Section
-  studentId             String?   @map("student_id")
-  faculty               String?   @map("faculty")
-  program               String?   @map("program")
-  semester              Int?      @map("semester")
-  academicYear          String?   @map("academic_year")
-
-  // Financial Information Section
-  tuitionFee            Float?    @map("tuition_fee")
-  scholarshipType       String?   @map("scholarship_type")
-  scholarshipAmount     Float?    @map("scholarship_amount")
-
-  // Documents Section - MongoDB File IDs
-  photoFileId           String?   @map("photo_file_id")
-  ktpFileId             String?   @map("ktp_file_id")
-  diplomaFileId         String?   @map("diploma_file_id")
-  transcriptFileId      String?   @map("transcript_file_id")
-  certificateFileId     String?   @map("certificate_file_id")
-
-  // Additional document files (JSON array of MongoDB file IDs)
-  filesSchemaId         String?   @map("files_schema_id")
-
-  // System fields
-  createdAt             DateTime  @default(now()) @map("created_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
-  createdBy             Int?      @map("created_by")
-  updatedBy             Int?      @map("updated_by")
-  recordStatus          String    @default("active") @map("record_status")
-
-  // Relations
-  user                  User      @relation(fields: [userId], references: [id])
-  creator               User?     @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
-  updater               User?     @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
-
-  @@map("registration_data")
-}
-
 model FileMetadata {
-  id                    Int       @id @default(autoincrement())
-  originalName          String    @map("original_name")
-  filename              String    @unique
-  mimetype              String
-  size                  Int
-  path                  String
-  uploadedBy            Int?      @map("uploaded_by")
-  documentType          String?   @map("document_type")
-  description           String?
-  createdAt             DateTime  @default(now()) @map("created_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
+  id           Int      @id @default(autoincrement())
+  originalName String   @map("original_name")
+  filename     String   @unique
+  mimetype     String
+  size         Int
+  path         String
+  uploadedBy   Int?     @map("uploaded_by")
+  documentType String?  @map("document_type")
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   // Relations
-  uploader              User?     @relation("FileUploader", fields: [uploadedBy], references: [id])
+  uploader User? @relation("FileUploader", fields: [uploadedBy], references: [id])
 
   @@map("file_metadata")
 }
