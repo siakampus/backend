@@ -1,11 +1,11 @@
 import jwt from 'jsonwebtoken';
-import prisma from '../utils/prisma.js';
 import crypto from 'crypto';
 import {
   sendVerificationEmail,
   isValidEmail,
 } from '../services/emailService.js';
 import jsonwebtoken from 'jsonwebtoken';
+import {PrismaClient} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -185,7 +185,7 @@ export async function authenticateJWT(req, res, next) {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
-  try {
+
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
