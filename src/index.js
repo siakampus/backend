@@ -199,7 +199,7 @@ const swaggerOptions = {
       },
       {
         name: 'Guest Registration',
-        description: 'Guest user registration with any email',
+        description: 'Guest user registration with any email  (will be deleted, use auth/register instead)',
       },
       {
         name: 'Student Verification',
