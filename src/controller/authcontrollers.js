@@ -1,11 +1,13 @@
 import express from 'express';
-import jwt from 'jsonwebtoken';
+import jsonwebtoken from 'jsonwebtoken';
+import prisma from '../utils/prisma.js';
 import {
-  requestEmailVerification,
-  verifyEmailCode,
-} from '../middleware/emailVerification.js';
+  authenticateJWT,
+  requireStudent,
+  requireLecturer,
+  requireStudentOrLecturer,
+} from '../middleware/auth.js';
 import authService from '../services/authService.js';
-import captchaService from '../services/captchaService.js';
 import {
   validateRegistrationInput,
   validateEmail,
@@ -90,6 +92,37 @@ async function verifyCode(req, res) {
   }
 }
 
+// Guest registration endpoint (simplified - using the basic register function with guest role)
+async function registerGuestUser(req, res) {
+  const {
+    email,
+    password,
+    verificationCode,
+    firstName,
+    lastName,
+    phoneNumber,
+  } = req.body;
+  try {
+    // Use the basic register function with guest role
+    const result = await register({
+      email,
+      password,
+      role: 'guest',
+      verificationCode,
+      userData: { firstName, lastName, phoneNumber },
+    });
+    res.status(200).json({
+      user: result,
+      message:
+        'Guest account created successfully! You can now verify your student status.',
+      accountType: 'guest',
+    });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+// Standard registration endpoint
 /**
  * @swagger
  * /auth/register:
@@ -301,55 +334,154 @@ async function registerUser(req, res) {
  *       500:
  *         description: Internal server error
  */
+// Authentication endpoint
 async function loginUser(req, res) {
   try {
-    const { email, password, captchaToken } = req.body;
-
-    await captchaService.verifyToken(captchaToken);
-
-    const user = await authService.authenticateUser(email, password);
-
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
-    );
-
-    res.status(200).json({
-      message: 'Login successful',
-      user,
-      token,
-    });
+    const result = await login({ email, password });
+    res.status(200).json(result);
   } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      return res.status(401).json({
-        error: 'Unauthorized',
-        message: error.message,
-      });
-    }
-
-    if (error.message.includes('CAPTCHA')) {
-      return res.status(400).json({
-        error: 'Bad request',
-        message: error.message,
-      });
-    }
-
-    console.error('Login error:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-    });
-    return res.status(500).json({
-      error: 'Internal server error',
-      message: 'An unexpected error occurred during login',
-    });
+    res.status(401).json({ error: error.message });
   }
 }
 
-router.post('/request-verification', requestVerification);
-router.post('/verify-code', verifyCode);
-router.post('/register', registerUser);
-router.post('/login', loginUser);
+// Protected route examples
+async function getProfile(req, res) {
+  try {
+    res.json({
+      user: req.user,
+      message: 'Profile retrieved successfully',
+    });
+  } catch (error) {
+    console.error('Get Profile Error:', error);
+    res.status(500).json({ error: 'Failed to retrieve profile' });
+  }
+}
+
+async function studentOnlyRoute(req, res) {
+  res.json({
+    message: 'Welcome student! This is a student-only route.',
+    user: req.user,
+  });
+}
+
+async function lecturerOnlyRoute(req, res) {
+  res.json({
+    message: 'Welcome lecturer! This is a lecturer-only route.',
+    user: req.user,
+  });
+}
+
+async function studentOrLecturerRoute(req, res) {
+  res.json({
+    message: `Welcome ${req.user.role}! This route is accessible by students and lecturers.`,
+    user: req.user,
+  });
+}
+
+async function refreshToken(req, res) {
+  try {
+    const user = req.user;
+
+    const jwtSecret = process.env.BETTER_AUTH_SECRET;
+    const token = jsonwebtoken.sign(
+      {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+      },
+      jwtSecret,
+      { expiresIn: '24h' }
+    );
+
+    res.status(200).json({
+      message: 'Token refreshed successfully',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error('Refresh Token Error:', error);
+    res.status(500).json({ error: 'Failed to refresh token' });
+  }
+}
+
+async function testEmail(req, res) {
+  try {
+    const { sectionId } = req.params;
+    const { fields } = req.body;
+    const userId = req.user.id;
+
+    // Validate required data
+    if (!fields || typeof fields !== 'object') {
+      return res.status(400).json({
+        error: 'Fields object is required',
+        message: 'Please provide a fields object with registration data',
+      });
+    }
+
+    // Check if RegistrationData already exists for this user
+    let registrationData = await prisma.registrationData.findUnique({
+      where: { userId },
+    });
+
+    const updateData = {
+      ...fields,
+      updatedAt: new Date(),
+      updatedBy: userId,
+    };
+
+    // Convert dateOfBirth string to Date if present
+    if (fields.dateOfBirth) {
+      updateData.dateOfBirth = new Date(fields.dateOfBirth);
+    }
+
+    if (registrationData) {
+      // Update existing record (partial update)
+      registrationData = await prisma.registrationData.update({
+        where: { userId },
+        data: updateData,
+      });
+    } else {
+      // Create new record
+      registrationData = await prisma.registrationData.create({
+        data: {
+          userId,
+          ...updateData,
+          createdBy: userId,
+        },
+      });
+    }
+
+    res.status(200).json({
+      success: isConnected,
+      message: isConnected
+        ? 'SMTP connection successful'
+        : 'SMTP connection failed',
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+}
+
+// Route definitions
+router.get('/profile', authenticateJWT, getProfile);
+router.get('/student-only', authenticateJWT, requireStudent, studentOnlyRoute);
+router.get(
+  '/lecturer-only',
+  authenticateJWT,
+  requireLecturer,
+  lecturerOnlyRoute
+);
+router.get(
+  '/student-or-lecturer',
+  authenticateJWT,
+  requireStudentOrLecturer,
+  studentOrLecturerRoute
+);
+router.post('/refresh-token', authenticateJWT, refreshToken);
+router.get('/test-email', testEmail);
 
 export default router;

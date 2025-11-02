@@ -25,7 +25,7 @@ const createTransporter = async () => {
     };
 
     console.log(`Using configured SMTP: ${config.host}:${config.port}`);
-    return nodemailer.createTransporter(config);
+    return nodemailer.createTransport(config);
   }
 
   // Fallback to legacy EMAIL_ variables for backward compatibility
@@ -41,13 +41,13 @@ const createTransporter = async () => {
     };
 
     console.log(`Using legacy email config: ${config.host}:${config.port}`);
-    return nodemailer.createTransporter(config);
+    return nodemailer.createTransport(config);
   }
 
   // Development: Use Ethereal Email for testing
   console.log('No SMTP credentials found, using Ethereal test email');
   const testAccount = await nodemailer.createTestAccount();
-  return nodemailer.createTransporter({
+  return nodemailer.createTransport({
     host: 'smtp.ethereal.email',
     port: 587,
     secure: false,

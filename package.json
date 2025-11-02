@@ -1,6 +1,5 @@
 {
   "name": "backend_sia",
-  "type": "module",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -11,7 +10,6 @@
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "gen:orm": "prisma generate",
-    "gen:routes": "echo 'Routes generation not implemented yet'",
     "db:up": "echo 'Checking database connection...' && npx prisma db pull --schema prisma/schema.prisma > /dev/null 2>&1 && echo 'Database is connected and ready!' || echo 'Database connection failed. Make sure PostgreSQL is running via docker-compose up -d db from the host machine.'",
     "db:start": "echo 'This command should be run from the host machine (outside container):' && echo 'docker-compose up -d db'",
     "db:migrate": "prisma migrate dev",
@@ -43,6 +41,7 @@
     "pdfkit": "^0.13.0",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.1",
+    "node-fetch": "^3.3.2",
     "validator": "^13.15.15"
   },
   "devDependencies": {

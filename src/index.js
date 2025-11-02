@@ -11,6 +11,9 @@ const PORT = process.env.PORT;
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Serve static files from the "uploads" directory
+app.use('/uploads', express.static('uploads'));
+
 // CORS middleware for development
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -34,6 +37,20 @@ const swaggerOptions = {
       title: 'Backend SIA API',
       version: '2.0.0',
     },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+        },
+      },
+    },
+    security: [
+      {
+        bearerAuth: [],
+      },
+    ],
     servers: [
       {
         url: `http://localhost:${PORT}`,
@@ -182,7 +199,7 @@ const swaggerOptions = {
       },
       {
         name: 'Guest Registration',
-        description: 'Guest user registration with any email',
+        description: 'Guest user registration with any email  (will be deleted, use auth/register instead)',
       },
       {
         name: 'Student Verification',
@@ -486,7 +503,7 @@ const swaggerOptions = {
                       format: 'email',
                       example: 'user@example.com',
                     },
-                    password: { type: 'string', example: 'password123' },
+                    password: { type: 'string', example: 'securePassword123' },
                   },
                 },
               },
@@ -597,7 +614,13 @@ const swaggerOptions = {
                   type: 'object',
                   required: ['verificationCode'],
                   properties: {
-                    verificationCode: { type: 'string', example: '654321' },
+                      universityEmail: {
+                          type: 'string',
+                          format: 'email',
+                          description: 'University email address',
+                          example: 'student@university.edu',
+                      },
+                      verificationCode: { type: 'string', example: '654321' },
                   },
                 },
               },
@@ -1315,17 +1338,17 @@ if (fileController) {
   app.use('/api/files', fileController);
 }
 
+import personalDataController from './controller/personalDataController.js';
+import { authenticateJWT } from './middleware/auth.js';
+app.use('/personaldata', authenticateJWT, personalDataController);
+
+import adminController from './controller/adminController.js';
+app.use('/admin', adminController);
+
+import { errorHandler } from './middleware/errorHandler.js';
+
 // Error handling middleware
-app.use((error, req, res, next) => {
-  console.error('Error:', error);
-  res.status(500).json({
-    error: 'Internal Server Error',
-    message:
-      process.env.NODE_ENV === 'development'
-        ? error.message
-        : 'Something went wrong',
-  });
-});
+app.use(errorHandler);
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
