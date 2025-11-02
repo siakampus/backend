@@ -81,33 +81,9 @@ export async function register({
       },
     });
 
-    // If userData is provided, create RegistrationSett profile
+    // If userData is provided, create RegistrationData profile
     if (userData && Object.keys(userData).length > 0) {
-      await prisma.registrationSett.create({
-        data: {
-          userId: user.id,
-          status: 'pending',
-          nik: userData.nik || '',
-          fullName: userData.fullName || '',
-          diplomaName: userData.diplomaName || '',
-          gender: userData.gender || '',
-          motherName: userData.motherName || '',
-          nationality: userData.nationality || '',
-          countryOfOrigin: userData.countryOfOrigin || '',
-          email: email,
-          phoneNumber: userData.phoneNumber || '',
-          whatsappNumber: userData.whatsappNumber || '',
-          ktpFilePath: userData.ktpFilePath || '',
-          kkFilePath: userData.kkFilePath || '',
-          programStudy: userData.programStudy || '',
-          sim: userData.sim || 0,
-          birthPlace: userData.birthPlace || '',
-          dateOfBirth: userData.dateOfBirth || '',
-          createdBy: user.id,
-          updatedBy: user.id,
-          recordStatus: 'active',
-        },
-      });
+      // RegistrationData creation will be implemented when needed
     }
 
     // Clean up pending registration
@@ -183,7 +159,6 @@ export async function authenticateJWT(req, res, next) {
   const token = authHeader.split(' ')[1];
 
   try {
-
     // Verify JWT token
     const payload = jwt.verify(token, JWT_SECRET);
 
@@ -259,17 +234,6 @@ export async function requestEmailVerification({ email }) {
     if (!isValidEmail(email)) {
       throw new Error('Invalid email format');
     }
-
-    // Testing exception: Allow Gmail accounts for verification testing
-    const isGmailForTesting =
-      email.endsWith('@gmail.com') && process.env.NODE_ENV === 'development';
-
-    if (isGmailForTesting) {
-      console.log(
-        `Testing mode: Allowing Gmail account ${email} for verification`
-      );
-    }
-
     // Check if email already exists in users table
     const existingUser = await prisma.user.findUnique({
       where: { email },
@@ -302,8 +266,12 @@ export async function requestEmailVerification({ email }) {
     return {
       message: 'Kode Verifikasi sudah dikirim, Cek Inbox atau Spam Anda.',
       emailSent: emailResult.success,
-      // Only show preview URL in development
-      previewUrl: emailResult.previewUrl,
+      otpCode:
+        process.env.NODE_ENV === 'development' ? verificationCode : undefined,
+      note:
+        process.env.NODE_ENV === 'development'
+          ? `Development mode: OTP code provided. Preview URL: ${emailResult.previewUrl}`
+          : 'Verification code sent to your email',
     };
   } catch (error) {
     throw new Error(`Email verification request failed: ${error.message}`);
@@ -333,7 +301,10 @@ export async function verifyEmailCode({ email, code }) {
       data: { isVerified: true },
     });
 
-    return { message: 'Email verified successfully' };
+    return {
+      message: 'Email verified successfully',
+      success: true,
+    };
   } catch (error) {
     throw new Error(`Email verification failed: ${error.message}`);
   }

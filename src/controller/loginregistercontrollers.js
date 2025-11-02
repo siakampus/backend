@@ -1,7 +1,14 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import { PrismaClient } from '../../generated/prisma/index.js';
-import { auth, isUniversityEmail } from '../../config.js';
-import { login, authenticateJWT, register } from '../middleware/auth.js';
+import { isUniversityEmail } from '../../config.js';
+import {
+  login,
+  authenticateJWT,
+  register,
+  requestEmailVerification,
+  verifyEmailCode,
+} from '../middleware/auth.js';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -33,23 +40,17 @@ const prisma = new PrismaClient();
 async function requestVerification(req, res) {
   const { email } = req.body;
   try {
-    console.log(`BetterAuth OTP: Requesting verification for ${email}`);
-
-    // Use BetterAuth directly
-    const result = await auth.api.sendOtp({
-      body: {
-        email,
-        type: 'email-verification',
-      },
+    const result = await requestEmailVerification({
+      email,
     });
 
     res.status(200).json({
-      message: 'Verification OTP sent successfully',
-      success: true,
-      note: 'Using BetterAuth EmailOTP plugin directly',
+      message: result.message,
+      emailSent: result.emailSent,
+      otpCode: result.otpCode,
+      note: result.note,
     });
   } catch (error) {
-    console.error('BetterAuth OTP error:', error);
     res.status(400).json({ error: error.message });
   }
 }
@@ -84,34 +85,17 @@ async function requestVerification(req, res) {
 async function verifyCode(req, res) {
   const { email, code } = req.body;
   try {
-    console.log(`BetterAuth OTP: Verifying code for ${email}`);
-
-    // Use BetterAuth directly
-    const result = await auth.api.verifyOtp({
-      body: {
-        email,
-        otp: code,
-        type: 'email-verification',
-      },
+    const result = await verifyEmailCode({
+      email,
+      code,
     });
 
-    if (result.success) {
-      // Mark in pending registration for compatibility
-      await prisma.pendingRegistration.update({
-        where: { email },
-        data: { isVerified: true },
-      });
-
-      res.status(200).json({
-        message: 'Email verified successfully',
-        verified: true,
-        note: 'Verified using BetterAuth EmailOTP plugin directly',
-      });
-    } else {
-      throw new Error('Invalid or expired verification code');
-    }
+    res.status(200).json({
+      message: result.message,
+      verified: true,
+      note: 'Email verification successful',
+    });
   } catch (error) {
-    console.error('BetterAuth OTP verification error:', error);
     res.status(400).json({ error: error.message });
   }
 }
@@ -160,10 +144,24 @@ async function registerGuestUser(req, res) {
       userData,
     });
 
+    // Generate JWT token for the guest user
+    const tokenPayload = {
+      userId: result.id,
+      email: result.email,
+      role: result.role,
+      recordStatus: result.recordStatus,
+    };
+
+    const token = jwt.sign(tokenPayload, process.env.BETTER_AUTH_SECRET, {
+      expiresIn: '24h',
+    });
+
     res.status(201).json({
       message:
         'Guest account created successfully! You can now verify your student status.',
-      user: result.user,
+      user: result,
+      token,
+      expiresIn: '24h',
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -321,17 +319,12 @@ async function requestStudentVerification(req, res) {
       throw new Error('University email is already registered as a student');
     }
 
-    // Use BetterAuth directly for student verification
-    const result = await auth.api.sendOtp({
-      body: {
-        email: universityEmail,
-        type: 'email-verification',
-      },
+    // Use custom email verification for student verification
+    const result = await requestEmailVerification({
+      email: universityEmail,
     });
 
-    console.log(
-      `Student verification OTP sent via BetterAuth to ${universityEmail}`
-    );
+    console.log(`Student verification OTP sent to ${universityEmail}`);
 
     res.status(200).json({
       success: true,
@@ -382,13 +375,10 @@ async function verifyStudent(req, res) {
       });
     }
 
-    // Use BetterAuth directly to verify OTP
-    const result = await auth.api.verifyOtp({
-      body: {
-        email: universityEmail,
-        otp: verificationCode,
-        type: 'email-verification',
-      },
+    // Use custom email verification to verify OTP
+    const result = await verifyEmailCode({
+      email: universityEmail,
+      code: verificationCode,
     });
 
     if (!result.success) {

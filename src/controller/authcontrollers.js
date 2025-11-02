@@ -7,9 +7,7 @@ import {
   requireLecturer,
   requireStudentOrLecturer,
 } from '../middleware/auth.js';
-import { testEmailConnection } from '../services/emailService.js';
 import authService from '../services/authService.js';
-import captchaService from '../services/captchaService.js';
 import {
   validateRegistrationInput,
   validateEmail,
@@ -337,53 +335,6 @@ async function registerUser(req, res) {
  *       500:
  *         description: Internal server error
  */
-// Student verification endpoints (placeholder implementations)
-async function requestStudentVerificationEndpoint(req, res) {
-  const { studentId, universityEmail, verificationMethod } = req.body;
-  const userId = req.user.id;
-
-  try {
-    // Placeholder implementation - would need to implement in auth middleware
-    res.status(501).json({
-      error: 'Student verification not yet implemented',
-      message: 'This feature is under development',
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-}
-
-async function verifyStudentEndpoint(req, res) {
-  const { verificationCode } = req.body;
-  const userId = req.user.id;
-
-  try {
-    // Placeholder implementation - would need to implement in auth middleware
-    res.status(501).json({
-      error: 'Student verification not yet implemented',
-      message: 'This feature is under development',
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-}
-
-// Student profile completion endpoint (placeholder)
-async function upgradeToStudentEndpoint(req, res) {
-  const studentProfileData = req.body;
-  const userId = req.user.id;
-
-  try {
-    // Placeholder implementation - would need to implement in auth middleware
-    res.status(501).json({
-      error: 'Student upgrade not yet implemented',
-      message: 'This feature is under development',
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-}
-
 // Authentication endpoint
 async function loginUser(req, res) {
   try {
