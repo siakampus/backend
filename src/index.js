@@ -503,7 +503,7 @@ const swaggerOptions = {
                       format: 'email',
                       example: 'user@example.com',
                     },
-                    password: { type: 'string', example: 'password123' },
+                    password: { type: 'string', example: 'securePassword123' },
                   },
                 },
               },
@@ -614,7 +614,13 @@ const swaggerOptions = {
                   type: 'object',
                   required: ['verificationCode'],
                   properties: {
-                    verificationCode: { type: 'string', example: '654321' },
+                      universityEmail: {
+                          type: 'string',
+                          format: 'email',
+                          description: 'University email address',
+                          example: 'student@university.edu',
+                      },
+                      verificationCode: { type: 'string', example: '654321' },
                   },
                 },
               },
