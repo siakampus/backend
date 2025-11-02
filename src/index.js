@@ -37,20 +37,6 @@ const swaggerOptions = {
       title: 'Backend SIA API',
       version: '2.0.0',
     },
-    components: {
-      securitySchemes: {
-        bearerAuth: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'JWT',
-        },
-      },
-    },
-    security: [
-      {
-        bearerAuth: [],
-      },
-    ],
     servers: [
       {
         url: `http://localhost:${PORT}`,
@@ -198,8 +184,8 @@ const swaggerOptions = {
         description: 'User authentication and registration endpoints',
       },
       {
-        name: 'Guest Registration',
-        description: 'Guest user registration with any email  (will be deleted, use auth/register instead)',
+        name: 'Personal Data',
+        description: 'Personal data management endpoints',
       },
       {
         name: 'Student Verification',
@@ -337,6 +323,7 @@ const swaggerOptions = {
           },
         },
       },
+      // TODO : remove this endpoint if not needed
       '/auth/register-guest': {
         post: {
           summary: 'Register as guest user',
@@ -1268,6 +1255,367 @@ const swaggerOptions = {
                   schema: {
                     type: 'object',
                     properties: {
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/personaldata/{type}': {
+        get: {
+          summary: 'Fetch personal data by type',
+          description: 'Get personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+          tags: ['Personal Data'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'type',
+              in: 'path',
+              required: true,
+              description: 'Type of data to fetch (1 for personal, 2 for contact, 3 for documents)',
+              schema: {
+                type: 'integer',
+                enum: [1, 2, 3],
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Personal data fetched successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      type: {
+                        type: 'integer',
+                        example: 1,
+                      },
+                      data: {
+                        type: 'object',
+                        description: 'Personal data object',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid type parameter',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'Data not found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+        put: {
+          summary: 'Update personal data by type',
+          description: 'Update personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+          tags: ['Personal Data'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'type',
+              in: 'path',
+              required: true,
+              description: 'Type of data to update (1 for personal, 2 for contact, 3 for documents)',
+              schema: {
+                type: 'integer',
+                enum: [1, 2, 3],
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    kk_file: {
+                      type: 'string',
+                      format: 'binary',
+                      description: 'Kartu Keluarga file (PDF, JPG, PNG) - for type 3',
+                    },
+                    ktp_file: {
+                      type: 'string',
+                      format: 'binary',
+                      description: 'KTP file (PDF, JPG, PNG) - for type 3',
+                    },
+                    fullName: {
+                      type: 'string',
+                      description: 'Full name - for type 1',
+                    },
+                    nik: {
+                      type: 'string',
+                      description: 'National ID number - for type 1',
+                    },
+                    birthPlace: {
+                      type: 'string',
+                      description: 'Birth place - for type 1',
+                    },
+                    dateOfBirth: {
+                      type: 'string',
+                      format: 'date',
+                      description: 'Date of birth - for type 1',
+                    },
+                    gender: {
+                      type: 'string',
+                      enum: ['Male', 'Female'],
+                      description: 'Gender - for type 1',
+                    },
+                    phoneNumber: {
+                      type: 'string',
+                      description: 'Phone number - for type 2',
+                    },
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      description: 'Email address - for type 2',
+                    },
+                    address: {
+                      type: 'string',
+                      description: 'Address - for type 2',
+                    },
+                    city: {
+                      type: 'string',
+                      description: 'City - for type 2',
+                    },
+                  },
+                },
+              },
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  description: 'Data to update for type 1 and 2',
+                  example: {
+                    fullName: 'John Doe',
+                    nik: '1234567890123456',
+                    birthPlace: 'Jakarta',
+                    dateOfBirth: '1990-01-15',
+                    gender: 'Male',
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Data updated successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      type: { type: 'integer' },
+                      data: { type: 'object' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid request',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'Data not found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/personaldata/lock': {
+        put: {
+          summary: 'Lock personal data',
+          description: 'Lock personal data to prevent further modifications',
+          tags: ['Personal Data'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Personal data locked successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'Registration not found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/personaldata/generate-pdf': {
+        post: {
+          summary: 'Generate PDF proof of registration',
+          description: 'Generate a PDF document containing the user registration data',
+          tags: ['Personal Data'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'PDF generated successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: {
+                        type: 'string',
+                        example: 'PDF generated successfully',
+                      },
+                      downloadUrl: {
+                        type: 'string',
+                        example: 'http://localhost:3000/uploads/pdfs/registration_123.pdf',
+                      },
+                      path: {
+                        type: 'string',
+                        example: 'uploads/pdfs/registration_123.pdf',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'Registration not found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: { type: 'string' },
                       message: { type: 'string' },
                     },
                   },
