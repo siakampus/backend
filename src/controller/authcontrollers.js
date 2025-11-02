@@ -1,6 +1,6 @@
 import express from 'express';
 import jsonwebtoken from 'jsonwebtoken';
-import { PrismaClient } from '../../generated/prisma/index.js';
+import prisma from '../utils/prisma.js';
 import {
   authenticateJWT,
   requireStudent,
@@ -17,7 +17,6 @@ import {
 } from '../utils/validation.js';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 /**
  * @swagger

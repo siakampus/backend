@@ -5,9 +5,7 @@ import {
   sendVerificationEmail,
   isValidEmail,
 } from '../services/emailService.js';
-import {PrismaClient} from "@prisma/client";
-
-const prisma = new PrismaClient();
+import prisma from '../utils/prisma.js';
 
 // JWT secret for token operations
 const JWT_SECRET = process.env.BETTER_AUTH_SECRET;
