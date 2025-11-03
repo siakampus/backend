@@ -1625,6 +1625,77 @@ const swaggerOptions = {
           },
         },
       },
+      '/personaldata/locked': {
+        get: {
+          summary: 'Get personal data lock status',
+          description: 'Retrieve the lock status of personal data for the authenticated user',
+          tags: ['Personal Data'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Personal data lock status retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      isPersonalDataLocked: {
+                        type: 'boolean',
+                        description: 'True if personal data is locked, false otherwise',
+                        example: false,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized - JWT token required',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'Registration not found for this user',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: {
+                        type: 'string',
+                        example: 'Registration not found for this user',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      error: {
+                        type: 'string',
+                        example: 'Internal server error',
+                      },
+                      message: {
+                        type: 'string',
+                        example: 'Database connection failed',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   },
 };
