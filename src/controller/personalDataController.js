@@ -309,6 +309,30 @@ async function generatePdf(req, res) {
   }
 }
 
+async function getPersonalDataLockStatus(req, res) {
+  try {
+    const userId = req.user.id;
+    const isLocked = await personalDataService.getPersonalDataLockStatus(userId);
+
+    if (isLocked === null) {
+      return res.status(404).json({
+        error: 'Registration not found for this user',
+      });
+    }
+
+    return res.status(200).json({
+      isPersonalDataLocked: isLocked,
+    });
+  } catch (error) {
+    console.error('Get personal data lock status error:', error);
+    return res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
+router.get('/locked', getPersonalDataLockStatus);
 router.get('/:type', getPersonalData);
 router.put('/lock', lockPersonalData);
 router.put(
