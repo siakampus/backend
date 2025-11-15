@@ -417,6 +417,127 @@ async function verifyStudent(req, res) {
   }
 }
 
+/**
+ * @swagger
+ * /auth/student-registration/data:
+ *   get:
+ *     summary: Get student registration data
+ *     description: Retrieve all registration data for the authenticated user
+ *     tags: [Student Registration]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Registration data retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 data:
+ *                   type: object
+ *       404:
+ *         description: Registration data not found
+ *       500:
+ *         description: Internal server error
+ */
+async function getStudentRegistrationData(req, res) {
+  try {
+    const userId = req.user.id;
+
+    // Query registration data using raw SQL to avoid schema issues
+    const registrationData = await prisma.$queryRaw`
+      SELECT * FROM registration_data 
+      WHERE user_id = ${userId} 
+      ORDER BY created_at DESC 
+      LIMIT 1
+    `;
+
+    if (!registrationData || registrationData.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No registration data found for this user',
+      });
+    }
+
+    const data = registrationData[0];
+
+    // Format the response to match expected structure
+    const formattedData = {
+      personalInfo: {
+        fullName: data.full_name,
+        nik: data.nik,
+        birthPlace: data.birth_place,
+        dateOfBirth: data.date_of_birth,
+        gender: data.gender,
+        motherName: data.mother_name,
+        fatherName: data.father_name,
+        guardianName: data.guardian_name,
+        religion: data.religion,
+        citizenship: data.citizenship,
+        maritalStatus: data.marital_status,
+      },
+      contactInfo: {
+        phoneNumber: data.phone_number,
+        email: data.email || req.user.email,
+        address: data.address,
+        city: data.city,
+        province: data.province,
+        postalCode: data.postal_code,
+        country: data.country,
+        emergencyContactName: data.emergency_contact_name,
+        emergencyContactPhone: data.emergency_contact_phone,
+      },
+      educationInfo: {
+        highSchoolName: data.high_school_name,
+        highSchoolCity: data.high_school_city,
+        highSchoolProvince: data.high_school_province,
+        graduationYear: data.graduation_year,
+        major: data.major,
+        gpa: data.gpa,
+        studentId: data.student_id,
+        faculty: data.faculty,
+        program: data.program,
+        semester: data.semester,
+        academicYear: data.academic_year,
+      },
+      financialInfo: {
+        tuitionFee: data.tuition_fee,
+        scholarshipType: data.scholarship_type,
+        scholarshipAmount: data.scholarship_amount,
+      },
+      documents: {
+        photoFileId: data.photo_file_id,
+        ktpFileId: data.ktp_file_id,
+        diplomaFileId: data.diploma_file_id,
+        transcriptFileId: data.transcript_file_id,
+        certificateFileId: data.certificate_file_id,
+        filesSchemaId: data.files_schema_id,
+      },
+      metadata: {
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+        recordStatus: data.record_status,
+      },
+    };
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration data retrieved successfully',
+      data: formattedData,
+    });
+  } catch (error) {
+    console.error('Get student registration data error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      error: error.message,
+    });
+  }
+}
+
 // Route definitions
 router.post('/request-verification', requestVerification);
 router.post('/verify-code', verifyCode);
@@ -429,5 +550,10 @@ router.post(
   requestStudentVerification
 );
 router.post('/verify-student', authenticateJWT, verifyStudent);
+router.get(
+  '/student-registration/data',
+  authenticateJWT,
+  getStudentRegistrationData
+);
 
 export default router;
