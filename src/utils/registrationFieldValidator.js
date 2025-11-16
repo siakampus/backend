@@ -68,9 +68,33 @@ class RegistrationFieldValidator {
 
     Object.keys(fields).forEach((f) => this.validateFieldExists(f));
   }
+
+  async validateRequiredFields(sectionId, subsectionId, payload) {
+    const where = subsectionId
+      ? { subsectionId, isRequired: true, isVisible: true }
+      : { sectionId, subsectionId: null, isRequired: true, isVisible: true };
+
+    const requiredFields = await prisma.registrationFieldConfig.findMany({
+      where,
+      select: { fieldName: true, displayLabel: true },
+    });
+
+    const missingFields = requiredFields.filter(
+      (field) => !payload[field.fieldName] && payload[field.fieldName] !== false && payload[field.fieldName] !== 0
+    );
+
+    if (missingFields.length > 0) {
+      const fieldLabels = missingFields.map((f) => f.displayLabel).join(', ');
+      throw new Error(`Required fields missing: ${fieldLabels}`);
+    }
+
+    return true;
+  }
 }
 
 const validator = new RegistrationFieldValidator();
 
 export default validator;
+export { validateDynamicFields, REGISTRATION_DATA_FIELDS };
+
 export { validateDynamicFields, REGISTRATION_DATA_FIELDS };

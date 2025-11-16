@@ -409,6 +409,7 @@ model RegistrationSubsection {
 model RegistrationFieldConfig {
   id           Int     @id @default(autoincrement())
   isVisible    Boolean @default(true) @map("is_visible")
+  isRequired   Boolean @default(false) @map("is_required")
   fieldName    String  @map("field_name")
   displayLabel String  @map("display_label")
   subsectionId Int?    @map("subsection_id")
