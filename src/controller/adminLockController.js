@@ -12,9 +12,9 @@ const router = express.Router();
  *   post:
  *     summary: Lock registrations (Admin only)
  *     description: Lock one or more registrations to prevent further modifications. This is required before setting validation or results.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:

@@ -10,9 +10,9 @@ const router = express.Router();
  * /personaldata/{type}:
  *   get:
  *     summary: Fetch personal data by type
- *     tags: [PersonalData]
+ *     tags: [Student – Registration]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: type
@@ -92,9 +92,9 @@ async function getPersonalData(req, res) {
  * /personaldata/{type}:
  *   put:
  *     summary: Update personal data by type
- *     tags: [PersonalData]
+ *     tags: [Student – Registration]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: type
@@ -217,9 +217,9 @@ async function updatePersonalData(req, res) {
  * /personaldata/lock:
  *   put:
  *     summary: Lock personal data
- *     tags: [PersonalData]
+ *     tags: [Student – Registration]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: Personal data locked successfully
@@ -266,9 +266,9 @@ async function lockPersonalData(req, res) {
  * /personaldata/generate-pdf:
  *   post:
  *     summary: Generate PDF proof of registration
- *     tags: [PersonalData]
+ *     tags: [Student – Registration]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: PDF generated successfully

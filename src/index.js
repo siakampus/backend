@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
+import swaggerJsdoc from 'swagger-jsdoc';
 import { PrismaClient } from '../generated/prisma/index.js';
 
 const app = express();
@@ -181,31 +182,15 @@ const swaggerOptions = {
     tags: [
       {
         name: 'Authentication',
-        description: 'User authentication and registration endpoints',
+        description: 'Login, register, email verification, student verification, refresh token, and user profile',
       },
       {
-        name: 'Personal Data',
-        description: 'Personal data management endpoints',
+        name: 'Student – Registration',
+        description: 'Student registration process: section-based data, personal data, file uploads, and PDF generation',
       },
       {
-        name: 'Student Verification',
-        description: 'Student status verification with university email',
-      },
-      {
-        name: 'Student Profile',
-        description: 'Complete student profile management',
-      },
-      {
-        name: 'Student Registration',
-        description: 'Student registration data management by form sections',
-      },
-      {
-        name: 'File Upload',
-        description: 'Document upload and management for student registration',
-      },
-      {
-        name: 'Protected Routes',
-        description: 'Role-based protected endpoints',
+        name: 'Admin – Registration Management',
+        description: 'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
       },
       {
         name: 'System',
@@ -314,66 +299,6 @@ const swaggerOptions = {
             },
             400: {
               description: 'Invalid verification code',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-          },
-        },
-      },
-      // TODO : remove this endpoint if not needed
-      '/auth/register-guest': {
-        post: {
-          summary: 'Register as guest user',
-          description: 'Register with any email address as a guest user',
-          tags: ['Guest Registration'],
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  required: ['email', 'password', 'verificationCode'],
-                  properties: {
-                    email: {
-                      type: 'string',
-                      format: 'email',
-                      example: 'guest@example.com',
-                    },
-                    password: {
-                      type: 'string',
-                      minLength: 6,
-                      example: 'password123',
-                    },
-                    verificationCode: { type: 'string', example: '123456' },
-                    firstName: { type: 'string', example: 'John' },
-                    lastName: { type: 'string', example: 'Doe' },
-                    phoneNumber: { type: 'string', example: '+62123456789' },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            200: {
-              description: 'Guest registration successful',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      user: { $ref: '#/components/schemas/User' },
-                      message: { type: 'string' },
-                      accountType: { type: 'string' },
-                    },
-                  },
-                },
-              },
-            },
-            400: {
-              description: 'Registration failed',
               content: {
                 'application/json': {
                   schema: { $ref: '#/components/schemas/ErrorResponse' },
@@ -521,7 +446,7 @@ const swaggerOptions = {
           summary: 'Request student verification',
           description:
             'Request student status verification with university email (requires guest account)',
-          tags: ['Student Verification'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           requestBody: {
             required: true,
@@ -591,7 +516,7 @@ const swaggerOptions = {
         post: {
           summary: 'Verify student verification code',
           description: 'Verify the code sent to university email',
-          tags: ['Student Verification'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           requestBody: {
             required: true,
@@ -601,13 +526,13 @@ const swaggerOptions = {
                   type: 'object',
                   required: ['verificationCode'],
                   properties: {
-                      universityEmail: {
-                          type: 'string',
-                          format: 'email',
-                          description: 'University email address',
-                          example: 'student@university.edu',
-                      },
-                      verificationCode: { type: 'string', example: '654321' },
+                    universityEmail: {
+                      type: 'string',
+                      format: 'email',
+                      description: 'University email address',
+                      example: 'student@university.edu',
+                    },
+                    verificationCode: { type: 'string', example: '654321' },
                   },
                 },
               },
@@ -654,7 +579,7 @@ const swaggerOptions = {
           summary: 'Upgrade to full student account',
           description:
             'Complete student profile and upgrade verified guest to full student',
-          tags: ['Student Profile'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           requestBody: {
             required: true,
@@ -747,7 +672,7 @@ const swaggerOptions = {
         get: {
           summary: 'Get user profile',
           description: 'Get authenticated user profile information',
-          tags: ['Protected Routes'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -779,7 +704,7 @@ const swaggerOptions = {
         get: {
           summary: 'Student-only route',
           description: 'Access restricted to users with student role',
-          tags: ['Protected Routes'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -819,7 +744,7 @@ const swaggerOptions = {
         get: {
           summary: 'Lecturer-only route',
           description: 'Access restricted to users with lecturer role',
-          tags: ['Protected Routes'],
+          tags: ['Authentication'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -934,7 +859,7 @@ const swaggerOptions = {
           summary: 'Save student registration data by section',
           description:
             'Save or update student registration data for a specific form section',
-          tags: ['Student Registration'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
             {
@@ -1022,7 +947,7 @@ const swaggerOptions = {
           summary: 'Get student registration data',
           description:
             'Retrieve all registration data for the authenticated user',
-          tags: ['Student Registration'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -1083,7 +1008,7 @@ const swaggerOptions = {
           summary: 'Upload document file',
           description:
             'Upload a single document file (photo, KTP, diploma, transcript, certificate)',
-          tags: ['File Upload'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
             {
@@ -1151,7 +1076,7 @@ const swaggerOptions = {
         post: {
           summary: 'Upload multiple document files',
           description: 'Upload multiple document files',
-          tags: ['File Upload'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           requestBody: {
             required: true,
@@ -1204,7 +1129,7 @@ const swaggerOptions = {
         get: {
           summary: 'View/download file',
           description: 'Get file content for viewing',
-          tags: ['File Upload'],
+          tags: ['Student – Registration'],
           parameters: [
             {
               name: 'fileId',
@@ -1236,7 +1161,7 @@ const swaggerOptions = {
         delete: {
           summary: 'Delete file',
           description: 'Delete uploaded file',
-          tags: ['File Upload'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
             {
@@ -1268,7 +1193,7 @@ const swaggerOptions = {
         get: {
           summary: 'Fetch personal data by type',
           description: 'Get personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
-          tags: ['Personal Data'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
             {
@@ -1352,7 +1277,7 @@ const swaggerOptions = {
         put: {
           summary: 'Update personal data by type',
           description: 'Update personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
-          tags: ['Personal Data'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
             {
@@ -1507,7 +1432,7 @@ const swaggerOptions = {
         put: {
           summary: 'Lock personal data',
           description: 'Lock personal data to prevent further modifications',
-          tags: ['Personal Data'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -1560,7 +1485,7 @@ const swaggerOptions = {
         post: {
           summary: 'Generate PDF proof of registration',
           description: 'Generate a PDF document containing the user registration data',
-          tags: ['Personal Data'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -1629,7 +1554,7 @@ const swaggerOptions = {
         get: {
           summary: 'Get personal data lock status',
           description: 'Retrieve the lock status of personal data for the authenticated user',
-          tags: ['Personal Data'],
+          tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
@@ -1700,8 +1625,11 @@ const swaggerOptions = {
   },
 };
 
-// Create complete swagger specification
-const swaggerSpec = swaggerOptions.definition;
+// Create complete swagger specification by merging inline definitions with JSDoc annotations
+const swaggerSpec = swaggerJsdoc({
+  ...swaggerOptions,
+  apis: ['./src/controller/**/*.js', './src/index.js'],
+});
 
 // Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
@@ -1761,7 +1689,7 @@ import personalDataController from './controller/personalDataController.js';
 import { authenticateJWT } from './middleware/auth.js';
 app.use('/personaldata', authenticateJWT, personalDataController);
 
-import adminController from './controller/adminController.js';
+import adminController from './controller/AdminController.js';
 app.use('/admin', adminController);
 
 import { errorHandler } from './middleware/errorHandler.js';

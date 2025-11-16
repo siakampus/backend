@@ -12,9 +12,9 @@ const router = express.Router();
  *   post:
  *     summary: Validate student registrations (Admin only)
  *     description: Validate one or multiple student registrations. Only locked registrations can be validated.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
