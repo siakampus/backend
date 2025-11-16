@@ -123,3 +123,81 @@ router.patch(
 );
 
 export default router;
+
+
+/**
+ * @swagger
+ * /admin/registration/fields/required:
+ *   patch:
+ *     summary: Bulk update field required status
+ *     description: Update isRequired status for multiple fields in a single request
+ *     tags: [Admin – Registration Management]
+ *     security:
+ *       - BearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: array
+ *             items:
+ *               type: object
+ *               required:
+ *                 - id
+ *                 - isRequired
+ *               properties:
+ *                 id:
+ *                   type: integer
+ *                 isRequired:
+ *                   type: boolean
+ *           example:
+ *             - id: 1
+ *               isRequired: true
+ *             - id: 2
+ *               isRequired: false
+ *     responses:
+ *       200:
+ *         description: Fields updated successfully
+ *       400:
+ *         description: Bad request
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden
+ *       404:
+ *         description: One or more field IDs not found
+ */
+router.patch(
+  '/fields/required',
+  authenticateJWT,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const fields = req.body;
+
+    if (!Array.isArray(fields) || fields.length === 0) {
+      return res.status(400).json({ error: 'Request body must be a non-empty array' });
+    }
+
+    for (const field of fields) {
+      if (!field.id || typeof field.isRequired !== 'boolean') {
+        return res.status(400).json({
+          error: 'Each field must have id (number) and isRequired (boolean)',
+        });
+      }
+    }
+
+    try {
+      await adminRegistrationConfigService.bulkUpdateFieldRequired(fields);
+      res.status(200).json({
+        success: true,
+        message: 'Fields updated successfully',
+        updatedCount: fields.length,
+      });
+    } catch (error) {
+      if (error.message.includes('not found')) {
+        return res.status(404).json({ error: error.message });
+      }
+      throw error;
+    }
+  })
+);

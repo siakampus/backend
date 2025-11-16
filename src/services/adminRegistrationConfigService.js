@@ -12,6 +12,7 @@ class AdminRegistrationConfigService {
                 fieldName: true,
                 displayLabel: true,
                 isVisible: true,
+                isRequired: true,
               },
             },
           },
@@ -23,6 +24,7 @@ class AdminRegistrationConfigService {
             fieldName: true,
             displayLabel: true,
             isVisible: true,
+            isRequired: true,
           },
         },
       },
@@ -37,6 +39,34 @@ class AdminRegistrationConfigService {
       where: { id: fieldId },
       data: { isVisible },
     });
+  }
+
+  async bulkUpdateFieldRequired(fields) {
+    if (!fields || !Array.isArray(fields) || fields.length === 0) {
+      throw new Error('Fields array is required and must not be empty');
+    }
+
+    const fieldIds = fields.map((f) => f.id);
+    const existingFields = await prisma.registrationFieldConfig.findMany({
+      where: { id: { in: fieldIds } },
+      select: { id: true },
+    });
+
+    const existingIds = existingFields.map((f) => f.id);
+    const missingIds = fieldIds.filter((id) => !existingIds.includes(id));
+
+    if (missingIds.length > 0) {
+      throw new Error(`Fields not found: ${missingIds.join(', ')}`);
+    }
+
+    return await prisma.$transaction(
+      fields.map((field) =>
+        prisma.registrationFieldConfig.update({
+          where: { id: field.id },
+          data: { isRequired: field.isRequired },
+        })
+      )
+    );
   }
 
   async updateSubsectionVisibility(subsectionId, isVisible, cascade = false) {

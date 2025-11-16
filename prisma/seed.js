@@ -92,45 +92,45 @@ async function seedRegistrationFormStructure() {
         {
           name: 'Identitas',
           fields: [
-            { fieldName: 'nik', displayLabel: 'Nomor Kartu Identitas Berfoto' },
+            { fieldName: 'nik', displayLabel: 'Nomor Kartu Identitas Berfoto', isRequired: true },
           ],
         },
         {
           name: 'Personal',
           fields: [
-            { fieldName: 'address', displayLabel: 'Alamat Tempat Tinggal Asal' },
-            { fieldName: 'province', displayLabel: 'Provinsi Tempat Tinggal Asal' },
-            { fieldName: 'city', displayLabel: 'Kabupaten Tempat Tinggal Asal' },
-            { fieldName: 'postalCode', displayLabel: 'Kode Pos' },
+            { fieldName: 'address', displayLabel: 'Alamat Tempat Tinggal Asal', isRequired: true },
+            { fieldName: 'province', displayLabel: 'Provinsi Tempat Tinggal Asal', isRequired: true },
+            { fieldName: 'city', displayLabel: 'Kabupaten Tempat Tinggal Asal', isRequired: true },
+            { fieldName: 'postalCode', displayLabel: 'Kode Pos', isRequired: false },
           ],
         },
         {
           name: 'Pendidikan SMA/SMK/MA',
           fields: [
-            { fieldName: 'schoolProvince', displayLabel: 'Provinsi SMA/SMK/MA' },
-            { fieldName: 'schoolCity', displayLabel: 'Kabupaten SMA/SMK/MA' },
-            { fieldName: 'schoolName', displayLabel: 'Nama SMA/SMK/MA' },
-            { fieldName: 'schoolNameOther', displayLabel: 'Nama SMA/SMK/MA Lain (jika ada)' },
-            { fieldName: 'schoolMajor', displayLabel: 'Jurusan SMA/SMK/MA' },
-            { fieldName: 'schoolDuration', displayLabel: 'Masa Belajar Sekolah Menengah' },
-            { fieldName: 'classType', displayLabel: 'Jenis Kelas' },
-            { fieldName: 'schoolYearStart', displayLabel: 'Tahun Masuk SMA/SMK/MA' },
-            { fieldName: 'schoolYearEnd', displayLabel: 'Tahun Lulus SMA/SMK/MA' },
+            { fieldName: 'schoolProvince', displayLabel: 'Provinsi SMA/SMK/MA', isRequired: true },
+            { fieldName: 'schoolCity', displayLabel: 'Kabupaten SMA/SMK/MA', isRequired: true },
+            { fieldName: 'schoolName', displayLabel: 'Nama SMA/SMK/MA', isRequired: true },
+            { fieldName: 'schoolNameOther', displayLabel: 'Nama SMA/SMK/MA Lain (jika ada)', isRequired: false },
+            { fieldName: 'schoolMajor', displayLabel: 'Jurusan SMA/SMK/MA', isRequired: true },
+            { fieldName: 'schoolDuration', displayLabel: 'Masa Belajar Sekolah Menengah', isRequired: false },
+            { fieldName: 'classType', displayLabel: 'Jenis Kelas', isRequired: false },
+            { fieldName: 'schoolYearStart', displayLabel: 'Tahun Masuk SMA/SMK/MA', isRequired: true },
+            { fieldName: 'schoolYearEnd', displayLabel: 'Tahun Lulus SMA/SMK/MA', isRequired: true },
           ],
         },
         {
           name: 'Informasi Tambahan',
           fields: [
-            { fieldName: 'utbkNumber', displayLabel: 'Nomor Peserta UTBK-SBMPTN 2022' },
-            { fieldName: 'nisn', displayLabel: 'Nomor Induk Siswa Nasional (NISN)' },
-            { fieldName: 'npsn', displayLabel: 'Nomor Pokok Sekolah Nasional (NPSN)' },
+            { fieldName: 'utbkNumber', displayLabel: 'Nomor Peserta UTBK-SBMPTN 2022', isRequired: false },
+            { fieldName: 'nisn', displayLabel: 'Nomor Induk Siswa Nasional (NISN)', isRequired: false },
+            { fieldName: 'npsn', displayLabel: 'Nomor Pokok Sekolah Nasional (NPSN)', isRequired: false },
           ],
         },
         {
           name: 'Identifikasi Kebutuhan Khusus',
           fields: [
-            { fieldName: 'isDisabled', displayLabel: 'Apakah Saudara Berkebutuhan Khusus' },
-            { fieldName: 'disabilityDetail', displayLabel: 'Sebutkan Disabilitasnya' },
+            { fieldName: 'isDisabled', displayLabel: 'Apakah Saudara Berkebutuhan Khusus', isRequired: true },
+            { fieldName: 'disabilityDetail', displayLabel: 'Sebutkan Disabilitasnya', isRequired: false },
           ],
         },
       ],
@@ -140,18 +140,18 @@ async function seedRegistrationFormStructure() {
       name: 'Pemilihan Program Studi',
       subsections: [],
       fields: [
-        { fieldName: 'programChoice1Faculty', displayLabel: 'Pilihan 1 Fakultas' },
-        { fieldName: 'programChoice1Major', displayLabel: 'Pilihan 1 Program Studi' },
-        { fieldName: 'programChoice2Faculty', displayLabel: 'Pilihan 2 Fakultas' },
-        { fieldName: 'programChoice2Major', displayLabel: 'Pilihan 2 Program Studi' },
+        { fieldName: 'programChoice1Faculty', displayLabel: 'Pilihan 1 Fakultas', isRequired: true },
+        { fieldName: 'programChoice1Major', displayLabel: 'Pilihan 1 Program Studi', isRequired: true },
+        { fieldName: 'programChoice2Faculty', displayLabel: 'Pilihan 2 Fakultas', isRequired: false },
+        { fieldName: 'programChoice2Major', displayLabel: 'Pilihan 2 Program Studi', isRequired: false },
       ],
     },
     {
       name: 'Upload Dokumen',
       subsections: [],
       fields: [
-        { fieldName: 'ktpFileId', displayLabel: 'KTP/Kartu Keluarga' },
-        { fieldName: 'diplomaFileId', displayLabel: 'Ijazah/SKL' },
+        { fieldName: 'ktpFileId', displayLabel: 'KTP/Kartu Keluarga', isRequired: true },
+        { fieldName: 'diplomaFileId', displayLabel: 'Ijazah/SKL', isRequired: true },
       ],
     },
     { name: 'Penguncian Data', subsections: [], fields: [] },
@@ -184,6 +184,7 @@ async function seedRegistrationFormStructure() {
           fieldName: fieldData.fieldName,
           displayLabel: fieldData.displayLabel,
           isVisible: true,
+          isRequired: fieldData.isRequired || false,
         },
       });
     }
@@ -219,6 +220,7 @@ async function seedRegistrationFormStructure() {
             fieldName: fieldData.fieldName,
             displayLabel: fieldData.displayLabel,
             isVisible: true,
+            isRequired: fieldData.isRequired || false,
           },
         });
       }
