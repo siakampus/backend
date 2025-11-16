@@ -261,21 +261,22 @@ model Bill {
 
 // =========== registration ===========
 model Registration {
-  id                     Int     @id @default(autoincrement())
-  userId                 Int     @unique @map("user_id")
-  status                 String
-  registrationSettingsId String  @map("registration_settings_id")
-  isLocked               Boolean @default(false) @map("is_locked")
-  isPersonalDataLocked   Boolean @default(false) @map("is_personal_data_locked")
+  id                   Int     @id @default(autoincrement())
+  userId               Int     @unique @map("user_id")
+  status               String
+  isLocked             Boolean @default(false) @map("is_locked")
+  isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
 
-  user User @relation(fields: [userId], references: [id])
+  user             User              @relation(fields: [userId], references: [id])
+  registrationData RegistrationData?
 
   @@map("registrations")
 }
 
 model RegistrationData {
-  id     Int @id @default(autoincrement())
-  userId Int @unique @map("user_id")
+  id             Int @id @default(autoincrement())
+  userId         Int @unique @map("user_id")
+  registrationId Int @unique @map("registration_id")
 
   // Personal Information Section
   fullName      String    @map("full_name")
@@ -373,10 +374,11 @@ model RegistrationData {
   recordStatus String?  @map("record_status")
 
   // Relations
-  user         User  @relation(fields: [userId], references: [id])
-  creator      User? @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
-  updater      User? @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
-  feedbackUser User? @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id])
+  user         User         @relation(fields: [userId], references: [id])
+  registration Registration @relation(fields: [registrationId], references: [id])
+  creator      User?        @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
+  updater      User?        @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
+  feedbackUser User?        @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id])
 
   @@map("registration_data")
 }
