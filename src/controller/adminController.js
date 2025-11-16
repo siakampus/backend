@@ -10,6 +10,7 @@ import { requireAdmin } from '../middleware/roleAuth.js';
 import { validatePagination, validateRegistrationFilters } from '../middleware/validation.js';
 import adminRegistrationResultController from './adminRegistrationResultController.js';
 import adminLockController from './adminLockController.js';
+import adminRegistrationConfigController from './AdminRegistrationConfigController.js';
 
 const router = express.Router();
 
@@ -835,6 +836,8 @@ router.patch(
 router.use('/registrations', adminLockController);
 
 router.use('/registration', adminRegistrationResultController);
+
+router.use('/registration', adminRegistrationConfigController);
 
 export default router;
 export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById, validateRegistrations, provideFeedback };

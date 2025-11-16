@@ -385,8 +385,8 @@ model RegistrationData {
 
 model RegistrationSection {
   id          Int                       @id @default(autoincrement())
-  name        String
-  isVisible   Boolean                   @default(true)
+  name        String                    @unique
+  isVisible   Boolean                   @default(true) @map("is_visible")
   subsections RegistrationSubsection[]
   fields      RegistrationFieldConfig[]
 
@@ -396,25 +396,29 @@ model RegistrationSection {
 model RegistrationSubsection {
   id        Int                       @id @default(autoincrement())
   name      String
-  sectionId Int
-  isVisible Boolean                   @default(true)
+  sectionId Int                       @map("section_id")
+  isVisible Boolean                   @default(true) @map("is_visible")
   fields    RegistrationFieldConfig[]
 
   section RegistrationSection @relation(fields: [sectionId], references: [id])
 
+  @@unique([sectionId, name], name: "sectionId_name")
   @@map("registration_subsections")
 }
 
 model RegistrationFieldConfig {
   id           Int     @id @default(autoincrement())
-  isVisible    Boolean @default(true)
-  fieldName    String
-  subsectionId Int?
-  sectionId    Int
+  isVisible    Boolean @default(true) @map("is_visible")
+  fieldName    String  @map("field_name")
+  displayLabel String  @map("display_label")
+  subsectionId Int?    @map("subsection_id")
+  sectionId    Int     @map("section_id")
 
   subsection RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
   section    RegistrationSection     @relation(fields: [sectionId], references: [id])
 
+  @@unique([sectionId, fieldName], name: "sectionId_fieldName")
+  @@unique([subsectionId, fieldName], name: "subsectionId_fieldName")
   @@map("registration_field_configs")
 }
 

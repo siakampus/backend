@@ -68,6 +68,8 @@ async function main() {
       },
     });
 
+    await seedRegistrationFormStructure();
+
     console.log('Seed data created successfully!');
     console.log('Sample accounts:');
     console.log('   Admin: admin@sia.com / admin123');
@@ -79,6 +81,151 @@ async function main() {
     console.error('Error seeding database:', error);
     throw error;
   }
+}
+
+async function seedRegistrationFormStructure() {
+  const sections = [
+    { name: 'Pendaftaran', subsections: [], fields: [] },
+    {
+      name: 'Pengisian Data',
+      subsections: [
+        {
+          name: 'Identitas',
+          fields: [
+            { fieldName: 'nik', displayLabel: 'Nomor Kartu Identitas Berfoto' },
+          ],
+        },
+        {
+          name: 'Personal',
+          fields: [
+            { fieldName: 'address', displayLabel: 'Alamat Tempat Tinggal Asal' },
+            { fieldName: 'province', displayLabel: 'Provinsi Tempat Tinggal Asal' },
+            { fieldName: 'city', displayLabel: 'Kabupaten Tempat Tinggal Asal' },
+            { fieldName: 'postalCode', displayLabel: 'Kode Pos' },
+          ],
+        },
+        {
+          name: 'Pendidikan SMA/SMK/MA',
+          fields: [
+            { fieldName: 'schoolProvince', displayLabel: 'Provinsi SMA/SMK/MA' },
+            { fieldName: 'schoolCity', displayLabel: 'Kabupaten SMA/SMK/MA' },
+            { fieldName: 'schoolName', displayLabel: 'Nama SMA/SMK/MA' },
+            { fieldName: 'schoolNameOther', displayLabel: 'Nama SMA/SMK/MA Lain (jika ada)' },
+            { fieldName: 'schoolMajor', displayLabel: 'Jurusan SMA/SMK/MA' },
+            { fieldName: 'schoolDuration', displayLabel: 'Masa Belajar Sekolah Menengah' },
+            { fieldName: 'classType', displayLabel: 'Jenis Kelas' },
+            { fieldName: 'schoolYearStart', displayLabel: 'Tahun Masuk SMA/SMK/MA' },
+            { fieldName: 'schoolYearEnd', displayLabel: 'Tahun Lulus SMA/SMK/MA' },
+          ],
+        },
+        {
+          name: 'Informasi Tambahan',
+          fields: [
+            { fieldName: 'utbkNumber', displayLabel: 'Nomor Peserta UTBK-SBMPTN 2022' },
+            { fieldName: 'nisn', displayLabel: 'Nomor Induk Siswa Nasional (NISN)' },
+            { fieldName: 'npsn', displayLabel: 'Nomor Pokok Sekolah Nasional (NPSN)' },
+          ],
+        },
+        {
+          name: 'Identifikasi Kebutuhan Khusus',
+          fields: [
+            { fieldName: 'isDisabled', displayLabel: 'Apakah Saudara Berkebutuhan Khusus' },
+            { fieldName: 'disabilityDetail', displayLabel: 'Sebutkan Disabilitasnya' },
+          ],
+        },
+      ],
+      fields: [],
+    },
+    {
+      name: 'Pemilihan Program Studi',
+      subsections: [],
+      fields: [
+        { fieldName: 'programChoice1Faculty', displayLabel: 'Pilihan 1 Fakultas' },
+        { fieldName: 'programChoice1Major', displayLabel: 'Pilihan 1 Program Studi' },
+        { fieldName: 'programChoice2Faculty', displayLabel: 'Pilihan 2 Fakultas' },
+        { fieldName: 'programChoice2Major', displayLabel: 'Pilihan 2 Program Studi' },
+      ],
+    },
+    {
+      name: 'Upload Dokumen',
+      subsections: [],
+      fields: [
+        { fieldName: 'ktpFileId', displayLabel: 'KTP/Kartu Keluarga' },
+        { fieldName: 'diplomaFileId', displayLabel: 'Ijazah/SKL' },
+      ],
+    },
+    { name: 'Penguncian Data', subsections: [], fields: [] },
+    { name: 'Buat Tagihan', subsections: [], fields: [] },
+    { name: 'Pembayaran Pendaftaran', subsections: [], fields: [] },
+    { name: 'Penetapan Sesi CBT', subsections: [], fields: [] },
+    { name: 'Cetak Bukti Peserta', subsections: [], fields: [] },
+    { name: 'Cetak Kartu Ujian', subsections: [], fields: [] },
+    { name: 'Pengumuman', subsections: [], fields: [] },
+  ];
+
+  for (const sectionData of sections) {
+    const section = await prisma.registrationSection.upsert({
+      where: { name: sectionData.name },
+      update: {},
+      create: { name: sectionData.name, isVisible: true },
+    });
+
+    for (const fieldData of sectionData.fields) {
+      await prisma.registrationFieldConfig.upsert({
+        where: {
+          sectionId_fieldName: {
+            sectionId: section.id,
+            fieldName: fieldData.fieldName,
+          },
+        },
+        update: {},
+        create: {
+          sectionId: section.id,
+          fieldName: fieldData.fieldName,
+          displayLabel: fieldData.displayLabel,
+          isVisible: true,
+        },
+      });
+    }
+
+    for (const subsectionData of sectionData.subsections) {
+      const subsection = await prisma.registrationSubsection.upsert({
+        where: {
+          sectionId_name: {
+            sectionId: section.id,
+            name: subsectionData.name,
+          },
+        },
+        update: {},
+        create: {
+          sectionId: section.id,
+          name: subsectionData.name,
+          isVisible: true,
+        },
+      });
+
+      for (const fieldData of subsectionData.fields) {
+        await prisma.registrationFieldConfig.upsert({
+          where: {
+            subsectionId_fieldName: {
+              subsectionId: subsection.id,
+              fieldName: fieldData.fieldName,
+            },
+          },
+          update: {},
+          create: {
+            sectionId: section.id,
+            subsectionId: subsection.id,
+            fieldName: fieldData.fieldName,
+            displayLabel: fieldData.displayLabel,
+            isVisible: true,
+          },
+        });
+      }
+    }
+  }
+
+  console.log('Registration form structure seeded successfully');
 }
 
 main()
