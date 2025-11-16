@@ -13,9 +13,9 @@ const router = express.Router();
  *   patch:
  *     summary: Update registration result (Admin only)
  *     description: Set the acceptance/rejection result for a specific student registration. Only locked and validated registrations can be updated.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id

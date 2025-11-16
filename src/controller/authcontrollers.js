@@ -23,7 +23,7 @@ const router = express.Router();
  * /auth/request-verification:
  *   post:
  *     summary: Request email verification code
- *     tags: [Auth]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -60,7 +60,7 @@ async function requestVerification(req, res) {
  * /auth/verify-code:
  *   post:
  *     summary: Verify email verification code
- *     tags: [Auth]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -92,43 +92,13 @@ async function verifyCode(req, res) {
   }
 }
 
-// Guest registration endpoint (simplified - using the basic register function with guest role)
-async function registerGuestUser(req, res) {
-  const {
-    email,
-    password,
-    verificationCode,
-    firstName,
-    lastName,
-    phoneNumber,
-  } = req.body;
-  try {
-    // Use the basic register function with guest role
-    const result = await register({
-      email,
-      password,
-      role: 'guest',
-      verificationCode,
-      userData: { firstName, lastName, phoneNumber },
-    });
-    res.status(200).json({
-      user: result,
-      message:
-        'Guest account created successfully! You can now verify your student status.',
-      accountType: 'guest',
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-}
-
 // Standard registration endpoint
 /**
  * @swagger
  * /auth/register:
  *   post:
  *     summary: Register a new user
- *     tags: [Auth]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -305,7 +275,7 @@ async function registerUser(req, res) {
  * /auth/login:
  *   post:
  *     summary: Login a user
- *     tags: [Auth]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:

@@ -18,7 +18,7 @@ const prisma = new PrismaClient();
  * /auth/request-verification:
  *   post:
  *     summary: Request email verification code
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -60,7 +60,7 @@ async function requestVerification(req, res) {
  * /auth/verify-code:
  *   post:
  *     summary: Verify email verification code
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -102,78 +102,10 @@ async function verifyCode(req, res) {
 
 /**
  * @swagger
- * /auth/register-guest:
- *   post:
- *     summary: Register a guest user
- *     tags: [Login & Register]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *               - verificationCode
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *               password:
- *                 type: string
- *               verificationCode:
- *                 type: string
- *               userData:
- *                 type: object
- *     responses:
- *       201:
- *         description: Guest user registered successfully
- *       400:
- *         description: Bad request
- */
-async function registerGuestUser(req, res) {
-  const { email, password, verificationCode, userData } = req.body;
-
-  try {
-    const result = await register({
-      email,
-      password,
-      role: 'guest',
-      verificationCode,
-      userData,
-    });
-
-    // Generate JWT token for the guest user
-    const tokenPayload = {
-      userId: result.id,
-      email: result.email,
-      role: result.role,
-      recordStatus: result.recordStatus,
-    };
-
-    const token = jwt.sign(tokenPayload, process.env.BETTER_AUTH_SECRET, {
-      expiresIn: '24h',
-    });
-
-    res.status(201).json({
-      message:
-        'Guest account created successfully! You can now verify your student status.',
-      user: result,
-      token,
-      expiresIn: '24h',
-    });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
-  }
-}
-
-/**
- * @swagger
  * /auth/register:
  *   post:
  *     summary: Register a new user
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -229,7 +161,7 @@ async function registerUser(req, res) {
  * /auth/login:
  *   post:
  *     summary: Login a user
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     requestBody:
  *       required: true
  *       content:
@@ -268,9 +200,9 @@ async function loginUser(req, res) {
  * /auth/request-student-verification:
  *   post:
  *     summary: Request student verification with university email
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -340,9 +272,9 @@ async function requestStudentVerification(req, res) {
  * /auth/verify-student:
  *   post:
  *     summary: Verify student status with OTP from university email
- *     tags: [Login & Register]
+ *     tags: [Authentication]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -423,9 +355,9 @@ async function verifyStudent(req, res) {
  *   get:
  *     summary: Get student registration data
  *     description: Retrieve all registration data for the authenticated user
- *     tags: [Student Registration]
+ *     tags: [Student – Registration]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: Registration data retrieved successfully
@@ -541,7 +473,6 @@ async function getStudentRegistrationData(req, res) {
 // Route definitions
 router.post('/request-verification', requestVerification);
 router.post('/verify-code', verifyCode);
-router.post('/register-guest', registerGuestUser);
 router.post('/register', registerUser);
 router.post('/login', loginUser);
 router.post(

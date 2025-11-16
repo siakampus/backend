@@ -19,9 +19,9 @@ const router = express.Router();
  *   get:
  *     summary: Get list of student registrations (Admin only)
  *     description: Retrieve paginated list of student registrations with optional filtering. Admin authentication required.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: query
  *         name: skip
@@ -183,9 +183,9 @@ const getStudentRegistrations = asyncHandler(async (req, res) => {
  *   get:
  *     summary: Get full registration details of a single student (Admin only)
  *     description: Retrieve complete registration information for a specific student by registration ID. Admin authentication required.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -414,9 +414,9 @@ const getStudentRegistrationById = asyncHandler(async (req, res) => {
  *   get:
  *     summary: Get full personal data details of a single student (Admin only)
  *     description: Retrieve complete personal data information for a specific student by personal data ID. Admin authentication required.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -549,9 +549,9 @@ const getPersonalDataById = asyncHandler(async (req, res) => {
  *   post:
  *     summary: Validate student registrations (Admin only)
  *     description: Validate one or multiple student registrations. Only locked registrations can be validated.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -705,9 +705,9 @@ router.get(
  *   patch:
  *     summary: Provide feedback on a registration (Admin only)
  *     description: Update the feedback field for a specific registration. The feedbackBy field is automatically derived from the authenticated admin's email. Admin authentication required.
- *     tags: [Admin]
+ *     tags: [Admin – Registration Management]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
