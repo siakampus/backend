@@ -470,6 +470,297 @@ async function getStudentRegistrationData(req, res) {
   }
 }
 
+/**
+ * Upgrade guest user to student
+ */
+async function upgradeToStudent(req, res) {
+  try {
+    const userId = req.user.id;
+    const {
+      fullName,
+      firstName,
+      lastName,
+      gender,
+      placeOfBirth,
+      dateOfBirth,
+      phoneNumber,
+      whatsappNumber,
+      programStudy,
+      faculty,
+      academicYear,
+      semester,
+      nationality = 'Indonesian',
+      currentAddress,
+      city,
+      province,
+    } = req.body;
+
+    // Validate required fields
+    if (
+      !fullName ||
+      !firstName ||
+      !lastName ||
+      !gender ||
+      !placeOfBirth ||
+      !dateOfBirth ||
+      !phoneNumber ||
+      !programStudy
+    ) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+      });
+    }
+
+    // Check if user exists and is a guest
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'User not found',
+      });
+    }
+
+    if (user.role !== 'guest') {
+      return res.status(400).json({
+        error: 'Only guest users can be upgraded to student',
+      });
+    }
+
+    // Update user role to student
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        role: 'student',
+        updatedAt: new Date(),
+      },
+    });
+
+    // Create student profile (if your schema has it)
+    // Note: Based on your schema, you might want to create a Registration record instead
+
+    // Create registration record for the student
+    const registration = await prisma.registration.upsert({
+      where: { userId },
+      update: {
+        status: 'active',
+      },
+      create: {
+        userId,
+        status: 'active',
+        registrationSettingsId: 'default',
+      },
+    });
+
+    // Create or update registration data with the provided information
+    const registrationData = await prisma.registrationData.upsert({
+      where: { userId },
+      update: {
+        fullName,
+        phoneNumber,
+        faculty,
+        program: programStudy,
+        academicYear,
+        semester,
+        updatedAt: new Date(),
+        updatedBy: userId,
+      },
+      create: {
+        userId,
+        fullName,
+        phoneNumber,
+        faculty,
+        program: programStudy,
+        academicYear,
+        semester,
+        recordStatus: 'active',
+        createdBy: userId,
+        updatedBy: userId,
+      },
+    });
+
+    res.status(200).json({
+      message: 'Account upgraded to student successfully',
+      user: {
+        id: updatedUser.id,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        recordStatus: updatedUser.recordStatus,
+      },
+      studentProfile: {
+        fullName,
+        programStudy,
+        faculty,
+        academicYear,
+      },
+    });
+  } catch (error) {
+    console.error('Upgrade to student error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * Save student registration data by section
+ */
+async function saveRegistrationSection(req, res) {
+  try {
+    const userId = req.user.id;
+    const sectionId = parseInt(req.params.sectionId);
+    const { fields } = req.body;
+
+    // Validate input
+    if (!sectionId || isNaN(sectionId)) {
+      return res.status(400).json({
+        error: 'Invalid section ID',
+      });
+    }
+
+    if (!fields || typeof fields !== 'object') {
+      return res.status(400).json({
+        error: 'Invalid fields data',
+      });
+    }
+
+    // Check if user is a student
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || user.role !== 'student') {
+      return res.status(403).json({
+        error: 'Access denied. Student role required.',
+      });
+    }
+
+    // Import the service dynamically to avoid circular dependency
+    const { default: registrationService } = await import(
+      '../services/registrationSectionService.js'
+    );
+
+    // Use the service to save data
+    const result = await registrationService.saveRegistrationData(
+      userId,
+      sectionId,
+      fields
+    );
+
+    res.status(200).json({
+      message: 'Student registration data saved successfully.',
+      sectionId,
+      data: result.data,
+      validation: result.validation,
+    });
+  } catch (error) {
+    console.error('Save registration section error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * Get all registration sections structure
+ */
+async function getRegistrationSections(req, res) {
+  try {
+    const { default: registrationService } = await import(
+      '../services/registrationSectionService.js'
+    );
+    const sections = await registrationService.getAllSections();
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration sections retrieved successfully',
+      data: sections,
+    });
+  } catch (error) {
+    console.error('Get registration sections error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
+/**
+ * Get specific registration section by ID
+ */
+async function getRegistrationSectionById(req, res) {
+  try {
+    const sectionId = parseInt(req.params.sectionId);
+
+    if (!sectionId || isNaN(sectionId)) {
+      return res.status(400).json({
+        error: 'Invalid section ID',
+      });
+    }
+
+    const { default: registrationService } = await import(
+      '../services/registrationSectionService.js'
+    );
+    const section = await registrationService.getSectionById(sectionId);
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration section retrieved successfully',
+      data: section,
+    });
+  } catch (error) {
+    console.error('Get registration section error:', error);
+    if (error.message.includes('not found')) {
+      res.status(404).json({
+        error: error.message,
+      });
+    } else {
+      res.status(500).json({
+        error: 'Internal server error',
+        message: error.message,
+      });
+    }
+  }
+}
+
+/**
+ * Get formatted registration data by categories
+ */
+async function getFormattedRegistrationData(req, res) {
+  try {
+    const userId = req.user.id;
+
+    const { default: registrationService } = await import(
+      '../services/registrationSectionService.js'
+    );
+    const formattedData =
+      await registrationService.getFormattedRegistrationData(userId);
+
+    if (!formattedData) {
+      return res.status(404).json({
+        success: false,
+        message: 'No registration data found for this user',
+        data: null,
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Registration data retrieved successfully',
+      data: formattedData,
+    });
+  } catch (error) {
+    console.error('Get formatted registration data error:', error);
+    res.status(500).json({
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
 // Route definitions
 router.post('/request-verification', requestVerification);
 router.post('/verify-code', verifyCode);
@@ -481,6 +772,12 @@ router.post(
   requestStudentVerification
 );
 router.post('/verify-student', authenticateJWT, verifyStudent);
+router.post('/upgrade-to-student', authenticateJWT, upgradeToStudent);
+router.post(
+  '/student-registration/section/:sectionId',
+  authenticateJWT,
+  saveRegistrationSection
+);
 router.get(
   '/student-registration/data',
   authenticateJWT,

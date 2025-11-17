@@ -85,81 +85,274 @@ async function main() {
 
 async function seedRegistrationFormStructure() {
   const sections = [
-    { name: 'Pendaftaran', subsections: [], fields: [] },
     {
-      name: 'Pengisian Data',
+      name: 'Pendaftaran',
       subsections: [
         {
-          name: 'Identitas',
+          name: 'Data Pribadi',
           fields: [
-            { fieldName: 'nik', displayLabel: 'Nomor Kartu Identitas Berfoto', isRequired: true },
+            {
+              fieldName: 'fullName',
+              displayLabel: 'Nama Panjang',
+              isRequired: true,
+            },
+            {
+              fieldName: 'nik',
+              displayLabel: 'Nomor Kartu Identitas',
+              isRequired: true,
+            },
+            {
+              fieldName: 'birthPlace',
+              displayLabel: 'Tempat Lahir',
+              isRequired: true,
+            },
+            {
+              fieldName: 'dateOfBirth',
+              displayLabel: 'Tanggal Lahir',
+              isRequired: true,
+            },
+            {
+              fieldName: 'gender',
+              displayLabel: 'Jenis Kelamin',
+              isRequired: true,
+            },
           ],
         },
         {
-          name: 'Personal',
+          name: 'Alamat',
           fields: [
-            { fieldName: 'address', displayLabel: 'Alamat Tempat Tinggal Asal', isRequired: true },
-            { fieldName: 'province', displayLabel: 'Provinsi Tempat Tinggal Asal', isRequired: true },
-            { fieldName: 'city', displayLabel: 'Kabupaten Tempat Tinggal Asal', isRequired: true },
-            { fieldName: 'postalCode', displayLabel: 'Kode Pos', isRequired: false },
+            { fieldName: 'address', displayLabel: 'Alamat', isRequired: true },
+            { fieldName: 'city', displayLabel: 'Kota', isRequired: true },
+            {
+              fieldName: 'province',
+              displayLabel: 'Provinsi',
+              isRequired: true,
+            },
+            {
+              fieldName: 'postalCode',
+              displayLabel: 'Kode Pos',
+              isRequired: false,
+            },
           ],
         },
         {
-          name: 'Pendidikan SMA/SMK/MA',
+          name: 'Kontak',
           fields: [
-            { fieldName: 'schoolProvince', displayLabel: 'Provinsi SMA/SMK/MA', isRequired: true },
-            { fieldName: 'schoolCity', displayLabel: 'Kabupaten SMA/SMK/MA', isRequired: true },
-            { fieldName: 'schoolName', displayLabel: 'Nama SMA/SMK/MA', isRequired: true },
-            { fieldName: 'schoolNameOther', displayLabel: 'Nama SMA/SMK/MA Lain (jika ada)', isRequired: false },
-            { fieldName: 'schoolMajor', displayLabel: 'Jurusan SMA/SMK/MA', isRequired: true },
-            { fieldName: 'schoolDuration', displayLabel: 'Masa Belajar Sekolah Menengah', isRequired: false },
-            { fieldName: 'classType', displayLabel: 'Jenis Kelas', isRequired: false },
-            { fieldName: 'schoolYearStart', displayLabel: 'Tahun Masuk SMA/SMK/MA', isRequired: true },
-            { fieldName: 'schoolYearEnd', displayLabel: 'Tahun Lulus SMA/SMK/MA', isRequired: true },
+            {
+              fieldName: 'phoneNumber',
+              displayLabel: 'Nomor HP',
+              isRequired: true,
+            },
+            { fieldName: 'email', displayLabel: 'Email', isRequired: true },
           ],
         },
         {
-          name: 'Informasi Tambahan',
+          name: 'Keluarga',
           fields: [
-            { fieldName: 'utbkNumber', displayLabel: 'Nomor Peserta UTBK-SBMPTN 2022', isRequired: false },
-            { fieldName: 'nisn', displayLabel: 'Nomor Induk Siswa Nasional (NISN)', isRequired: false },
-            { fieldName: 'npsn', displayLabel: 'Nomor Pokok Sekolah Nasional (NPSN)', isRequired: false },
-          ],
-        },
-        {
-          name: 'Identifikasi Kebutuhan Khusus',
-          fields: [
-            { fieldName: 'isDisabled', displayLabel: 'Apakah Saudara Berkebutuhan Khusus', isRequired: true },
-            { fieldName: 'disabilityDetail', displayLabel: 'Sebutkan Disabilitasnya', isRequired: false },
+            {
+              fieldName: 'motherName',
+              displayLabel: 'Nama Ibu',
+              isRequired: true,
+            },
+            {
+              fieldName: 'fatherName',
+              displayLabel: 'Nama Ayah',
+              isRequired: false,
+            },
           ],
         },
       ],
       fields: [],
     },
     {
-      name: 'Pemilihan Program Studi',
+      name: 'Program/Jurusan',
+      subsections: [
+        {
+          name: 'Pilihan Jurusan',
+          fields: [
+            {
+              fieldName: 'programChoice1Faculty',
+              displayLabel: 'Pilihan Jurusan 1 - Fakultas',
+              isRequired: true,
+            },
+            {
+              fieldName: 'programChoice1Major',
+              displayLabel: 'Pilihan Jurusan 1 - Program Studi',
+              isRequired: true,
+            },
+            {
+              fieldName: 'programChoice2Faculty',
+              displayLabel: 'Pilihan Jurusan 2 - Fakultas',
+              isRequired: false,
+            },
+            {
+              fieldName: 'programChoice2Major',
+              displayLabel: 'Pilihan Jurusan 2 - Program Studi',
+              isRequired: false,
+            },
+          ],
+        },
+        {
+          name: 'Status Akademik Saat Ini',
+          fields: [
+            {
+              fieldName: 'faculty',
+              displayLabel: 'Fakultas Saat Ini',
+              isRequired: false,
+            },
+            {
+              fieldName: 'program',
+              displayLabel: 'Program Studi Saat Ini',
+              isRequired: false,
+            },
+            {
+              fieldName: 'academicYear',
+              displayLabel: 'Tahun Akademik',
+              isRequired: false,
+            },
+            {
+              fieldName: 'semester',
+              displayLabel: 'Semester',
+              isRequired: false,
+            },
+          ],
+        },
+      ],
+      fields: [],
+    },
+    {
+      name: 'Dokumen',
+      subsections: [
+        {
+          name: 'Dokumen Wajib',
+          fields: [
+            {
+              fieldName: 'ktpFileId',
+              displayLabel: 'File KTP',
+              isRequired: true,
+            },
+            {
+              fieldName: 'photoFileId',
+              displayLabel: 'File KK (Kartu Keluarga)',
+              isRequired: true,
+            },
+            {
+              fieldName: 'diplomaFileId',
+              displayLabel: 'File Ijazah',
+              isRequired: true,
+            },
+          ],
+        },
+        {
+          name: 'Dokumen Pendukung',
+          fields: [
+            {
+              fieldName: 'transcriptFileId',
+              displayLabel: 'File Transkrip Nilai',
+              isRequired: false,
+            },
+            {
+              fieldName: 'certificateFileId',
+              displayLabel: 'File Sertifikat Lainnya',
+              isRequired: false,
+            },
+          ],
+        },
+      ],
+      fields: [],
+    },
+    {
+      name: 'Pendidikan Sebelumnya',
       subsections: [],
       fields: [
-        { fieldName: 'programChoice1Faculty', displayLabel: 'Pilihan 1 Fakultas', isRequired: true },
-        { fieldName: 'programChoice1Major', displayLabel: 'Pilihan 1 Program Studi', isRequired: true },
-        { fieldName: 'programChoice2Faculty', displayLabel: 'Pilihan 2 Fakultas', isRequired: false },
-        { fieldName: 'programChoice2Major', displayLabel: 'Pilihan 2 Program Studi', isRequired: false },
+        {
+          fieldName: 'highSchoolName',
+          displayLabel: 'Nama SMA/SMK/MA',
+          isRequired: true,
+        },
+        {
+          fieldName: 'highSchoolCity',
+          displayLabel: 'Kota SMA/SMK/MA',
+          isRequired: true,
+        },
+        {
+          fieldName: 'highSchoolProvince',
+          displayLabel: 'Provinsi SMA/SMK/MA',
+          isRequired: true,
+        },
+        {
+          fieldName: 'graduationYear',
+          displayLabel: 'Tahun Lulus',
+          isRequired: true,
+        },
+        {
+          fieldName: 'schoolMajor',
+          displayLabel: 'Jurusan SMA/SMK/MA',
+          isRequired: true,
+        },
+        {
+          fieldName: 'schoolYearStart',
+          displayLabel: 'Tahun Masuk',
+          isRequired: false,
+        },
+        {
+          fieldName: 'schoolYearEnd',
+          displayLabel: 'Tahun Keluar',
+          isRequired: false,
+        },
+        {
+          fieldName: 'gpa',
+          displayLabel: 'Rata-rata Nilai',
+          isRequired: false,
+        },
       ],
     },
     {
-      name: 'Upload Dokumen',
+      name: 'Informasi Tambahan',
       subsections: [],
       fields: [
-        { fieldName: 'ktpFileId', displayLabel: 'KTP/Kartu Keluarga', isRequired: true },
-        { fieldName: 'diplomaFileId', displayLabel: 'Ijazah/SKL', isRequired: true },
+        { fieldName: 'religion', displayLabel: 'Agama', isRequired: false },
+        {
+          fieldName: 'citizenship',
+          displayLabel: 'Kewarganegaraan',
+          isRequired: false,
+        },
+        {
+          fieldName: 'maritalStatus',
+          displayLabel: 'Status Pernikahan',
+          isRequired: false,
+        },
+        {
+          fieldName: 'emergencyContactName',
+          displayLabel: 'Nama Kontak Darurat',
+          isRequired: false,
+        },
+        {
+          fieldName: 'emergencyContactPhone',
+          displayLabel: 'Nomor Kontak Darurat',
+          isRequired: false,
+        },
+        {
+          fieldName: 'utbkNumber',
+          displayLabel: 'Nomor UTBK',
+          isRequired: false,
+        },
+        { fieldName: 'nisn', displayLabel: 'Nomor NISN', isRequired: false },
+        {
+          fieldName: 'isDisabled',
+          displayLabel: 'Berkebutuhan Khusus',
+          isRequired: false,
+        },
+        {
+          fieldName: 'disabilityDetail',
+          displayLabel: 'Detail Kebutuhan Khusus',
+          isRequired: false,
+        },
       ],
     },
     { name: 'Penguncian Data', subsections: [], fields: [] },
-    { name: 'Buat Tagihan', subsections: [], fields: [] },
-    { name: 'Pembayaran Pendaftaran', subsections: [], fields: [] },
-    { name: 'Penetapan Sesi CBT', subsections: [], fields: [] },
-    { name: 'Cetak Bukti Peserta', subsections: [], fields: [] },
-    { name: 'Cetak Kartu Ujian', subsections: [], fields: [] },
+    { name: 'Pembayaran', subsections: [], fields: [] },
+    { name: 'Ujian', subsections: [], fields: [] },
     { name: 'Pengumuman', subsections: [], fields: [] },
   ];
 

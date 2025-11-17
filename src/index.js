@@ -182,15 +182,18 @@ const swaggerOptions = {
     tags: [
       {
         name: 'Authentication',
-        description: 'Login, register, email verification, student verification, refresh token, and user profile',
+        description:
+          'Login, register, email verification, student verification, refresh token, and user profile',
       },
       {
         name: 'Student – Registration',
-        description: 'Student registration process: section-based data, personal data, file uploads, and PDF generation',
+        description:
+          'Student registration process: section-based data, personal data, file uploads, and PDF generation',
       },
       {
         name: 'Admin – Registration Management',
-        description: 'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
+        description:
+          'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
       },
       {
         name: 'System',
@@ -1003,6 +1006,171 @@ const swaggerOptions = {
           },
         },
       },
+      '/auth/registration/section/{sectionId}/subsection/{subsectionId}': {
+        get: {
+          summary: 'Get a specific registration subsection',
+          description:
+            'Retrieve a specific subsection with its fields and configuration',
+          tags: ['Registration - Subsections'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'sectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration section',
+              schema: { type: 'integer' },
+            },
+            {
+              name: 'subsectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration subsection',
+              schema: { type: 'integer' },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Registration subsection retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          name: { type: 'string' },
+                          sectionId: { type: 'integer' },
+                          fields: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              properties: {
+                                id: { type: 'integer' },
+                                fieldName: { type: 'string' },
+                                displayLabel: { type: 'string' },
+                                isRequired: { type: 'boolean' },
+                                isVisible: { type: 'boolean' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            404: {
+              description: 'Subsection not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/auth/registration/section/{sectionId}/subsection/{subsectionId}/save': {
+        post: {
+          summary: 'Save data for a specific registration subsection',
+          description:
+            'Save or update registration data for a specific subsection',
+          tags: ['Registration - Subsections'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'sectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration section',
+              schema: { type: 'integer' },
+            },
+            {
+              name: 'subsectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration subsection',
+              schema: { type: 'integer' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    fields: {
+                      type: 'object',
+                      description: 'Field data for the subsection',
+                      additionalProperties: true,
+                    },
+                  },
+                  required: ['fields'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Subsection data saved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                      sectionId: { type: 'integer' },
+                      subsectionId: { type: 'integer' },
+                      data: { type: 'object' },
+                      validation: { type: 'object' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Validation error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            403: {
+              description: 'Access denied',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            500: {
+              description: 'Internal server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
       '/api/files/upload/{documentType}': {
         post: {
           summary: 'Upload document file',
@@ -1192,7 +1360,8 @@ const swaggerOptions = {
       '/personaldata/{type}': {
         get: {
           summary: 'Fetch personal data by type',
-          description: 'Get personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+          description:
+            'Get personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -1200,7 +1369,8 @@ const swaggerOptions = {
               name: 'type',
               in: 'path',
               required: true,
-              description: 'Type of data to fetch (1 for personal, 2 for contact, 3 for documents)',
+              description:
+                'Type of data to fetch (1 for personal, 2 for contact, 3 for documents)',
               schema: {
                 type: 'integer',
                 enum: [1, 2, 3],
@@ -1276,7 +1446,8 @@ const swaggerOptions = {
         },
         put: {
           summary: 'Update personal data by type',
-          description: 'Update personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+          description:
+            'Update personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -1284,7 +1455,8 @@ const swaggerOptions = {
               name: 'type',
               in: 'path',
               required: true,
-              description: 'Type of data to update (1 for personal, 2 for contact, 3 for documents)',
+              description:
+                'Type of data to update (1 for personal, 2 for contact, 3 for documents)',
               schema: {
                 type: 'integer',
                 enum: [1, 2, 3],
@@ -1301,7 +1473,8 @@ const swaggerOptions = {
                     kk_file: {
                       type: 'string',
                       format: 'binary',
-                      description: 'Kartu Keluarga file (PDF, JPG, PNG) - for type 3',
+                      description:
+                        'Kartu Keluarga file (PDF, JPG, PNG) - for type 3',
                     },
                     ktp_file: {
                       type: 'string',
@@ -1484,7 +1657,8 @@ const swaggerOptions = {
       '/personaldata/generate-pdf': {
         post: {
           summary: 'Generate PDF proof of registration',
-          description: 'Generate a PDF document containing the user registration data',
+          description:
+            'Generate a PDF document containing the user registration data',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
@@ -1501,7 +1675,8 @@ const swaggerOptions = {
                       },
                       downloadUrl: {
                         type: 'string',
-                        example: 'http://localhost:3000/uploads/pdfs/registration_123.pdf',
+                        example:
+                          'http://localhost:3000/uploads/pdfs/registration_123.pdf',
                       },
                       path: {
                         type: 'string',
@@ -1553,7 +1728,8 @@ const swaggerOptions = {
       '/personaldata/locked': {
         get: {
           summary: 'Get personal data lock status',
-          description: 'Retrieve the lock status of personal data for the authenticated user',
+          description:
+            'Retrieve the lock status of personal data for the authenticated user',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
@@ -1566,7 +1742,8 @@ const swaggerOptions = {
                     properties: {
                       isPersonalDataLocked: {
                         type: 'boolean',
-                        description: 'True if personal data is locked, false otherwise',
+                        description:
+                          'True if personal data is locked, false otherwise',
                         example: false,
                       },
                     },
@@ -1688,6 +1865,27 @@ if (fileController) {
 import personalDataController from './controller/personalDataController.js';
 import { authenticateJWT } from './middleware/auth.js';
 app.use('/personaldata', authenticateJWT, personalDataController);
+
+import registrationController from './controller/registrationController.js';
+app.use('/auth/registration', registrationController);
+
+// Import subsection controller functions
+import {
+  getRegistrationSubsection,
+  saveRegistrationSubsection,
+} from './controller/registrationSubsectionController.js';
+
+// Add subsection routes
+app.get(
+  '/auth/registration/section/:sectionId/subsection/:subsectionId',
+  authenticateJWT,
+  getRegistrationSubsection
+);
+app.post(
+  '/auth/registration/section/:sectionId/subsection/:subsectionId/save',
+  authenticateJWT,
+  saveRegistrationSubsection
+);
 
 import adminController from './controller/AdminController.js';
 app.use('/admin', adminController);

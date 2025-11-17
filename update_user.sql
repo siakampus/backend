@@ -1,0 +1,1 @@
+UPDATE "User" SET role = 'student' WHERE id = 6;
