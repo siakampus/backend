@@ -1,5 +1,6 @@
 import registrationRepository from '../repositories/registrationRepository.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { RegistrationStatus } from '../enums/RegistrationResultStatus.js';
 
 class AdminRegistrationResultService {
   async updateRegistrationResult(registrationId, isAccepted, currentUser) {
@@ -17,11 +18,7 @@ class AdminRegistrationResultService {
       throw new AppError('Registration must be locked before setting result', 400);
     }
 
-    if (!registration.isValidated) {
-      throw new AppError('Registration must be validated before setting result', 400);
-    }
-
-    const status = isAccepted ? 'ACCEPTED' : 'REJECTED';
+    const status = isAccepted ? RegistrationStatus.PASSED : RegistrationStatus.FAILED;
 
     const updatedRegistration = await registrationRepository.updateRegistrationStatus(
       registrationId,

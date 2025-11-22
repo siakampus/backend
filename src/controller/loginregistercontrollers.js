@@ -9,6 +9,7 @@ import {
   requestEmailVerification,
   verifyEmailCode,
 } from '../middleware/auth.js';
+import studentRegistrationResultController from './studentRegistrationResultController.js';
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -718,5 +719,7 @@ router.get(
   authenticateJWT,
   getStudentRegistrationData
 );
+
+router.use('/student-registration', studentRegistrationResultController);
 
 export default router;

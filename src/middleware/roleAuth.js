@@ -31,12 +31,8 @@ class RegistrationRepository {
       skip,
       take,
       include: {
-        data: {
+        registrationData: {
           where: dataWhere,
-          orderBy: {
-            createdAt: 'desc',
-          },
-          take: 1,
           select: {
             fullName: true,
             nik: true,
@@ -54,7 +50,7 @@ class RegistrationRepository {
       },
     });
 
-    return registrations.filter((reg) => reg.data.length > 0);
+    return registrations.filter((reg) => reg.registrationData);
   }
 
   async countRegistrations({ filters }) {

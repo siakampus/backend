@@ -10,20 +10,17 @@ export class UserDataService {
     const registration = await this.prisma.registration.findUnique({
       where: { userId },
       include: {
-        data: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
+        registrationData: true,
         user: true,
       },
     });
 
-    if (!registration || !registration.data || registration.data.length === 0) {
+    if (!registration || !registration.registrationData) {
       return null;
     }
 
     return {
-      registrationData: registration.data[0],
+      registrationData: registration.registrationData,
       user: registration.user,
     };
   }

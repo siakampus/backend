@@ -1,4 +1,5 @@
 import registrationRepository from '../repositories/registrationRepository.js';
+import { RegistrationStatus } from '../enums/RegistrationResultStatus.js';
 
 class ValidationService {
   async validateRegistrations(ids) {
@@ -23,9 +24,9 @@ class ValidationService {
 
     const lockedRegistrations = registrations.filter((r) => r.isLocked);
     const notLockedIds = registrations.filter((r) => !r.isLocked).map((r) => r.id);
-    const alreadyValidatedIds = registrations.filter((r) => r.isValidated).map((r) => r.id);
+    const alreadyAcceptedIds = registrations.filter((r) => r.status === RegistrationStatus.PASSED).map((r) => r.id);
 
-    const eligibleForValidation = lockedRegistrations.filter((r) => !r.isValidated);
+    const eligibleForValidation = lockedRegistrations.filter((r) => r.status !== RegistrationStatus.PASSED);
 
     if (eligibleForValidation.length === 0) {
       return {
@@ -39,8 +40,8 @@ class ValidationService {
           if (notLockedIds.includes(id)) {
             return { id, reason: 'Registration is not locked' };
           }
-          if (alreadyValidatedIds.includes(id)) {
-            return { id, reason: 'Registration already validated' };
+          if (alreadyAcceptedIds.includes(id)) {
+            return { id, reason: 'Registration already passed' };
           }
           return { id, reason: 'Unknown error' };
         }),
@@ -49,11 +50,13 @@ class ValidationService {
 
     const idsToValidate = eligibleForValidation.map((r) => r.id);
 
-    await registrationRepository.updateMultipleValidationStatus(idsToValidate, true);
+    for (const id of idsToValidate) {
+      await registrationRepository.updateRegistrationStatus(id, RegistrationStatus.PASSED);
+    }
 
     const validated = idsToValidate.map((id) => ({
       id,
-      status: 'validated',
+      status: RegistrationStatus.PASSED,
     }));
 
     const failed = idsArray
@@ -65,8 +68,8 @@ class ValidationService {
         if (notLockedIds.includes(id)) {
           return { id, reason: 'Registration is not locked' };
         }
-        if (alreadyValidatedIds.includes(id)) {
-          return { id, reason: 'Registration already validated' };
+        if (alreadyAcceptedIds.includes(id)) {
+          return { id, reason: 'Registration already passed' };
         }
         return { id, reason: 'Unknown error' };
       });

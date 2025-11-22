@@ -266,7 +266,6 @@ model Registration {
   status               String
   isLocked             Boolean @default(false) @map("is_locked")
   isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
-  isValidated          Boolean @default(false) @map("is_validated")
 
   user             User              @relation(fields: [userId], references: [id])
   registrationData RegistrationData?
