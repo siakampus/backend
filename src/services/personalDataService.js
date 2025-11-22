@@ -292,15 +292,14 @@ export class PersonalDataService {
     await this.prisma.registration.update({
       where: { userId },
       data: {
-        isLocked: true,
-        registrationDataId: registrationData.id,
+        isPersonalDataLocked: true,
       },
     });
 
     return {
       success: true,
       message: 'Personal data locked successfully',
-      isLocked: true,
+      isPersonalDataLocked: true,
     };
   }
 
@@ -308,7 +307,7 @@ export class PersonalDataService {
     const registration = await this.prisma.registration.findUnique({
       where: { userId },
       select: {
-        isLocked: true,
+        isPersonalDataLocked: true,
       },
     });
 
@@ -316,7 +315,7 @@ export class PersonalDataService {
       return null;
     }
 
-    return registration.isLocked || false;
+    return registration.isPersonalDataLocked || false;
   }
 }
 
