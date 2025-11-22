@@ -107,8 +107,13 @@ export class PersonalDataService {
 
     const { registrationData } = result;
 
-    // Check if personal data is locked
-    if (registrationData.isLocked) {
+    // Check if personal data is locked from Registration table
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+      select: { isLocked: true },
+    });
+
+    if (registration && registration.isLocked) {
       throw new Error('Personal data is locked and cannot be edited');
     }
 
@@ -161,10 +166,16 @@ export class PersonalDataService {
 
     const { registrationData } = result;
 
-    // Check if personal data is locked
-    if (registrationData.isLocked) {
+    // Check if personal data is locked from Registration table
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+      select: { isLocked: true },
+    });
+
+    if (registration && registration.isLocked) {
       throw new Error('Personal data is locked and cannot be edited');
     }
+
     const updateData = {};
 
     if (data.phoneNumber !== undefined)
@@ -213,8 +224,13 @@ export class PersonalDataService {
 
     const { registrationData } = result;
 
-    // Check if personal data is locked
-    if (registrationData.isLocked) {
+    // Check if personal data is locked from Registration table
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+      select: { isLocked: true },
+    });
+
+    if (registration && registration.isLocked) {
       throw new Error('Personal data is locked and cannot be edited');
     }
     await connectToMongoDB();
@@ -250,6 +266,7 @@ export class PersonalDataService {
   }
 
   async lockPersonalData(userId) {
+    // Get registration data first
     const registrationData = await this.prisma.registrationData.findUnique({
       where: { userId },
     });
@@ -258,13 +275,26 @@ export class PersonalDataService {
       throw new Error('Registration data not found');
     }
 
-    if (registrationData.isLocked) {
+    // Check registration table for lock status
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+    });
+
+    if (!registration) {
+      throw new Error('Registration not found');
+    }
+
+    if (registration.isLocked) {
       throw new Error('Registration data is already locked');
     }
 
-    await this.prisma.registrationData.update({
+    // Update registration table with lock status and link to registration data
+    await this.prisma.registration.update({
       where: { userId },
-      data: { isLocked: true },
+      data: {
+        isLocked: true,
+        registrationDataId: registrationData.id,
+      },
     });
 
     return {
@@ -275,18 +305,18 @@ export class PersonalDataService {
   }
 
   async getPersonalDataLockStatus(userId) {
-    const registrationData = await this.prisma.registrationData.findUnique({
+    const registration = await this.prisma.registration.findUnique({
       where: { userId },
       select: {
         isLocked: true,
       },
     });
 
-    if (!registrationData) {
+    if (!registration) {
       return null;
     }
 
-    return registrationData.isLocked || false;
+    return registration.isLocked || false;
   }
 }
 

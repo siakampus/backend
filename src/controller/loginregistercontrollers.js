@@ -338,10 +338,6 @@ async function upgradeToStudent(req, res) {
       },
     });
 
-    // Create student profile (if your schema has it)
-    // Note: Based on your schema, you might want to create a Registration record instead
-
-    // Create registration record for the student
     const registration = await prisma.registration.upsert({
       where: { userId },
       update: {
@@ -350,7 +346,7 @@ async function upgradeToStudent(req, res) {
       create: {
         userId,
         status: 'active',
-        registrationSettingsId: 'default',
+        registrationSettingsId: `student-upgrade-${Date.now()}`,
       },
     });
 
@@ -360,10 +356,18 @@ async function upgradeToStudent(req, res) {
       update: {
         fullName,
         phoneNumber,
+        whatsappNumber,
         faculty,
         program: programStudy,
         academicYear,
         semester,
+        nationality,
+        address: currentAddress,
+        city,
+        province,
+        birthPlace: placeOfBirth,
+        dateOfBirth: new Date(dateOfBirth),
+        gender,
         updatedAt: new Date(),
         updatedBy: userId,
       },
@@ -371,13 +375,30 @@ async function upgradeToStudent(req, res) {
         userId,
         fullName,
         phoneNumber,
+        whatsappNumber,
         faculty,
         program: programStudy,
         academicYear,
         semester,
+        nationality,
+        address: currentAddress,
+        city,
+        province,
+        birthPlace: placeOfBirth,
+        dateOfBirth: new Date(dateOfBirth),
+        gender,
         recordStatus: 'active',
         createdBy: userId,
         updatedBy: userId,
+      },
+    });
+
+    // Update registration to link with registrationData and set isLocked to false
+    await prisma.registration.update({
+      where: { userId },
+      data: {
+        registrationDataId: registrationData.id,
+        isLocked: false, // Initially not locked when upgrading
       },
     });
 
@@ -389,11 +410,29 @@ async function upgradeToStudent(req, res) {
         role: updatedUser.role,
         recordStatus: updatedUser.recordStatus,
       },
+      registration: {
+        id: registration.id,
+        status: registration.status,
+        registrationSettingsId: registration.registrationSettingsId,
+        isLocked: false,
+        registrationDataId: registrationData.id,
+      },
       studentProfile: {
+        id: registrationData.id,
         fullName,
         programStudy,
         faculty,
         academicYear,
+        semester,
+        nationality,
+        phoneNumber,
+        whatsappNumber,
+        address: currentAddress,
+        city,
+        province,
+        birthPlace: placeOfBirth,
+        dateOfBirth,
+        gender,
       },
     });
   } catch (error) {
