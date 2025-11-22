@@ -13,7 +13,7 @@ const JWT_SECRET = process.env.BETTER_AUTH_SECRET;
 export async function register({
   email,
   password,
-  role = 'student',
+  role = 'guest',
   verificationCode,
   userData,
 }) {
@@ -79,9 +79,43 @@ export async function register({
       },
     });
 
-    // If userData is provided, create RegistrationData profile
+    // Create Registration record first
+    const registration = await prisma.registration.create({
+      data: {
+        userId: user.id,
+        status: 'pending',
+        isLocked: false,
+      },
+    });
+
+    // Create RegistrationData if userData is provided
+    let registrationData = null;
     if (userData && Object.keys(userData).length > 0) {
-      // RegistrationData creation will be implemented when needed
+      registrationData = await prisma.registrationData.create({
+        data: {
+          userId: user.id,
+          registrationId: registration.id,
+          fullName: userData.fullName || '',
+          nik: userData.nik ?? null,
+          birthPlace: userData.placeOfBirth ?? null,
+          dateOfBirth: userData.dateOfBirth ? new Date(userData.dateOfBirth) : null,
+          gender: userData.gender ?? null,
+          motherName: userData.motherName ?? null,
+          nationality: userData.nationality ?? null,
+          academicTitle: userData.academicTitle ?? null,
+          lastDiplomaName: userData.lastDiplomaName ?? null,
+          phoneNumber: userData.phoneNumber ?? null,
+          whatsappNumber: userData.whatsappNumber ?? null,
+          telegramNumber: userData.telegramNumber ?? null,
+          telegramUsername: userData.telegramUsername ?? null,
+          lineNumber: userData.lineNumber ?? null,
+          lineId: userData.lineId ?? null,
+          checkDisclaimer: userData.checkDisclaimer ?? null,
+          createdBy: user.id,
+          updatedBy: user.id,
+          recordStatus: 'active',
+        },
+      });
     }
 
     // Clean up pending registration

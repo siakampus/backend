@@ -2324,33 +2324,6 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/locked': {
-        get: {
-          summary: 'Get registration data lock status',
-          description:
-            'Check if the student registration data is currently locked',
-          tags: ['Student – Registration'],
-          security: [{ BearerAuth: [] }],
-          responses: {
-            200: {
-              description: 'Lock status retrieved successfully',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      isPersonalDataLocked: { type: 'boolean' },
-                    },
-                  },
-                },
-              },
-            },
-            401: { description: 'Unauthorized' },
-            404: { description: 'Registration not found' },
-            500: { description: 'Server error' },
-          },
-        },
-      },
       '/personaldata/generate-pdf': {
         post: {
           summary: 'Generate proof of registration PDF',

@@ -50,7 +50,28 @@ async function verifyCode(req, res) {
 }
 
 async function registerUser(req, res) {
-  const { email, token, password, confirmPassword, fullName } = req.body;
+  const {
+    email,
+    token,
+    password,
+    confirmPassword,
+    fullName,
+    nationality,
+    nik,
+    academicTitle,
+    lastDiplomaName,
+    placeOfBirth,
+    dateOfBirth,
+    gender,
+    motherName,
+    phoneNumber,
+    whatsappNumber,
+    telegramNumber,
+    telegramUsername,
+    lineNumber,
+    lineId,
+    checkDisclaimer,
+  } = req.body;
 
   try {
     const result = await register({
@@ -58,12 +79,29 @@ async function registerUser(req, res) {
       password,
       role: 'guest', // Default role
       verificationCode: token,
-      userData: { fullName },
+      userData: {
+        fullName,
+        nationality,
+        nik,
+        academicTitle,
+        lastDiplomaName,
+        placeOfBirth,
+        dateOfBirth,
+        gender,
+        motherName,
+        phoneNumber,
+        whatsappNumber,
+        telegramNumber,
+        telegramUsername,
+        lineNumber,
+        lineId,
+        checkDisclaimer,
+      },
     });
 
     res.status(201).json({
       message: 'User registered successfully',
-      user: result.user,
+      user: result,
     });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -274,6 +312,7 @@ async function getStudentRegistrationData(req, res) {
   }
 }
 
+// TODO : check this, is it still used? 
 async function upgradeToStudent(req, res) {
   try {
     const userId = req.user.id;
@@ -346,7 +385,6 @@ async function upgradeToStudent(req, res) {
       create: {
         userId,
         status: 'active',
-        registrationSettingsId: `student-upgrade-${Date.now()}`,
       },
     });
 
@@ -373,6 +411,7 @@ async function upgradeToStudent(req, res) {
       },
       create: {
         userId,
+        registrationId: registration.id,
         fullName,
         phoneNumber,
         whatsappNumber,
@@ -393,11 +432,10 @@ async function upgradeToStudent(req, res) {
       },
     });
 
-    // Update registration to link with registrationData and set isLocked to false
+    // Update registration to set isLocked to false
     await prisma.registration.update({
       where: { userId },
       data: {
-        registrationDataId: registrationData.id,
         isLocked: false, // Initially not locked when upgrading
       },
     });
@@ -413,9 +451,7 @@ async function upgradeToStudent(req, res) {
       registration: {
         id: registration.id,
         status: registration.status,
-        registrationSettingsId: registration.registrationSettingsId,
         isLocked: false,
-        registrationDataId: registrationData.id,
       },
       studentProfile: {
         id: registrationData.id,
