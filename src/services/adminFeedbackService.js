@@ -1,5 +1,6 @@
 import registrationRepository from '../repositories/registrationRepository.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { RegistrationStatus } from '../enums/RegistrationResultStatus.js';
 
 class AdminFeedbackService {
   async provideFeedback(registrationId, feedback, userEmail) {
@@ -26,6 +27,8 @@ class AdminFeedbackService {
       feedback,
       registration.userId
     );
+
+    await registrationRepository.updateRegistrationStatus(registrationId, RegistrationStatus.FAILED);
 
     return {
       id: registration.id,

@@ -1,6 +1,6 @@
 class RegistrationMapper {
   toListDTO(registration) {
-    const latestData = registration.data[0];
+    const latestData = registration.registrationData;
 
     return {
       id: registration.id,
@@ -31,7 +31,7 @@ class RegistrationMapper {
   }
 
   toDetailDTO(registration) {
-    const latestData = registration.data[0];
+    const latestData = registration.registrationData;
 
     if (!latestData) {
       return null;

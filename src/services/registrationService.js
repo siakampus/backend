@@ -24,7 +24,7 @@ class RegistrationService {
       throw error;
     }
 
-    if (!registration.data || registration.data.length === 0) {
+    if (!registration.registrationData) {
       const error = new Error('Registration data not found');
       error.statusCode = 404;
       throw error;

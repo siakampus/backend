@@ -1007,6 +1007,87 @@ const swaggerOptions = {
         },
       },
 
+      '/auth/student-registration/result': {
+        get: {
+          summary: 'Get student registration result',
+          description:
+            'Retrieve the registration result for the authenticated student',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Registration result retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          result: {
+                            type: 'string',
+                            enum: ['passed', 'failed', 'pending'],
+                            description: 'Registration result status',
+                          },
+                          feedback: {
+                            type: 'string',
+                            nullable: true,
+                            description: 'Feedback provided if result is failed',
+                          },
+                          feedbackBy: {
+                            type: 'string',
+                            nullable: true,
+                            description: 'Email of admin who provided feedback',
+                          },
+                          status: {
+                            type: 'string',
+                            description: 'Raw database status',
+                          },
+                          isLocked: { type: 'boolean' },
+                          isPersonalDataLocked: { type: 'boolean' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            404: {
+              description: 'Registration not found',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized - Invalid token',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            500: {
+              description: 'Server error',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+
       '/api/files/upload/{documentType}': {
         post: {
           summary: 'Upload document file',

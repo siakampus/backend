@@ -18,12 +18,8 @@ class RegistrationRepository {
       skip,
       take,
       include: {
-        data: {
+        registrationData: {
           where: dataWhere,
-          orderBy: {
-            createdAt: 'desc',
-          },
-          take: 1,
           select: {
             fullName: true,
             nik: true,
@@ -41,7 +37,7 @@ class RegistrationRepository {
       },
     });
 
-    return registrations.filter((reg) => reg.data.length > 0);
+    return registrations.filter((reg) => reg.registrationData);
   }
 
   async countRegistrations({ filters }) {
@@ -58,12 +54,7 @@ class RegistrationRepository {
     return await prisma.registration.findUnique({
       where: { id: registrationId },
       include: {
-        data: {
-          orderBy: {
-            createdAt: 'desc',
-          },
-          take: 1,
-        },
+        registrationData: true,
       },
     });
   }
@@ -78,16 +69,8 @@ class RegistrationRepository {
       select: {
         id: true,
         isLocked: true,
-        isValidated: true,
         status: true,
       },
-    });
-  }
-
-  async updateValidationStatus(id, isValidated) {
-    return await prisma.registration.update({
-      where: { id },
-      data: { isValidated },
     });
   }
 
@@ -121,18 +104,6 @@ class RegistrationRepository {
     });
   }
 
-  async updateMultipleValidationStatus(ids, isValidated) {
-    return await prisma.registration.updateMany({
-      where: {
-        id: {
-          in: ids,
-        },
-        isLocked: true,
-      },
-      data: { isValidated },
-    });
-  }
-
   async findRegistrationForResult(registrationId) {
     return await prisma.registration.findUnique({
       where: { id: registrationId },
@@ -140,7 +111,6 @@ class RegistrationRepository {
         id: true,
         status: true,
         isLocked: true,
-        isValidated: true,
       },
     });
   }
