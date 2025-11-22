@@ -89,7 +89,7 @@ async function seedRegistrationFormStructure() {
       name: 'Pendaftaran',
       subsections: [
         {
-          name: 'Data Pribadi',
+          name: 'pendaftaran',
           fields: [
             {
               fieldName: 'fullName',
@@ -116,13 +116,7 @@ async function seedRegistrationFormStructure() {
               displayLabel: 'Jenis Kelamin',
               isRequired: true,
             },
-          ],
-        },
-        {
-          name: 'Alamat',
-          fields: [
             { fieldName: 'address', displayLabel: 'Alamat', isRequired: true },
-            { fieldName: 'city', displayLabel: 'Kota', isRequired: true },
             {
               fieldName: 'province',
               displayLabel: 'Provinsi',
@@ -133,25 +127,9 @@ async function seedRegistrationFormStructure() {
               displayLabel: 'Kode Pos',
               isRequired: false,
             },
-          ],
-        },
-        {
-          name: 'Kontak',
-          fields: [
             {
               fieldName: 'phoneNumber',
               displayLabel: 'Nomor HP',
-              isRequired: true,
-            },
-            { fieldName: 'email', displayLabel: 'Email', isRequired: true },
-          ],
-        },
-        {
-          name: 'Keluarga',
-          fields: [
-            {
-              fieldName: 'motherName',
-              displayLabel: 'Nama Ibu',
               isRequired: true,
             },
             {
@@ -159,60 +137,40 @@ async function seedRegistrationFormStructure() {
               displayLabel: 'Nama Ayah',
               isRequired: false,
             },
+            {
+              fieldName: 'motherName',
+              displayLabel: 'Nama Ibu',
+              isRequired: true,
+            },
           ],
         },
       ],
       fields: [],
     },
     {
-      name: 'Program/Jurusan',
+      name: 'Pemilihan Program',
       subsections: [
         {
-          name: 'Pilihan Jurusan',
+          name: 'pemilihan-program',
           fields: [
             {
               fieldName: 'programChoice1Faculty',
-              displayLabel: 'Pilihan Jurusan 1 - Fakultas',
+              displayLabel: 'Fakultas 1',
               isRequired: true,
             },
             {
               fieldName: 'programChoice1Major',
-              displayLabel: 'Pilihan Jurusan 1 - Program Studi',
+              displayLabel: 'Program Studi 1',
               isRequired: true,
             },
             {
               fieldName: 'programChoice2Faculty',
-              displayLabel: 'Pilihan Jurusan 2 - Fakultas',
+              displayLabel: 'Fakultas 2',
               isRequired: false,
             },
             {
               fieldName: 'programChoice2Major',
-              displayLabel: 'Pilihan Jurusan 2 - Program Studi',
-              isRequired: false,
-            },
-          ],
-        },
-        {
-          name: 'Status Akademik Saat Ini',
-          fields: [
-            {
-              fieldName: 'faculty',
-              displayLabel: 'Fakultas Saat Ini',
-              isRequired: false,
-            },
-            {
-              fieldName: 'program',
-              displayLabel: 'Program Studi Saat Ini',
-              isRequired: false,
-            },
-            {
-              fieldName: 'academicYear',
-              displayLabel: 'Tahun Akademik',
-              isRequired: false,
-            },
-            {
-              fieldName: 'semester',
-              displayLabel: 'Semester',
+              displayLabel: 'Program Studi 2',
               isRequired: false,
             },
           ],
@@ -224,7 +182,7 @@ async function seedRegistrationFormStructure() {
       name: 'Dokumen',
       subsections: [
         {
-          name: 'Dokumen Wajib',
+          name: 'dokumen',
           fields: [
             {
               fieldName: 'ktpFileId',
@@ -240,21 +198,6 @@ async function seedRegistrationFormStructure() {
               fieldName: 'diplomaFileId',
               displayLabel: 'File Ijazah',
               isRequired: true,
-            },
-          ],
-        },
-        {
-          name: 'Dokumen Pendukung',
-          fields: [
-            {
-              fieldName: 'transcriptFileId',
-              displayLabel: 'File Transkrip Nilai',
-              isRequired: false,
-            },
-            {
-              fieldName: 'certificateFileId',
-              displayLabel: 'File Sertifikat Lainnya',
-              isRequired: false,
             },
           ],
         },

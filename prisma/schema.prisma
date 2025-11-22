@@ -364,6 +364,8 @@ model RegistrationData {
   feedback   String?
   feedbackBy Int?    @map("feedback_by")
 
+  isLocked     Boolean? @default(false) @map("is_locked")
+
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
   createdBy    Int?     @map("created_by")

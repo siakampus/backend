@@ -1,4 +1,4 @@
-import { PrismaClient } from '../../generated/prisma/index.js';
+import { PrismaClient } from '../generated/prisma/index.js';
 
 const prisma = new PrismaClient();
 
@@ -142,6 +142,44 @@ export class RegistrationSectionService {
       return section;
     } catch (error) {
       console.error('Error fetching section by name:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get subsection by section ID and subsection name
+   */
+  async getSubsectionByName(sectionId, subsectionName) {
+    try {
+      const subsection = await prisma.registrationSubsection.findFirst({
+        where: {
+          sectionId: sectionId,
+          name: subsectionName,
+          isVisible: true,
+        },
+        include: {
+          fields: {
+            where: { isVisible: true },
+            orderBy: { id: 'asc' },
+          },
+          section: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
+
+      if (!subsection) {
+        throw new Error(
+          `Registration subsection '${subsectionName}' not found in section ${sectionId}`
+        );
+      }
+
+      return subsection;
+    } catch (error) {
+      console.error('Error fetching registration subsection by name:', error);
       throw error;
     }
   }
@@ -326,6 +364,76 @@ export class RegistrationSectionService {
   }
 
   /**
+   * Save registration data for a specific subsection by name
+   */
+  async saveSubsectionDataByName(
+    userId,
+    sectionId,
+    subsectionName,
+    fieldsData
+  ) {
+    try {
+      // Get subsection configuration by name
+      const subsection = await this.getSubsectionByName(
+        sectionId,
+        subsectionName
+      );
+
+      // Validate fields against subsection configuration
+      const validation = this.validateSubsectionData(subsection, fieldsData);
+
+      if (!validation.isValid) {
+        throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+      }
+
+      // Get or create registration data record
+      let registrationData = await prisma.registrationData.findFirst({
+        where: { userId: userId },
+      });
+
+      if (!registrationData) {
+        const createData = {
+          userId: userId,
+          fullName: fieldsData.fullName || 'N/A',
+        };
+
+        // Map and add all fields that have values
+        this.addFieldsToCreateData(createData, fieldsData, subsection.fields);
+
+        console.log('Creating registration data with:', createData);
+        registrationData = await prisma.registrationData.create({
+          data: createData,
+        });
+      } else {
+        // Update existing record with new data
+        const updateData = {};
+        this.addFieldsToUpdateData(updateData, fieldsData, subsection.fields);
+
+        if (Object.keys(updateData).length > 0) {
+          registrationData = await prisma.registrationData.update({
+            where: { id: registrationData.id },
+            data: updateData,
+          });
+        }
+      }
+
+      return {
+        success: true,
+        data: registrationData,
+        validation: validation,
+        subsection: {
+          id: subsection.id,
+          name: subsection.name,
+          sectionName: subsection.section.name,
+        },
+      };
+    } catch (error) {
+      console.error('Error saving subsection data by name:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Validate data against subsection field requirements
    */
   validateSubsectionData(subsection, fieldsData) {
@@ -379,45 +487,122 @@ export class RegistrationSectionService {
    */
   async saveRegistrationData(userId, sectionId, fieldsData) {
     try {
-      // Validate the data first
+      // Get section configuration
+      const section = await this.getSectionById(sectionId);
+
+      // Validate fields against section configuration
       const validation = await this.validateSectionData(sectionId, fieldsData);
+
       if (!validation.isValid) {
-        throw new Error(
-          `Validation failed: ${validation.errors
-            .map((e) => e.message)
-            .join(', ')}`
-        );
+        throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
       }
 
-      // Get or create registration data
-      let registrationData = await prisma.registrationData.findUnique({
-        where: { userId },
+      // Get or create registration data record
+      let registrationData = await prisma.registrationData.findFirst({
+        where: { userId: userId },
       });
 
       if (!registrationData) {
+        const createData = {
+          userId: userId,
+          fullName: fieldsData.fullName || 'N/A',
+        };
+
+        // Only add fields that have values (not null, undefined, or empty string)
+        if (fieldsData.email && fieldsData.email.trim())
+          createData.email = fieldsData.email;
+        if (fieldsData.phoneNumber && fieldsData.phoneNumber.trim())
+          createData.phoneNumber = fieldsData.phoneNumber;
+        if (fieldsData.address && fieldsData.address.trim())
+          createData.address = fieldsData.address;
+        if (fieldsData.city && fieldsData.city.trim())
+          createData.city = fieldsData.city;
+        if (fieldsData.province && fieldsData.province.trim())
+          createData.province = fieldsData.province;
+        if (fieldsData.postalCode && fieldsData.postalCode.trim())
+          createData.postalCode = fieldsData.postalCode;
+        if (fieldsData.nik && fieldsData.nik.trim())
+          createData.nik = fieldsData.nik;
+        if (fieldsData.birthPlace && fieldsData.birthPlace.trim())
+          createData.birthPlace = fieldsData.birthPlace;
+        if (fieldsData.dateOfBirth && fieldsData.dateOfBirth.trim()) {
+          createData.dateOfBirth = new Date(fieldsData.dateOfBirth);
+        }
+        if (fieldsData.gender && fieldsData.gender.trim())
+          createData.gender = fieldsData.gender;
+        if (fieldsData.motherName && fieldsData.motherName.trim())
+          createData.motherName = fieldsData.motherName;
+        if (fieldsData.fatherName && fieldsData.fatherName.trim())
+          createData.fatherName = fieldsData.fatherName;
+
+        // Program selection fields
+        if (
+          fieldsData.programChoice1Faculty &&
+          fieldsData.programChoice1Faculty.trim()
+        )
+          createData.programChoice1Faculty = fieldsData.programChoice1Faculty;
+        if (
+          fieldsData.programChoice1Major &&
+          fieldsData.programChoice1Major.trim()
+        )
+          createData.programChoice1Major = fieldsData.programChoice1Major;
+        if (
+          fieldsData.programChoice2Faculty &&
+          fieldsData.programChoice2Faculty.trim()
+        )
+          createData.programChoice2Faculty = fieldsData.programChoice2Faculty;
+        if (
+          fieldsData.programChoice2Major &&
+          fieldsData.programChoice2Major.trim()
+        )
+          createData.programChoice2Major = fieldsData.programChoice2Major;
+
+        // Document fields
+        if (fieldsData.ktpFileId) createData.ktpFileId = fieldsData.ktpFileId;
+        if (fieldsData.photoFileId)
+          createData.photoFileId = fieldsData.photoFileId;
+        if (fieldsData.diplomaFileId)
+          createData.diplomaFileId = fieldsData.diplomaFileId;
+        if (fieldsData.transcriptFileId)
+          createData.transcriptFileId = fieldsData.transcriptFileId;
+        if (fieldsData.certificateFileId)
+          createData.certificateFileId = fieldsData.certificateFileId;
+
+        console.log('Creating registration data with:', createData);
         registrationData = await prisma.registrationData.create({
-          data: {
-            userId,
-            recordStatus: 'active',
-            createdBy: userId,
-            updatedBy: userId,
-            ...fieldsData,
-          },
+          data: createData,
         });
       } else {
-        registrationData = await prisma.registrationData.update({
-          where: { userId },
-          data: {
-            ...fieldsData,
-            updatedAt: new Date(),
-            updatedBy: userId,
-          },
-        });
+        // Update existing record with new data
+        const updateData = {};
+        for (const field of section.fields) {
+          if (
+            fieldsData[field.fieldName] !== undefined &&
+            fieldsData[field.fieldName] !== null &&
+            fieldsData[field.fieldName].toString().trim() !== ''
+          ) {
+            if (field.fieldName === 'dateOfBirth') {
+              updateData[field.fieldName] = new Date(
+                fieldsData[field.fieldName]
+              );
+            } else {
+              updateData[field.fieldName] = fieldsData[field.fieldName];
+            }
+          }
+        }
+
+        if (Object.keys(updateData).length > 0) {
+          registrationData = await prisma.registrationData.update({
+            where: { id: registrationData.id },
+            data: updateData,
+          });
+        }
       }
 
       return {
+        success: true,
         data: registrationData,
-        validation,
+        validation: validation,
       };
     } catch (error) {
       console.error('Error saving registration data:', error);
@@ -504,6 +689,41 @@ export class RegistrationSectionService {
     } catch (error) {
       console.error('Error formatting registration data:', error);
       throw error;
+    }
+  }
+
+  // Helper methods for field mapping
+  addFieldsToCreateData(createData, fieldsData, fields) {
+    for (const field of fields) {
+      const value = fieldsData[field.fieldName];
+      if (
+        value !== undefined &&
+        value !== null &&
+        value.toString().trim() !== ''
+      ) {
+        if (field.fieldName === 'dateOfBirth') {
+          createData[field.fieldName] = new Date(value);
+        } else {
+          createData[field.fieldName] = value;
+        }
+      }
+    }
+  }
+
+  addFieldsToUpdateData(updateData, fieldsData, fields) {
+    for (const field of fields) {
+      const value = fieldsData[field.fieldName];
+      if (
+        value !== undefined &&
+        value !== null &&
+        value.toString().trim() !== ''
+      ) {
+        if (field.fieldName === 'dateOfBirth') {
+          updateData[field.fieldName] = new Date(value);
+        } else {
+          updateData[field.fieldName] = value;
+        }
+      }
     }
   }
 

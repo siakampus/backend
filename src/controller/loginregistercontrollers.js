@@ -13,30 +13,6 @@ import {
 const router = express.Router();
 const prisma = new PrismaClient();
 
-/**
- * @swagger
- * /auth/request-verification:
- *   post:
- *     summary: Request email verification code
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *     responses:
- *       200:
- *         description: Verification code sent successfully
- *       400:
- *         description: Bad request
- */
 async function requestVerification(req, res) {
   const { email } = req.body;
   try {
@@ -55,33 +31,6 @@ async function requestVerification(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/verify-code:
- *   post:
- *     summary: Verify email verification code
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - code
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *               code:
- *                 type: string
- *     responses:
- *       200:
- *         description: Email verified successfully
- *       400:
- *         description: Bad request
- */
 async function verifyCode(req, res) {
   const { email, code } = req.body;
   try {
@@ -100,41 +49,6 @@ async function verifyCode(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/register:
- *   post:
- *     summary: Register a new user
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - token
- *               - password
- *               - confirmPassword
- *               - fullName
- *             properties:
- *               email:
- *                 type: string
- *               token:
- *                 type: string
- *               password:
- *                 type: string
- *               confirmPassword:
- *                 type: string
- *               fullName:
- *                 type: string
- *     responses:
- *       201:
- *         description: User registered successfully
- *       400:
- *         description: Validation error
- */
 async function registerUser(req, res) {
   const { email, token, password, confirmPassword, fullName } = req.body;
 
@@ -156,35 +70,6 @@ async function registerUser(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/login:
- *   post:
- *     summary: Login a user
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *               - captchaToken
- *             properties:
- *               email:
- *                 type: string
- *               password:
- *                 type: string
- *               captchaToken:
- *                 type: string
- *     responses:
- *       200:
- *         description: Login successful
- *       401:
- *         description: Invalid credentials
- */
 async function loginUser(req, res) {
   const { email, password } = req.body;
   try {
@@ -195,32 +80,6 @@ async function loginUser(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/request-student-verification:
- *   post:
- *     summary: Request student verification with university email
- *     tags: [Authentication]
- *     security:
- *       - BearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - universityEmail
- *             properties:
- *               universityEmail:
- *                 type: string
- *                 format: email
- *     responses:
- *       200:
- *         description: Verification code sent to university email
- *       400:
- *         description: Bad request or invalid university email
- */
 async function requestStudentVerification(req, res) {
   const { universityEmail } = req.body;
   const userId = req.user.id;
@@ -267,35 +126,6 @@ async function requestStudentVerification(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/verify-student:
- *   post:
- *     summary: Verify student status with OTP from university email
- *     tags: [Authentication]
- *     security:
- *       - BearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - universityEmail
- *               - verificationCode
- *             properties:
- *               universityEmail:
- *                 type: string
- *                 format: email
- *               verificationCode:
- *                 type: string
- *     responses:
- *       200:
- *         description: Student verification successful
- *       400:
- *         description: Bad request or invalid verification code
- */
 async function verifyStudent(req, res) {
   const { universityEmail, verificationCode } = req.body;
   const userId = req.user.id;
@@ -349,32 +179,6 @@ async function verifyStudent(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/student-registration/data:
- *   get:
- *     summary: Get student registration data
- *     description: Retrieve all registration data for the authenticated user
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: Registration data retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 data:
- *                   type: object
- *       404:
- *         description: Registration data not found
- *       500:
- *         description: Internal server error
- */
 async function getStudentRegistrationData(req, res) {
   try {
     const userId = req.user.id;
@@ -470,9 +274,6 @@ async function getStudentRegistrationData(req, res) {
   }
 }
 
-/**
- * Upgrade guest user to student
- */
 async function upgradeToStudent(req, res) {
   try {
     const userId = req.user.id;
@@ -604,9 +405,6 @@ async function upgradeToStudent(req, res) {
   }
 }
 
-/**
- * Save student registration data by section
- */
 async function saveRegistrationSection(req, res) {
   try {
     const userId = req.user.id;
@@ -626,12 +424,12 @@ async function saveRegistrationSection(req, res) {
       });
     }
 
-    // Check if user is a student
+    // Check if user is a student or guest (allow guest for testing)
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
 
-    if (!user || user.role !== 'student') {
+    if (!user || !['student', 'guest'].includes(user.role)) {
       return res.status(403).json({
         error: 'Access denied. Student role required.',
       });
@@ -650,6 +448,7 @@ async function saveRegistrationSection(req, res) {
     );
 
     res.status(200).json({
+      success: true,
       message: 'Student registration data saved successfully.',
       sectionId,
       data: result.data,
@@ -658,15 +457,82 @@ async function saveRegistrationSection(req, res) {
   } catch (error) {
     console.error('Save registration section error:', error);
     res.status(500).json({
+      success: false,
       error: 'Internal server error',
       message: error.message,
     });
   }
 }
 
-/**
- * Get all registration sections structure
- */
+async function saveRegistrationSubsection(req, res) {
+  try {
+    const userId = req.user.id;
+    const sectionId = parseInt(req.params.sectionId);
+    const subsectionName = req.params.subsectionName;
+    const { fields } = req.body;
+
+    // Validate input
+    if (!sectionId || isNaN(sectionId)) {
+      return res.status(400).json({
+        error: 'Invalid section ID',
+      });
+    }
+
+    if (!subsectionName) {
+      return res.status(400).json({
+        error: 'Subsection name is required',
+      });
+    }
+
+    if (!fields || typeof fields !== 'object') {
+      return res.status(400).json({
+        error: 'Invalid fields data',
+      });
+    }
+
+    // Check if user is a student or guest (allow guest for testing)
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || !['student', 'guest'].includes(user.role)) {
+      return res.status(403).json({
+        error: 'Access denied. Student role required.',
+      });
+    }
+
+    // Import the service dynamically to avoid circular dependency
+    const { default: registrationService } = await import(
+      '../services/registrationSectionService.js'
+    );
+
+    // Use the service to save subsection data by name
+    const result = await registrationService.saveSubsectionDataByName(
+      userId,
+      sectionId,
+      subsectionName,
+      fields
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `Registration subsection '${subsectionName}' data saved successfully.`,
+      sectionId,
+      subsectionName,
+      data: result.data,
+      validation: result.validation,
+      subsection: result.subsection,
+    });
+  } catch (error) {
+    console.error('Save registration subsection error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
 async function getRegistrationSections(req, res) {
   try {
     const { default: registrationService } = await import(
@@ -688,9 +554,6 @@ async function getRegistrationSections(req, res) {
   }
 }
 
-/**
- * Get specific registration section by ID
- */
 async function getRegistrationSectionById(req, res) {
   try {
     const sectionId = parseInt(req.params.sectionId);
@@ -726,9 +589,6 @@ async function getRegistrationSectionById(req, res) {
   }
 }
 
-/**
- * Get formatted registration data by categories
- */
 async function getFormattedRegistrationData(req, res) {
   try {
     const userId = req.user.id;

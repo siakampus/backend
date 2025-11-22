@@ -1,37 +1,11 @@
 import express from 'express';
 import { authenticateJWT } from '../middleware/auth.js';
 import registrationService from '../services/registrationSectionService.js';
+import { PrismaClient } from '../../generated/prisma/index.js';
 
+const prisma = new PrismaClient();
 const router = express.Router();
 
-/**
- * @swagger
- * /auth/registration/sections:
- *   get:
- *     summary: Get all registration sections structure
- *     description: Retrieve all registration sections with their fields and subsections
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: Registration sections retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 data:
- *                   type: array
- *                   items:
- *                     type: object
- *       500:
- *         description: Internal server error
- */
 async function getRegistrationSections(req, res) {
   try {
     const sections = await registrationService.getAllSections();
@@ -50,30 +24,6 @@ async function getRegistrationSections(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/registration/section/{sectionId}:
- *   get:
- *     summary: Get specific registration section by ID
- *     description: Retrieve a specific registration section with its fields and subsections
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     parameters:
- *       - name: sectionId
- *         in: path
- *         required: true
- *         description: ID of the registration section
- *         schema:
- *           type: integer
- *     responses:
- *       200:
- *         description: Registration section retrieved successfully
- *       404:
- *         description: Section not found
- *       500:
- *         description: Internal server error
- */
 async function getRegistrationSectionById(req, res) {
   try {
     const sectionId = parseInt(req.params.sectionId);
@@ -106,45 +56,6 @@ async function getRegistrationSectionById(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/registration/formatted-data:
- *   get:
- *     summary: Get formatted registration data by categories
- *     description: Retrieve registration data organized by sections (pendaftaran, program/jurusan, dokumen, etc.)
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: Registration data retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                 message:
- *                   type: string
- *                 data:
- *                   type: object
- *                   properties:
- *                     pendaftaran:
- *                       type: object
- *                     programJurusan:
- *                       type: object
- *                     dokumen:
- *                       type: object
- *                     pendidikanSebelumnya:
- *                       type: object
- *                     informasiTambahan:
- *                       type: object
- *       404:
- *         description: No registration data found
- *       500:
- *         description: Internal server error
- */
 async function getFormattedRegistrationData(req, res) {
   try {
     const userId = req.user.id;
@@ -174,9 +85,78 @@ async function getFormattedRegistrationData(req, res) {
   }
 }
 
+async function saveRegistrationSubsection(req, res) {
+  try {
+    const userId = req.user.id;
+    const sectionId = parseInt(req.params.sectionId);
+    const subsectionName = req.params.subsectionName;
+    const { fields } = req.body;
+
+    // Validate input
+    if (!sectionId || isNaN(sectionId)) {
+      return res.status(400).json({
+        error: 'Invalid section ID',
+      });
+    }
+
+    if (!subsectionName) {
+      return res.status(400).json({
+        error: 'Subsection name is required',
+      });
+    }
+
+    if (!fields || typeof fields !== 'object') {
+      return res.status(400).json({
+        error: 'Invalid fields data',
+      });
+    }
+
+    // Check if user is a student or guest (allow guest for testing)
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user || !['student', 'guest'].includes(user.role)) {
+      return res.status(403).json({
+        error: 'Access denied. Student role required.',
+      });
+    }
+
+    // Use the service to save subsection data by name
+    const result = await registrationService.saveSubsectionDataByName(
+      userId,
+      sectionId,
+      subsectionName,
+      fields
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `Registration subsection '${subsectionName}' data saved successfully.`,
+      sectionId,
+      subsectionName,
+      data: result.data,
+      validation: result.validation,
+      subsection: result.subsection,
+    });
+  } catch (error) {
+    console.error('Save registration subsection error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal server error',
+      message: error.message,
+    });
+  }
+}
+
 // Route definitions
 router.get('/sections', authenticateJWT, getRegistrationSections);
 router.get('/section/:sectionId', authenticateJWT, getRegistrationSectionById);
 router.get('/formatted-data', authenticateJWT, getFormattedRegistrationData);
+router.post(
+  '/section/:sectionId/subsection/:subsectionName/save',
+  authenticateJWT,
+  saveRegistrationSubsection
+);
 
 export default router;

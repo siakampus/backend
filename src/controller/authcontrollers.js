@@ -18,30 +18,6 @@ import {
 
 const router = express.Router();
 
-/**
- * @swagger
- * /auth/request-verification:
- *   post:
- *     summary: Request email verification code
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *     responses:
- *       200:
- *         description: Verification code sent successfully
- *       400:
- *         description: Bad request
- */
 async function requestVerification(req, res) {
   const { email } = req.body;
   try {
@@ -55,33 +31,6 @@ async function requestVerification(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/verify-code:
- *   post:
- *     summary: Verify email verification code
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - code
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *               code:
- *                 type: string
- *     responses:
- *       200:
- *         description: Email verified successfully
- *       400:
- *         description: Bad request
- */
 async function verifyCode(req, res) {
   const { email, code } = req.body;
   try {
@@ -93,82 +42,6 @@ async function verifyCode(req, res) {
 }
 
 // Standard registration endpoint
-/**
- * @swagger
- * /auth/register:
- *   post:
- *     summary: Register a new user
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - token
- *               - password
- *               - confirmPassword
- *               - fullName
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *                 description: User's email address (must match PendingRegistration)
- *               token:
- *                 type: string
- *                 description: Verification code from PendingRegistration.verificationCode
- *               password:
- *                 type: string
- *                 minLength: 8
- *               confirmPassword:
- *                 type: string
- *               nationality:
- *                 type: string
- *               nik:
- *                 type: string
- *               fullName:
- *                 type: string
- *               academicTitle:
- *                 type: string
- *               lastDiplomaName:
- *                 type: string
- *               placeOfBirth:
- *                 type: string
- *               dateOfBirth:
- *                 type: string
- *                 format: date
- *               gender:
- *                 type: string
- *               motherName:
- *                 type: string
- *               phoneNumber:
- *                 type: string
- *               whatsappNumber:
- *                 type: string
- *               telegramNumber:
- *                 type: string
- *               telegramUsername:
- *                 type: string
- *               lineNumber:
- *                 type: string
- *               lineId:
- *                 type: string
- *               checkDisclaimer:
- *                 type: boolean
- *     responses:
- *       201:
- *         description: User registered successfully
- *       400:
- *         description: Validation error
- *       401:
- *         description: Invalid email, token, or verification expired/not verified
- *       409:
- *         description: Email already registered
- *       500:
- *         description: Internal server error
- */
 async function registerUser(req, res) {
   try {
     const {
@@ -270,40 +143,6 @@ async function registerUser(req, res) {
   }
 }
 
-/**
- * @swagger
- * /auth/login:
- *   post:
- *     summary: Login a user
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - email
- *               - password
- *               - captchaToken
- *             properties:
- *               email:
- *                 type: string
- *               password:
- *                 type: string
- *               captchaToken:
- *                 type: string
- *                 description: Cloudflare Turnstile CAPTCHA token
- *     responses:
- *       200:
- *         description: Login successful
- *       400:
- *         description: Bad request (e.g., CAPTCHA verification failed)
- *       401:
- *         description: Unauthorized
- *       500:
- *         description: Internal server error
- */
 // Authentication endpoint
 async function loginUser(req, res) {
   try {

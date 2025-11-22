@@ -1006,171 +1006,7 @@ const swaggerOptions = {
           },
         },
       },
-      '/auth/registration/section/{sectionId}/subsection/{subsectionId}': {
-        get: {
-          summary: 'Get a specific registration subsection',
-          description:
-            'Retrieve a specific subsection with its fields and configuration',
-          tags: ['Registration - Subsections'],
-          security: [{ BearerAuth: [] }],
-          parameters: [
-            {
-              name: 'sectionId',
-              in: 'path',
-              required: true,
-              description: 'ID of the registration section',
-              schema: { type: 'integer' },
-            },
-            {
-              name: 'subsectionId',
-              in: 'path',
-              required: true,
-              description: 'ID of the registration subsection',
-              schema: { type: 'integer' },
-            },
-          ],
-          responses: {
-            200: {
-              description: 'Registration subsection retrieved successfully',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      success: { type: 'boolean' },
-                      message: { type: 'string' },
-                      data: {
-                        type: 'object',
-                        properties: {
-                          id: { type: 'integer' },
-                          name: { type: 'string' },
-                          sectionId: { type: 'integer' },
-                          fields: {
-                            type: 'array',
-                            items: {
-                              type: 'object',
-                              properties: {
-                                id: { type: 'integer' },
-                                fieldName: { type: 'string' },
-                                displayLabel: { type: 'string' },
-                                isRequired: { type: 'boolean' },
-                                isVisible: { type: 'boolean' },
-                              },
-                            },
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-            404: {
-              description: 'Subsection not found',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-            500: {
-              description: 'Internal server error',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-          },
-        },
-      },
-      '/auth/registration/section/{sectionId}/subsection/{subsectionId}/save': {
-        post: {
-          summary: 'Save data for a specific registration subsection',
-          description:
-            'Save or update registration data for a specific subsection',
-          tags: ['Registration - Subsections'],
-          security: [{ BearerAuth: [] }],
-          parameters: [
-            {
-              name: 'sectionId',
-              in: 'path',
-              required: true,
-              description: 'ID of the registration section',
-              schema: { type: 'integer' },
-            },
-            {
-              name: 'subsectionId',
-              in: 'path',
-              required: true,
-              description: 'ID of the registration subsection',
-              schema: { type: 'integer' },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    fields: {
-                      type: 'object',
-                      description: 'Field data for the subsection',
-                      additionalProperties: true,
-                    },
-                  },
-                  required: ['fields'],
-                },
-              },
-            },
-          },
-          responses: {
-            200: {
-              description: 'Subsection data saved successfully',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      success: { type: 'boolean' },
-                      message: { type: 'string' },
-                      sectionId: { type: 'integer' },
-                      subsectionId: { type: 'integer' },
-                      data: { type: 'object' },
-                      validation: { type: 'object' },
-                    },
-                  },
-                },
-              },
-            },
-            400: {
-              description: 'Validation error',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-            403: {
-              description: 'Access denied',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-            500: {
-              description: 'Internal server error',
-              content: {
-                'application/json': {
-                  schema: { $ref: '#/components/schemas/ErrorResponse' },
-                },
-              },
-            },
-          },
-        },
-      },
+
       '/api/files/upload/{documentType}': {
         post: {
           summary: 'Upload document file',
@@ -1798,17 +1634,773 @@ const swaggerOptions = {
           },
         },
       },
+      '/auth/verify-code': {
+        post: {
+          summary: 'Verify email verification code',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'code'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                    },
+                    code: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Email verified successfully',
+            },
+            400: {
+              description: 'Bad request',
+            },
+          },
+        },
+      },
+      '/auth/register': {
+        post: {
+          summary: 'Register a new user',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: [
+                    'email',
+                    'token',
+                    'password',
+                    'confirmPassword',
+                    'fullName',
+                  ],
+                  properties: {
+                    email: {
+                      type: 'string',
+                      format: 'email',
+                      description:
+                        "User's email address (must match PendingRegistration)",
+                    },
+                    token: {
+                      type: 'string',
+                      description:
+                        'Verification code from PendingRegistration.verificationCode',
+                    },
+                    password: {
+                      type: 'string',
+                      minLength: 8,
+                    },
+                    confirmPassword: {
+                      type: 'string',
+                    },
+                    nationality: {
+                      type: 'string',
+                    },
+                    nik: {
+                      type: 'string',
+                    },
+                    fullName: {
+                      type: 'string',
+                    },
+                    academicTitle: {
+                      type: 'string',
+                    },
+                    lastDiplomaName: {
+                      type: 'string',
+                    },
+                    placeOfBirth: {
+                      type: 'string',
+                    },
+                    dateOfBirth: {
+                      type: 'string',
+                      format: 'date',
+                    },
+                    gender: {
+                      type: 'string',
+                    },
+                    motherName: {
+                      type: 'string',
+                    },
+                    phoneNumber: {
+                      type: 'string',
+                    },
+                    whatsappNumber: {
+                      type: 'string',
+                    },
+                    telegramNumber: {
+                      type: 'string',
+                    },
+                    telegramUsername: {
+                      type: 'string',
+                    },
+                    lineNumber: {
+                      type: 'string',
+                    },
+                    lineId: {
+                      type: 'string',
+                    },
+                    checkDisclaimer: {
+                      type: 'boolean',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'User registered successfully',
+            },
+            400: {
+              description: 'Validation error',
+            },
+            401: {
+              description:
+                'Invalid email, token, or verification expired/not verified',
+            },
+            409: {
+              description: 'Email already registered',
+            },
+            500: {
+              description: 'Internal server error',
+            },
+          },
+        },
+      },
+      '/auth/login': {
+        post: {
+          summary: 'Login a user',
+          tags: ['Authentication'],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['email', 'password', 'captchaToken'],
+                  properties: {
+                    email: {
+                      type: 'string',
+                    },
+                    password: {
+                      type: 'string',
+                    },
+                    captchaToken: {
+                      type: 'string',
+                      description: 'Cloudflare Turnstile CAPTCHA token',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Login successful',
+            },
+            400: {
+              description: 'Bad request (e.g., CAPTCHA verification failed)',
+            },
+            401: {
+              description: 'Unauthorized',
+            },
+            500: {
+              description: 'Internal server error',
+            },
+          },
+        },
+      },
+      '/auth/profile': {
+        get: {
+          summary: 'Get user profile',
+          tags: ['Authentication'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'User profile retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/User' },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+            },
+          },
+        },
+      },
+      '/auth/refresh-token': {
+        post: {
+          summary: 'Refresh JWT token',
+          tags: ['Authentication'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Token refreshed successfully',
+            },
+            401: {
+              description: 'Invalid token',
+            },
+          },
+        },
+      },
+      '/auth/registration/sections': {
+        get: {
+          summary: 'Get all registration sections structure',
+          description:
+            'Retrieve all registration sections with their fields and subsections',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Registration sections retrieved successfully',
+            },
+            500: {
+              description: 'Internal server error',
+            },
+          },
+        },
+      },
+      '/auth/registration/section/{sectionId}': {
+        get: {
+          summary: 'Get specific registration section by ID',
+          description:
+            'Retrieve a specific registration section with its fields and subsections',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'sectionId',
+              in: 'path',
+              required: true,
+              description: 'ID of the registration section',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Registration section retrieved successfully',
+            },
+            404: {
+              description: 'Section not found',
+            },
+            500: {
+              description: 'Internal server error',
+            },
+          },
+        },
+      },
+      '/auth/registration/section/{sectionId}/subsection/{subsectionName}/save':
+        {
+          post: {
+            summary: 'Save student registration data by subsection',
+            description:
+              'Save registration data for a specific subsection (pendaftaran, pemilihan-program, dokumen)',
+            tags: ['Student – Registration'],
+            security: [{ BearerAuth: [] }],
+            parameters: [
+              {
+                name: 'sectionId',
+                in: 'path',
+                required: true,
+                description: 'ID of the registration section',
+                schema: {
+                  type: 'integer',
+                },
+              },
+              {
+                name: 'subsectionName',
+                in: 'path',
+                required: true,
+                description:
+                  'Name of the subsection (pendaftaran, pemilihan-program, dokumen)',
+                schema: {
+                  type: 'string',
+                },
+              },
+            ],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      fields: {
+                        type: 'object',
+                        description:
+                          'Registration data fields for the subsection',
+                        example: {
+                          fullName: 'John Doe',
+                          nik: '3201234567890123',
+                          birthPlace: 'Jakarta',
+                          dateOfBirth: '1995-05-15',
+                          gender: 'Laki-laki',
+                          address: 'Jl. Kebon Jeruk No. 123',
+                          province: 'DKI Jakarta',
+                          postalCode: '11530',
+                          phoneNumber: '08123456789',
+                          fatherName: 'Ahmad Sutrisno',
+                          motherName: 'Siti Nurhaliza',
+                        },
+                      },
+                    },
+                    required: ['fields'],
+                  },
+                },
+              },
+            },
+            responses: {
+              200: {
+                description: 'Registration subsection data saved successfully',
+              },
+              400: {
+                description: 'Invalid request data',
+              },
+              401: {
+                description: 'Unauthorized - Invalid token',
+              },
+              500: {
+                description: 'Server error',
+              },
+            },
+          },
+        },
+      '/admin/registrations': {
+        get: {
+          summary: 'Get all student registrations',
+          description:
+            'Retrieve paginated list of all student registrations with filtering options',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'page',
+              in: 'query',
+              description: 'Page number (default: 1)',
+              schema: {
+                type: 'integer',
+                minimum: 1,
+                default: 1,
+              },
+            },
+            {
+              name: 'limit',
+              in: 'query',
+              description: 'Number of items per page (default: 10)',
+              schema: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 100,
+                default: 10,
+              },
+            },
+            {
+              name: 'search',
+              in: 'query',
+              description: 'Search by name, email, or NIK',
+              schema: {
+                type: 'string',
+              },
+            },
+            {
+              name: 'status',
+              in: 'query',
+              description: 'Filter by validation status',
+              schema: {
+                type: 'string',
+                enum: ['pending', 'validated', 'rejected'],
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'List of student registrations',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      data: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'integer' },
+                            fullName: { type: 'string' },
+                            email: { type: 'string' },
+                            nik: { type: 'string' },
+                            phoneNumber: { type: 'string' },
+                            validationStatus: { type: 'string' },
+                            createdAt: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
+                      pagination: {
+                        type: 'object',
+                        properties: {
+                          page: { type: 'integer' },
+                          limit: { type: 'integer' },
+                          total: { type: 'integer' },
+                          totalPages: { type: 'integer' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registrations/{id}': {
+        get: {
+          summary: 'Get student registration by ID',
+          description:
+            'Retrieve detailed information for a specific student registration',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'Registration ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Student registration details',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          fullName: { type: 'string' },
+                          email: { type: 'string' },
+                          nik: { type: 'string' },
+                          birthPlace: { type: 'string' },
+                          dateOfBirth: { type: 'string', format: 'date' },
+                          gender: { type: 'string' },
+                          address: { type: 'string' },
+                          phoneNumber: { type: 'string' },
+                          validationStatus: { type: 'string' },
+                          feedback: { type: 'string' },
+                          createdAt: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid registration ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registrations/validate': {
+        post: {
+          summary: 'Validate student registrations',
+          description: 'Batch validate multiple student registrations',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    registrationIds: {
+                      type: 'array',
+                      items: { type: 'integer' },
+                      description: 'Array of registration IDs to validate',
+                    },
+                    action: {
+                      type: 'string',
+                      enum: ['approve', 'reject'],
+                      description: 'Validation action to perform',
+                    },
+                  },
+                  required: ['registrationIds', 'action'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Registrations validated successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                      validated: { type: 'integer' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid request data' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/personaldata/{id}': {
+        get: {
+          summary: 'Get personal data by ID',
+          description: 'Retrieve personal data details for a student',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'Personal data ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Personal data details',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          fullName: { type: 'string' },
+                          nik: { type: 'string' },
+                          birthPlace: { type: 'string' },
+                          dateOfBirth: { type: 'string', format: 'date' },
+                          address: { type: 'string' },
+                          phoneNumber: { type: 'string' },
+                          email: { type: 'string' },
+                          createdAt: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid personal data ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Personal data not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registration/{id}/feedback': {
+        patch: {
+          summary: 'Provide feedback for registration',
+          description: 'Add feedback comment to a student registration',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'Registration ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    feedback: {
+                      type: 'string',
+                      description: 'Feedback comment for the registration',
+                      example: 'Please upload a clearer photo of your ID card',
+                    },
+                  },
+                  required: ['feedback'],
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Feedback provided successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                      feedback: { type: 'string' },
+                      feedbackBy: { type: 'string' },
+                      updatedAt: { type: 'string', format: 'date-time' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid request data' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/personaldata/lock': {
+        put: {
+          summary: 'Lock student registration data',
+          description:
+            'Lock the student registration data to prevent further modifications',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Registration data locked successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      success: { type: 'boolean' },
+                      message: { type: 'string' },
+                      isLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Data already locked' },
+            401: { description: 'Unauthorized' },
+            404: { description: 'Registration data not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/personaldata/locked': {
+        get: {
+          summary: 'Get registration data lock status',
+          description:
+            'Check if the student registration data is currently locked',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Lock status retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      isPersonalDataLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/personaldata/generate-pdf': {
+        post: {
+          summary: 'Generate proof of registration PDF',
+          description:
+            'Generate a PDF document as proof of student registration',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'PDF generated successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      downloadUrl: {
+                        type: 'string',
+                        description: 'Direct download URL for the PDF',
+                        example:
+                          'http://localhost:8000/uploads/pdfs/bukti-peserta-3-1732180123456.pdf',
+                      },
+                      path: {
+                        type: 'string',
+                        description: 'Relative path to the PDF file',
+                        example:
+                          'uploads/pdfs/bukti-peserta-3-1732180123456.pdf',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
     },
   },
 };
 
-// Create complete swagger specification by merging inline definitions with JSDoc annotations
-const swaggerSpec = swaggerJsdoc({
-  ...swaggerOptions,
-  apis: ['./src/controller/**/*.js', './src/index.js'],
-});
+// Create complete swagger specification with inline definitions only
+const swaggerSpec = swaggerOptions.definition;
 
-// Swagger UI
+// Swagger UI and OpenAPI JSON endpoint
+app.get('/api-docs.json', (req, res) => {
+  res.json(swaggerSpec);
+});
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Health check endpoint
@@ -1869,25 +2461,9 @@ app.use('/personaldata', authenticateJWT, personalDataController);
 import registrationController from './controller/registrationController.js';
 app.use('/auth/registration', registrationController);
 
-// Import subsection controller functions
-import {
-  getRegistrationSubsection,
-  saveRegistrationSubsection,
-} from './controller/registrationSubsectionController.js';
+// Consolidated registration endpoints are handled by loginregistercontrollers.js
 
-// Add subsection routes
-app.get(
-  '/auth/registration/section/:sectionId/subsection/:subsectionId',
-  authenticateJWT,
-  getRegistrationSubsection
-);
-app.post(
-  '/auth/registration/section/:sectionId/subsection/:subsectionId/save',
-  authenticateJWT,
-  saveRegistrationSubsection
-);
-
-import adminController from './controller/AdminController.js';
+import adminController from './controller/adminController.js';
 app.use('/admin', adminController);
 
 import { errorHandler } from './middleware/errorHandler.js';

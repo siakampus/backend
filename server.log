@@ -4,3 +4,191 @@ API Documentation: http://localhost:8000/api-docs
 Health Check: http://localhost:8000/health
 Environment: development
 Connected to PostgreSQL for file storage
+Error saving registration data: TypeError: Cannot read properties of undefined (reading 'join')
+    at RegistrationSectionService.saveRegistrationData (file:///workspace/src/services/registrationSectionService.js:389:65)
+    at async saveRegistrationSection (file:///workspace/src/controller/loginregistercontrollers.js:646:20)
+Save registration section error: TypeError: Cannot read properties of undefined (reading 'join')
+    at RegistrationSectionService.saveRegistrationData (file:///workspace/src/services/registrationSectionService.js:389:65)
+    at async saveRegistrationSection (file:///workspace/src/controller/loginregistercontrollers.js:646:20)
+Error fetching registration section: PrismaClientValidationError: 
+Invalid `prisma.registrationSection.findUnique()` invocation:
+
+{
+  where: {
+    id: {
+      id: 1,
+      name: "Pendaftaran",
+      isVisible: true,
+      fields: [
+        {
+          id: 1,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "fullName",
+          displayLabel: "Nama Panjang",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 2,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "nik",
+          displayLabel: "Nomor Kartu Identitas",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 3,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "birthPlace",
+          displayLabel: "Tempat Lahir",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 4,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "dateOfBirth",
+          displayLabel: "Tanggal Lahir",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 5,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "gender",
+          displayLabel: "Jenis Kelamin",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 6,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "address",
+          displayLabel: "Alamat",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 7,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "city",
+          displayLabel: "Kota",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 8,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "province",
+          displayLabel: "Provinsi",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 9,
+          isVisible: true,
+          isRequired: false,
+          fieldName: "postalCode",
+          displayLabel: "Kode Pos",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 10,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "phoneNumber",
+          displayLabel: "Nomor HP",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 11,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "email",
+          displayLabel: "Email",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 12,
+          isVisible: true,
+          isRequired: true,
+          fieldName: "motherName",
+          displayLabel: "Nama Ibu",
+          subsectionId: null,
+          sectionId: 1
+        },
+        {
+          id: 13,
+          isVisible: true,
+          isRequired: false,
+          fieldName: "fatherName",
+          displayLabel: "Nama Ayah",
+          subsectionId: null,
+          sectionId: 1
+        }
+      ],
+      subsections: []
+    },
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    isVisible: true
+  },
+  include: {
+    fields: {
+      where: {
+        isVisible: true
+      },
+      orderBy: {
+        id: "asc"
+      }
+    },
+    subsections: {
+      where: {
+        isVisible: true
+      },
+      include: {
+        fields: {
+          where: {
+            isVisible: true
+          },
+          orderBy: {
+            id: "asc"
+          }
+        }
+      },
+      orderBy: {
+        id: "asc"
+      }
+    }
+  }
+}
+
+Argument `id`: Invalid value provided. Expected Int, provided Object.
+    at Nn (/workspace/generated/prisma/runtime/library.js:33:1363)
+    at ei.handleRequestError (/workspace/generated/prisma/runtime/library.js:125:6911)
+    at ei.handleAndLogRequestError (/workspace/generated/prisma/runtime/library.js:125:6593)
+    at ei.request (/workspace/generated/prisma/runtime/library.js:125:6300)
+    at async a (/workspace/generated/prisma/runtime/library.js:134:9551)
+    at async RegistrationSectionService.getSectionById (file:///workspace/src/services/registrationSectionService.js:44:23)
+    at async RegistrationSectionService.validateSectionData (file:///workspace/src/services/registrationSectionService.js:153:21) {
+  clientVersion: '6.19.0'
+}
+file:///workspace/src/services/registrationSectionService.js:74
+      throw new Error('Failed to fetch registration section');
+            ^
+
+Error: Failed to fetch registration section
+    at RegistrationSectionService.getSectionById (file:///workspace/src/services/registrationSectionService.js:74:13)
+    at async RegistrationSectionService.validateSectionData (file:///workspace/src/services/registrationSectionService.js:153:21)
+
+Node.js v20.19.5

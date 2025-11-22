@@ -5,42 +5,6 @@ import pdfService from '../services/pdfService.js';
 
 const router = express.Router();
 
-/**
- * @swagger
- * /personaldata/{type}:
- *   get:
- *     summary: Fetch personal data by type
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     parameters:
- *       - in: path
- *         name: type
- *         schema:
- *           type: integer
- *         required: true
- *         description: Type of data to fetch (1 for personal, 2 for contact, 3 for documents)
- *     responses:
- *       200:
- *         description: Personal data fetched successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 type:
- *                   type: integer
- *                 data:
- *                   type: object
- *       400:
- *         description: Invalid type parameter
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Data not found
- *       500:
- *         description: Internal server error
- */
 async function getPersonalData(req, res) {
   try {
     const { type } = req.params;
@@ -87,63 +51,6 @@ async function getPersonalData(req, res) {
   }
 }
 
-/**
- * @swagger
- * /personaldata/{type}:
- *   put:
- *     summary: Update personal data by type
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     parameters:
- *       - in: path
- *         name: type
- *         schema:
- *           type: integer
- *         required: true
- *         description: Type of data to update (1 for personal, 2 for contact, 3 for documents)
- *     requestBody:
- *       required: true
- *       content:
- *         multipart/form-data:
- *           schema:
- *             type: object
- *             properties:
- *               kk_file:
- *                 type: string
- *                 format: binary
- *                 description: Kartu Keluarga file (PDF, JPG, PNG)
- *               ktp_file:
- *                 type: string
- *                 format: binary
- *                 description: KTP file (PDF, JPG, PNG)
- *         application/json:
- *           schema:
- *             type: object
- *             description: The data to update for type 1 and 2
- *     responses:
- *       200:
- *         description: Data updated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                 type:
- *                   type: integer
- *                 data:
- *                   type: object
- *       400:
- *         description: Invalid request
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Data not found
- *       500:
- *         description: Internal server error
- */
 async function updatePersonalData(req, res) {
   try {
     const { type } = req.params;
@@ -212,31 +119,6 @@ async function updatePersonalData(req, res) {
   }
 }
 
-/**
- * @swagger
- * /personaldata/lock:
- *   put:
- *     summary: Lock personal data
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: Personal data locked successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Registration not found
- *       500:
- *         description: Internal server error
- */
 async function lockPersonalData(req, res) {
   try {
     const userId = req.user.id;
@@ -261,35 +143,6 @@ async function lockPersonalData(req, res) {
   }
 }
 
-/**
- * @swagger
- * /personaldata/generate-pdf:
- *   post:
- *     summary: Generate PDF proof of registration
- *     tags: [Student – Registration]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: PDF generated successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                 downloadUrl:
- *                   type: string
- *                 path:
- *                   type: string
- *       401:
- *         description: Unauthorized
- *       404:
- *         description: Registration not found
- *       500:
- *         description: Internal server error
- */
 async function generatePdf(req, res) {
   try {
     const userId = req.user.id;

@@ -6,25 +6,6 @@ import { requireAdmin } from '../middleware/roleAuth.js';
 
 const router = express.Router();
 
-/**
- * @swagger
- * /admin/registration/config:
- *   get:
- *     summary: Get full registration form configuration
- *     description: Retrieve complete nested structure of sections, subsections, and fields with visibility status
- *     tags: [Admin – Registration Management]
- *     security:
- *       - BearerAuth: []
- *     responses:
- *       200:
- *         description: Configuration retrieved successfully
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden - Admin access required
- *       500:
- *         description: Internal server error
- */
 router.get(
   '/config',
   authenticateJWT,
@@ -35,73 +16,6 @@ router.get(
   })
 );
 
-/**
- * @swagger
- * /admin/registration/visibility:
- *   patch:
- *     summary: Update visibility for sections, subsections, and fields
- *     description: Batch update visibility with optional cascading behavior
- *     tags: [Admin – Registration Management]
- *     security:
- *       - BearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               sections:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - id
- *                     - isVisible
- *                   properties:
- *                     id:
- *                       type: integer
- *                     isVisible:
- *                       type: boolean
- *               subsections:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - id
- *                     - isVisible
- *                   properties:
- *                     id:
- *                       type: integer
- *                     isVisible:
- *                       type: boolean
- *               fields:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required:
- *                     - id
- *                     - isVisible
- *                   properties:
- *                     id:
- *                       type: integer
- *                     isVisible:
- *                       type: boolean
- *               cascade:
- *                 type: boolean
- *                 default: false
- *     responses:
- *       200:
- *         description: Visibility updated successfully
- *       400:
- *         description: Bad request - Invalid IDs or empty payload
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden - Admin access required
- *       500:
- *         description: Internal server error
- */
 router.patch(
   '/visibility',
   authenticateJWT,
@@ -125,48 +39,6 @@ router.patch(
 export default router;
 
 
-/**
- * @swagger
- * /admin/registration/fields/required:
- *   patch:
- *     summary: Bulk update field required status
- *     description: Update isRequired status for multiple fields in a single request
- *     tags: [Admin – Registration Management]
- *     security:
- *       - BearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: array
- *             items:
- *               type: object
- *               required:
- *                 - id
- *                 - isRequired
- *               properties:
- *                 id:
- *                   type: integer
- *                 isRequired:
- *                   type: boolean
- *           example:
- *             - id: 1
- *               isRequired: true
- *             - id: 2
- *               isRequired: false
- *     responses:
- *       200:
- *         description: Fields updated successfully
- *       400:
- *         description: Bad request
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Forbidden
- *       404:
- *         description: One or more field IDs not found
- */
 router.patch(
   '/fields/required',
   authenticateJWT,
