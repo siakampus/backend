@@ -46,6 +46,7 @@ model User {
   paymentsUpdated    Payment[]     @relation("PaymentUpdater")
   billsCreated       Bill[]        @relation("BillCreator")
   billsUpdated       Bill[]        @relation("BillUpdater")
+  bills              Bill[]
   lecturer           Lecturer?     @relation("LecturerUser")
   lecturersCreated   Lecturer[]    @relation("LecturerCreator")
   lecturersUpdated   Lecturer[]    @relation("LecturerUpdater")
@@ -77,7 +78,6 @@ model Student {
   creator       User           @relation("StudentCreator", fields: [createdBy], references: [id])
   updater       User           @relation("StudentUpdater", fields: [updatedBy], references: [id])
   attendances   Attendance[]
-  bills         Bill[]
   classStudents ClassStudent[]
   grades        Grade[]
 
@@ -227,6 +227,7 @@ model Payment {
   id                   Int      @id @default(autoincrement())
   billId               Int      @map("bill_id")
   paymentProofFilePath String   @map("payment_proof_file_path")
+  paymentProofFileId   Int?     @map("payment_proof_file_id")
   paymentDate          DateTime @map("payment_date")
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
@@ -243,7 +244,8 @@ model Payment {
 
 model Bill {
   id           Int      @id @default(autoincrement())
-  studentId    Int      @map("student_id")
+  name         String
+  userId       Int      @map("user_id")
   status       String
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -251,7 +253,7 @@ model Bill {
   updatedBy    Int      @map("updated_by")
   recordStatus String   @map("record_status")
 
-  student  Student   @relation(fields: [studentId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
   creator  User      @relation("BillCreator", fields: [createdBy], references: [id])
   updater  User      @relation("BillUpdater", fields: [updatedBy], references: [id])
   payments Payment[]

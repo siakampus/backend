@@ -2444,6 +2444,92 @@ const swaggerOptions = {
           },
         },
       },
+      '/api/payment-registration/upload': {
+        post: {
+          summary: 'Upload registration payment proof',
+          description: 'Guest user uploads payment proof file for registration bill',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['file'],
+                  properties: {
+                    file: {
+                      type: 'string',
+                      format: 'binary',
+                      description: 'Payment proof file (PDF, JPG, PNG)',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'Payment proof uploaded successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      paymentId: { type: 'integer' },
+                      fileUrl: { type: 'string' },
+                      status: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Bad request or bill already verified' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Forbidden - guest role required' },
+            404: { description: 'Bill not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/api/payment-registration/status': {
+        get: {
+          summary: 'Get registration payment status',
+          description: 'Get payment status for registration bill',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Payment status retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      billId: { type: 'integer' },
+                      name: { type: 'string' },
+                      status: { type: 'string' },
+                      latestPayment: {
+                        type: 'object',
+                        nullable: true,
+                        properties: {
+                          id: { type: 'integer' },
+                          paymentDate: { type: 'string', format: 'date-time' },
+                          downloadUrl: { type: 'string', nullable: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Forbidden - guest role required' },
+            404: { description: 'Bill not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
     },
   },
 };
@@ -2519,6 +2605,9 @@ app.use('/auth/registration', registrationController);
 
 import adminController from './controller/adminController.js';
 app.use('/admin', adminController);
+
+import paymentController from './controller/paymentController.js';
+app.use('/api/payment-registration', paymentController);
 
 import { errorHandler } from './middleware/errorHandler.js';
 
