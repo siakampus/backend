@@ -6,8 +6,8 @@ import {
   isValidEmail,
 } from '../services/emailService.js';
 import prisma from '../utils/prisma.js';
-import {BillName} from "../enums/BillName.js";
-import {PaymentStatus} from "../enums/PaymentStatus.js";
+import { BillName } from '../enums/BillName.js';
+import { PaymentStatus } from '../enums/PaymentStatus.js';
 
 // JWT secret for token operations
 const JWT_SECRET = process.env.BETTER_AUTH_SECRET;
@@ -124,17 +124,19 @@ export async function register({
       });
     }
 
-    // Create Bill for registration payment
-    await prisma.bill.create({
-      data: {
-        userId: user.id,
-        name: BillName.REGISTRATION_PAYMENT,
-        status: PaymentStatus.UNPAID,
-        createdBy: user.id,
-        updatedBy: user.id,
-        recordStatus: 'active',
-      },
-    });
+    // Create a registration payment bill for guest users
+    if (role === 'guest') {
+      await prisma.bill.create({
+        data: {
+          name: BillName.REGISTRATION_PAYMENT,
+          status: PaymentStatus.UNPAID,
+          userId: user.id,
+          createdBy: user.id,
+          updatedBy: user.id,
+          recordStatus: 'active',
+        },
+      });
+    }
 
     // Clean up pending registration
     await prisma.pendingRegistration.delete({
