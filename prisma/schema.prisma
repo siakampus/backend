@@ -46,6 +46,7 @@ model User {
   paymentsUpdated    Payment[]     @relation("PaymentUpdater")
   billsCreated       Bill[]        @relation("BillCreator")
   billsUpdated       Bill[]        @relation("BillUpdater")
+  bills              Bill[]
   lecturer           Lecturer?     @relation("LecturerUser")
   lecturersCreated   Lecturer[]    @relation("LecturerCreator")
   lecturersUpdated   Lecturer[]    @relation("LecturerUpdater")
@@ -57,7 +58,6 @@ model User {
   registrationDataFeedback RegistrationData[] @relation("RegistrationDataFeedbackUser")
   registrationDataCreated  RegistrationData[] @relation("RegistrationDataCreator")
   registrationDataUpdated  RegistrationData[] @relation("RegistrationDataUpdater")
-  Bill                     Bill[]
 
   // File upload relations
   uploadedFiles FileMetadata[] @relation("FileUploader")
