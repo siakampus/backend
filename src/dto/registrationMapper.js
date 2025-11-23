@@ -14,7 +14,7 @@ class RegistrationMapper {
       createdAt: latestData.createdAt,
       status: registration.status,
       isLocked: registration.isLocked,
-      isPersonalDataLocked: registration.isPersonalDataLocked,
+      isPersonalDataLocked: registration.isLocked,
     };
   }
 
@@ -83,7 +83,7 @@ class RegistrationMapper {
       createdAt: latestData.createdAt,
       status: registration.status,
       isLocked: registration.isLocked,
-      isPersonalDataLocked: registration.isPersonalDataLocked,
+      isPersonalDataLocked: registration.isLocked,
     };
   }
 

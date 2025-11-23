@@ -364,6 +364,68 @@ export class RegistrationSectionService {
   }
 
   /**
+   * Save registration data for a specific subsection by ID
+   */
+  async saveSubsectionDataById(userId, sectionId, subsectionId, fieldsData) {
+    try {
+      // Get subsection configuration by ID
+      const subsection = await this.getSubsectionById(sectionId, subsectionId);
+
+      // Validate fields against subsection configuration
+      const validation = this.validateSubsectionData(subsection, fieldsData);
+
+      if (!validation.isValid) {
+        throw new Error(`Validation failed: ${validation.errors.join(', ')}`);
+      }
+
+      // Get or create registration data record
+      let registrationData = await prisma.registrationData.findFirst({
+        where: { userId: userId },
+      });
+
+      if (!registrationData) {
+        const createData = {
+          userId: userId,
+          fullName: fieldsData.fullName || 'N/A',
+        };
+
+        // Map and add all fields that have values
+        this.addFieldsToCreateData(createData, fieldsData, subsection.fields);
+
+        console.log('Creating registration data with:', createData);
+        registrationData = await prisma.registrationData.create({
+          data: createData,
+        });
+      } else {
+        // Update existing record with new data
+        const updateData = {};
+        this.addFieldsToUpdateData(updateData, fieldsData, subsection.fields);
+
+        if (Object.keys(updateData).length > 0) {
+          registrationData = await prisma.registrationData.update({
+            where: { id: registrationData.id },
+            data: updateData,
+          });
+        }
+      }
+
+      return {
+        success: true,
+        data: registrationData,
+        validation: validation,
+        subsection: {
+          id: subsection.id,
+          name: subsection.name,
+          sectionName: subsection.section.name,
+        },
+      };
+    } catch (error) {
+      console.error('Error saving subsection data by ID:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Save registration data for a specific subsection by name
    */
   async saveSubsectionDataByName(

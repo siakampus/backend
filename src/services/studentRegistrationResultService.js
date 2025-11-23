@@ -29,12 +29,16 @@ class StudentRegistrationResultService {
       feedback: null,
       feedbackBy: null,
       isLocked: registration.isLocked,
-      isPersonalDataLocked: registration.isPersonalDataLocked,
+      isPersonalDataLocked: registration.isLocked,
     };
 
-    if (registration.status === RegistrationStatus.FAILED && registration.registrationData) {
+    if (
+      registration.status === RegistrationStatus.FAILED &&
+      registration.registrationData
+    ) {
       response.feedback = registration.registrationData.feedback;
-      response.feedbackBy = registration.registrationData.feedbackUser?.email || null;
+      response.feedbackBy =
+        registration.registrationData.feedbackUser?.email || null;
     }
 
     return response;

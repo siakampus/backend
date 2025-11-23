@@ -1034,7 +1034,8 @@ const swaggerOptions = {
                           feedback: {
                             type: 'string',
                             nullable: true,
-                            description: 'Feedback provided if result is failed',
+                            description:
+                              'Feedback provided if result is failed',
                           },
                           feedbackBy: {
                             type: 'string',
@@ -1274,11 +1275,11 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/{type}': {
+      '/admissiondata/{type}': {
         get: {
-          summary: 'Fetch personal data by type',
+          summary: 'Fetch admission data by type',
           description:
-            'Get personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+            'Get admission data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -1296,7 +1297,7 @@ const swaggerOptions = {
           ],
           responses: {
             200: {
-              description: 'Personal data fetched successfully',
+              description: 'Admission data fetched successfully',
               content: {
                 'application/json': {
                   schema: {
@@ -1308,7 +1309,7 @@ const swaggerOptions = {
                       },
                       data: {
                         type: 'object',
-                        description: 'Personal data object',
+                        description: 'Admission data object',
                       },
                     },
                   },
@@ -1362,9 +1363,9 @@ const swaggerOptions = {
           },
         },
         put: {
-          summary: 'Update personal data by type',
+          summary: 'Update admission data by type',
           description:
-            'Update personal data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
+            'Update admission data for the authenticated user by type (1=personal, 2=contact, 3=documents)',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -1518,15 +1519,15 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/lock': {
+      '/admissiondata/lock': {
         put: {
-          summary: 'Lock personal data',
-          description: 'Lock personal data to prevent further modifications',
+          summary: 'Lock admission data',
+          description: 'Lock admission data to prevent further modifications',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
-              description: 'Personal data locked successfully',
+              description: 'Admission data locked successfully',
               content: {
                 'application/json': {
                   schema: {
@@ -1571,7 +1572,7 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/generate-pdf': {
+      '/admissiondata/generate-pdf': {
         post: {
           summary: 'Generate PDF proof of registration',
           description:
@@ -1642,16 +1643,16 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/locked': {
+      '/admissiondata/locked': {
         get: {
-          summary: 'Get personal data lock status',
+          summary: 'Get admission data lock status',
           description:
-            'Retrieve the lock status of personal data for the authenticated user',
+            'Retrieve the lock status of admission data for the authenticated user',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
             200: {
-              description: 'Personal data lock status retrieved successfully',
+              description: 'Admission data lock status retrieved successfully',
               content: {
                 'application/json': {
                   schema: {
@@ -1660,7 +1661,7 @@ const swaggerOptions = {
                       isPersonalDataLocked: {
                         type: 'boolean',
                         description:
-                          'True if personal data is locked, false otherwise',
+                          'True if admission data is locked, false otherwise',
                         example: false,
                       },
                     },
@@ -1985,82 +1986,69 @@ const swaggerOptions = {
           },
         },
       },
-      '/auth/registration/section/{sectionId}/subsection/{subsectionName}/save':
-        {
-          post: {
-            summary: 'Save student registration data by subsection',
-            description:
-              'Save registration data for a specific subsection (pendaftaran, pemilihan-program, dokumen)',
-            tags: ['Student – Registration'],
-            security: [{ BearerAuth: [] }],
-            parameters: [
-              {
-                name: 'sectionId',
-                in: 'path',
-                required: true,
-                description: 'ID of the registration section',
-                schema: {
-                  type: 'integer',
-                },
-              },
-              {
-                name: 'subsectionName',
-                in: 'path',
-                required: true,
-                description:
-                  'Name of the subsection (pendaftaran, pemilihan-program, dokumen)',
-                schema: {
-                  type: 'string',
-                },
-              },
-            ],
-            requestBody: {
+      '/auth/registration/section/{sectionId}/save': {
+        post: {
+          summary: 'Save student registration data by section',
+          description: 'Save registration data for a specific section',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'sectionId',
+              in: 'path',
               required: true,
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      fields: {
-                        type: 'object',
-                        description:
-                          'Registration data fields for the subsection',
-                        example: {
-                          fullName: 'John Doe',
-                          nik: '3201234567890123',
-                          birthPlace: 'Jakarta',
-                          dateOfBirth: '1995-05-15',
-                          gender: 'Laki-laki',
-                          address: 'Jl. Kebon Jeruk No. 123',
-                          province: 'DKI Jakarta',
-                          postalCode: '11530',
-                          phoneNumber: '08123456789',
-                          fatherName: 'Ahmad Sutrisno',
-                          motherName: 'Siti Nurhaliza',
-                        },
-                      },
-                    },
-                    required: ['fields'],
-                  },
-                },
+              description: 'ID of the registration section',
+              schema: {
+                type: 'integer',
               },
             },
-            responses: {
-              200: {
-                description: 'Registration subsection data saved successfully',
-              },
-              400: {
-                description: 'Invalid request data',
-              },
-              401: {
-                description: 'Unauthorized - Invalid token',
-              },
-              500: {
-                description: 'Server error',
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    fields: {
+                      type: 'object',
+                      description: 'Registration data fields for the section',
+                      example: {
+                        fullName: 'John Doe',
+                        nik: '3201234567890123',
+                        birthPlace: 'Jakarta',
+                        dateOfBirth: '1995-05-15',
+                        gender: 'Laki-laki',
+                        address: 'Jl. Kebon Jeruk No. 123',
+                        province: 'DKI Jakarta',
+                        postalCode: '11530',
+                        phoneNumber: '08123456789',
+                        fatherName: 'Ahmad Sutrisno',
+                        motherName: 'Siti Nurhaliza',
+                      },
+                    },
+                  },
+                  required: ['fields'],
+                },
               },
             },
           },
+          responses: {
+            200: {
+              description: 'Registration section data saved successfully',
+            },
+            400: {
+              description: 'Invalid request data',
+            },
+            401: {
+              description: 'Unauthorized - Invalid token',
+            },
+            500: {
+              description: 'Server error',
+            },
+          },
         },
+      },
       '/admin/registrations': {
         get: {
           summary: 'Get all student registrations',
@@ -2261,10 +2249,10 @@ const swaggerOptions = {
           },
         },
       },
-      '/admin/personaldata/{id}': {
+      '/admin/admissiondata/{id}': {
         get: {
-          summary: 'Get personal data by ID',
-          description: 'Retrieve personal data details for a student',
+          summary: 'Get admission data by ID',
+          description: 'Retrieve admission data details for a student',
           tags: ['Admin – Registration Management'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -2272,7 +2260,7 @@ const swaggerOptions = {
               name: 'id',
               in: 'path',
               required: true,
-              description: 'Personal data ID',
+              description: 'Admission data ID',
               schema: {
                 type: 'integer',
               },
@@ -2280,7 +2268,7 @@ const swaggerOptions = {
           ],
           responses: {
             200: {
-              description: 'Personal data details',
+              description: 'Admission data details',
               content: {
                 'application/json': {
                   schema: {
@@ -2306,10 +2294,10 @@ const swaggerOptions = {
                 },
               },
             },
-            400: { description: 'Invalid personal data ID' },
+            400: { description: 'Invalid admission data ID' },
             401: { description: 'Unauthorized' },
             403: { description: 'Admin access required' },
-            404: { description: 'Personal data not found' },
+            404: { description: 'Admission data not found' },
             500: { description: 'Server error' },
           },
         },
@@ -2375,7 +2363,7 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/lock': {
+      '/admissiondata/lock': {
         put: {
           summary: 'Lock student registration data',
           description:
@@ -2405,7 +2393,7 @@ const swaggerOptions = {
           },
         },
       },
-      '/personaldata/generate-pdf': {
+      '/admissiondata/generate-pdf': {
         post: {
           summary: 'Generate proof of registration PDF',
           description:
@@ -2488,37 +2476,9 @@ app.get('/', (req, res) => {
 });
 
 // Import and use separated auth controllers
-import loginRegisterController from './controller/loginregistercontrollers.js';
-import authController from './controller/authcontrollers.js';
-
-if (loginRegisterController) {
-  app.use('/auth', loginRegisterController);
-}
-
-if (authController) {
-  app.use('/auth', authController);
-}
-
-// BetterAuth integration - handled within the auth system
-// The auth handlers are integrated into the existing auth controller
-
-// Import and use file controllers
-import fileController from './controller/fileController.js';
-if (fileController) {
-  app.use('/api/files', fileController);
-}
-
-import personalDataController from './controller/personalDataController.js';
-import { authenticateJWT } from './middleware/auth.js';
-app.use('/personaldata', authenticateJWT, personalDataController);
-
-import registrationController from './controller/registrationController.js';
-app.use('/auth/registration', registrationController);
-
-// Consolidated registration endpoints are handled by loginregistercontrollers.js
-
-import adminController from './controller/adminController.js';
-app.use('/admin', adminController);
+// Import all routes
+import routes from './routes.js';
+app.use('/', routes);
 
 import { errorHandler } from './middleware/errorHandler.js';
 

@@ -11,20 +11,26 @@ describe('Personal Data Locked Status Endpoint', () => {
   const testEmail = `locked-test-${Date.now()}@example.com`;
 
   beforeAll(async () => {
-    personalDataController = (await import('../src/controller/personalDataController.js')).default;
+    personalDataController = (
+      await import('../src/controller/personalDataController.js')
+    ).default;
     prisma = (await import('../src/utils/prisma.js')).default;
 
     app = express();
     app.use(express.json());
 
-    app.use('/personaldata', (req, res, next) => {
-      const mockUserId = req.headers['x-test-user-id'];
-      if (!mockUserId) {
-        return res.status(401).json({ error: 'Authentication required' });
-      }
-      req.user = { id: parseInt(mockUserId, 10) };
-      next();
-    }, personalDataController);
+    app.use(
+      '/personaldata',
+      (req, res, next) => {
+        const mockUserId = req.headers['x-test-user-id'];
+        if (!mockUserId) {
+          return res.status(401).json({ error: 'Authentication required' });
+        }
+        req.user = { id: parseInt(mockUserId, 10) };
+        next();
+      },
+      personalDataController
+    );
 
     testUser = await prisma.user.create({
       data: {
@@ -40,8 +46,6 @@ describe('Personal Data Locked Status Endpoint', () => {
         userId: testUser.id,
         status: 'pending',
         isLocked: false,
-        isPersonalDataLocked: false,
-        isValidated: false,
       },
     });
   });
@@ -58,8 +62,7 @@ describe('Personal Data Locked Status Endpoint', () => {
 
   describe('GET /personaldata/locked', () => {
     it('should return 401 when no authentication', async () => {
-      const response = await request(app)
-        .get('/personaldata/locked');
+      const response = await request(app).get('/personaldata/locked');
 
       expect(response.status).toBe(401);
       expect(response.body).toHaveProperty('error');
@@ -71,15 +74,13 @@ describe('Personal Data Locked Status Endpoint', () => {
         .set('x-test-user-id', testUser.id.toString());
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({
-        isPersonalDataLocked: false,
-      });
+      expect(response.body).toEqual({});
     });
 
     it('should return true when personal data is locked', async () => {
       await prisma.registration.update({
         where: { userId: testUser.id },
-        data: { isPersonalDataLocked: true },
+        data: { isLocked: true },
       });
 
       const response = await request(app)
@@ -93,7 +94,7 @@ describe('Personal Data Locked Status Endpoint', () => {
 
       await prisma.registration.update({
         where: { userId: testUser.id },
-        data: { isPersonalDataLocked: false },
+        data: { isLocked: false },
       });
     });
 
@@ -128,4 +129,3 @@ describe('Personal Data Locked Status Endpoint', () => {
     });
   });
 });
-

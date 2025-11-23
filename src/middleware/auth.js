@@ -62,7 +62,9 @@ export async function register({
     });
 
     if (existingUser) {
-      throw new Error('User with this email already exists');
+      throw new Error(
+        'User with this email already exists. Please login instead or reset your password if needed.'
+      );
     }
 
     // Hash the password
@@ -98,7 +100,9 @@ export async function register({
           fullName: userData.fullName || '',
           nik: userData.nik ?? null,
           birthPlace: userData.placeOfBirth ?? null,
-          dateOfBirth: userData.dateOfBirth ? new Date(userData.dateOfBirth) : null,
+          dateOfBirth: userData.dateOfBirth
+            ? new Date(userData.dateOfBirth)
+            : null,
           gender: userData.gender ?? null,
           motherName: userData.motherName ?? null,
           nationality: userData.nationality ?? null,
@@ -167,12 +171,17 @@ export async function login({ email, password }) {
       expiresIn: '24h',
     });
 
+    // Calculate token expiration timestamp
+    const expirationTime = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
     // Return user data with token
     const { password: _, ...userWithoutPassword } = user;
     return {
       user: userWithoutPassword,
       token,
       expiresIn: '24h',
+      expiresAt: expirationTime.toISOString(),
+      tokenValidFor: '24 hours',
       message: 'Login successful',
     };
   } catch (error) {
@@ -266,17 +275,15 @@ export async function requestEmailVerification({ email }) {
     if (!isValidEmail(email)) {
       throw new Error('Invalid email format');
     }
+
     // Check if email already exists in users table
     const existingUser = await prisma.user.findUnique({
       where: { email },
     });
 
-    if (existingUser) {
-      throw new Error('Email Sudah Ada');
-    }
-
     const verificationCode = crypto.randomInt(100000, 999999).toString();
     const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const expirationTimeMinutes = 15;
     const pendingRegistration = await prisma.pendingRegistration.upsert({
       where: { email },
       update: {
@@ -296,14 +303,19 @@ export async function requestEmailVerification({ email }) {
     const emailResult = await sendVerificationEmail(email, verificationCode);
 
     return {
-      message: 'Kode Verifikasi sudah dikirim, Cek Inbox atau Spam Anda.',
+      message: existingUser
+        ? 'Kode Verifikasi sudah dikirim ke email yang sudah terdaftar, Cek Inbox atau Spam Anda.'
+        : 'Kode Verifikasi sudah dikirim, Cek Inbox atau Spam Anda.',
       emailSent: emailResult.success,
+      expiresIn: `${expirationTimeMinutes} minutes`,
+      expiresAt: codeExpiresAt.toISOString(),
       otpCode:
         process.env.NODE_ENV === 'development' ? verificationCode : undefined,
       note:
         process.env.NODE_ENV === 'development'
-          ? `Development mode: OTP code provided. Preview URL: ${emailResult.previewUrl}`
-          : 'Verification code sent to your email',
+          ? `Development mode: OTP code provided. Expires in ${expirationTimeMinutes} minutes. Preview URL: ${emailResult.previewUrl}`
+          : `Verification code sent to your email. Valid for ${expirationTimeMinutes} minutes.`,
+      isExistingUser: !!existingUser,
     };
   } catch (error) {
     throw new Error(`Email verification request failed: ${error.message}`);
@@ -336,6 +348,7 @@ export async function verifyEmailCode({ email, code }) {
     return {
       message: 'Email verified successfully',
       success: true,
+      verifiedAt: new Date().toISOString(),
     };
   } catch (error) {
     throw new Error(`Email verification failed: ${error.message}`);

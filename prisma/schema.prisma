@@ -261,11 +261,10 @@ model Bill {
 
 // =========== registration ===========
 model Registration {
-  id                   Int     @id @default(autoincrement())
-  userId               Int     @unique @map("user_id")
-  status               String
-  isLocked             Boolean @default(false) @map("is_locked")
-  isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
+  id       Int     @id @default(autoincrement())
+  userId   Int     @unique @map("user_id")
+  status   String
+  isLocked Boolean @default(false) @map("is_locked")
 
   user             User              @relation(fields: [userId], references: [id])
   registrationData RegistrationData?
