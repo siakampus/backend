@@ -51,6 +51,7 @@ model User {
   lecturersCreated   Lecturer[]    @relation("LecturerCreator")
   lecturersUpdated   Lecturer[]    @relation("LecturerUpdater")
   registration       Registration?
+  admissionHistories UserAdmissionHistory[]
   grades             Grade[]       @relation("GradeCreatedBy")
 
   // Registration data relations
@@ -268,8 +269,9 @@ model Registration {
   status   String
   isLocked Boolean @default(false) @map("is_locked")
 
-  user             User              @relation(fields: [userId], references: [id])
-  registrationData RegistrationData?
+  user              User              @relation(fields: [userId], references: [id])
+  registrationData  RegistrationData[]
+  admissionHistory  UserAdmissionHistory[]
 
   @@map("registrations")
 }
@@ -277,7 +279,7 @@ model Registration {
 model RegistrationData {
   id             Int @id @default(autoincrement())
   userId         Int @unique @map("user_id")
-  registrationId Int @unique @map("registration_id")
+  registrationId Int @map("registration_id")
 
   // Personal Information Section
   fullName      String    @map("full_name")
@@ -384,6 +386,35 @@ model RegistrationData {
   @@map("registration_data")
 }
 
+model AdmissionPath {
+  id                        Int    @id @default(autoincrement())
+  name                      String
+  startDate                 DateTime @map("start_date")
+  endDate                   DateTime @map("end_date")
+  status                    String
+  description               String?
+  registrationFieldsConfigId Int @unique @map("registration_fields_config_id")
+
+  registrationFieldConfig RegistrationFieldConfig @relation(fields: [registrationFieldsConfigId], references: [id])
+  userAdmissionHistories  UserAdmissionHistory[]
+
+  @@map("admission_paths")
+}
+
+model UserAdmissionHistory {
+  id              Int      @id @default(autoincrement())
+  admissionPathId Int      @map("admission_path_id")
+  admissionDate   DateTime @map("admission_date")
+  userId          Int      @map("user_id")
+  registrationId  Int      @map("registration_id")
+
+  admissionPath AdmissionPath @relation(fields: [admissionPathId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+  registration  Registration  @relation(fields: [registrationId], references: [id])
+
+  @@map("user_admission_histories")
+}
+
 model RegistrationSection {
   id          Int                       @id @default(autoincrement())
   name        String                    @unique
@@ -418,6 +449,7 @@ model RegistrationFieldConfig {
 
   subsection RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
   section    RegistrationSection     @relation(fields: [sectionId], references: [id])
+  admissionPath AdmissionPath?
 
   @@unique([sectionId, fieldName], name: "sectionId_fieldName")
   @@unique([subsectionId, fieldName], name: "subsectionId_fieldName")
