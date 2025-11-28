@@ -1,0 +1,254 @@
+erDiagram
+    %% Generated from Prisma Schema
+    %% Date: 2025-11-28T09:22:02.646Z
+    
+    User {
+        int id
+        string email
+        string password
+        string role
+        datetime createdAt
+        datetime updatedAt
+        string recordStatus
+    }
+
+    Student {
+        int id
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string recordStatus
+        int studentDate
+        string studentDataId
+        string "... 2 more fields"
+    }
+
+    Lecturer {
+        int id
+        string nip
+        string nik
+        string fullName
+        string phoneNumber
+        string faculty
+        int userId
+        string status
+        string "... 10 more fields"
+    }
+
+    Class {
+        int id
+        string name
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string recordStatus
+        User creator
+        string "... 1 more fields"
+    }
+
+    ClassStudent {
+        int id
+        int classId
+        int studentId
+        Class class
+        Student student
+    }
+
+    ClassLecturer {
+        int id
+        int classId
+        int lecturerId
+        Class class
+        Lecturer lecturer
+    }
+
+    Attendance {
+        int id
+        int studentId
+        int classId
+        datetime presenseDate
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string "... 5 more fields"
+    }
+
+    Message {
+        int id
+        int senderId
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string recordStatus
+        string messageText
+        string "... 3 more fields"
+    }
+
+    MessageRecipient {
+        int id
+        int messageId
+        int receiverId
+        Message message
+        User receiver
+    }
+
+    Grade {
+        int id
+        string gradeLetter
+        int gradePoint
+        int studentId
+        int lecturerId
+        int classId
+        datetime createdAt
+        datetime updatedAt
+        string "... 8 more fields"
+    }
+
+    Payment {
+        int id
+        int billId
+        string paymentProofFilePath
+        datetime paymentDate
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string "... 4 more fields"
+    }
+
+    Bill {
+        int id
+        string name
+        int userId
+        string status
+        datetime createdAt
+        datetime updatedAt
+        int createdBy
+        int updatedBy
+        string "... 4 more fields"
+    }
+
+    Registration {
+        int id
+        int userId
+        string status
+        boolean isLocked
+        User user
+    }
+
+    RegistrationData {
+        int id
+        int userId
+        int registrationId
+        string fullName
+        datetime createdAt
+        datetime updatedAt
+        User user
+        Registration registration
+    }
+
+    AdmissionPath {
+        int id
+        string name
+        datetime startDate
+        datetime endDate
+        string status
+        int registrationFieldsConfigId
+        RegistrationFieldConfig registrationFieldConfig
+    }
+
+    UserAdmissionHistory {
+        int id
+        int admissionPathId
+        datetime admissionDate
+        int userId
+        int registrationId
+        AdmissionPath admissionPath
+        User user
+        Registration registration
+    }
+
+    RegistrationSection {
+        int id
+        string name
+        boolean isVisible
+    }
+
+    RegistrationSubsection {
+        int id
+        string name
+        int sectionId
+        boolean isVisible
+        RegistrationSection section
+    }
+
+    RegistrationFieldConfig {
+        int id
+        boolean isVisible
+        boolean isRequired
+        string fieldName
+        string displayLabel
+        int sectionId
+        RegistrationSection section
+    }
+
+    Faculty {
+        int id
+        string name
+    }
+
+    Major {
+        int id
+        string name
+        int facultyId
+        Faculty Faculty
+    }
+
+    PendingRegistration {
+        int id
+        string email
+        string verificationCode
+        datetime codeExpiresAt
+        datetime createdAt
+        datetime updatedAt
+        boolean isVerified
+    }
+
+    FileMetadata {
+        int id
+        string originalName
+        string filename
+        string mimetype
+        int size
+        string path
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    %% Key Relationships
+    User ||--o{ Student : "creates"
+    User ||--o{ Lecturer : "profile"
+    User ||--o{ Bill : "owns"
+    User ||--|| Registration : "has"
+    User ||--o{ Message : "sends"
+    User ||--o{ Payment : "makes"
+    User ||--o{ FileMetadata : "uploads"
+    Student ||--o{ Attendance : "records"
+    Student ||--o{ Grade : "receives"
+    Student ||--o{ ClassStudent : "enrolls"
+    Lecturer ||--o{ Grade : "assigns"
+    Lecturer ||--o{ ClassLecturer : "teaches"
+    Class ||--o{ Attendance : "tracks"
+    Class ||--o{ Grade : "offers"
+    Class ||--o{ ClassStudent : "enrolls"
+    Class ||--o{ ClassLecturer : "taught_by"
+    Bill ||--o{ Payment : "receives"
+    Registration ||--|| RegistrationData : "contains"
+    Faculty ||--o{ Major : "offers"
+    Major ||--|| Faculty : "belongs_to"
+    Message ||--o{ MessageRecipient : "sent_to"
+    PendingRegistration ||--o{ User : "becomes"

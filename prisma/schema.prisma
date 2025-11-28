@@ -6,8 +6,11 @@ generator client {
   output        = "../generated/prisma"
   binaryTargets = ["native", "darwin-arm64", "linux-musl-arm64-openssl-3.0.x"]
   moduleType    = "esm"
+} 
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../docs/erd.svg"
 }
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
