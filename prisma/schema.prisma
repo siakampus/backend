@@ -6,11 +6,13 @@ generator client {
   output        = "../generated/prisma"
   binaryTargets = ["native", "darwin-arm64", "linux-musl-arm64-openssl-3.0.x"]
   moduleType    = "esm"
-} 
+}
+
 generator erd {
   provider = "prisma-erd-generator"
   output   = "../docs/erd.svg"
 }
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -36,26 +38,26 @@ model User {
   createdUsers User[] @relation("UserCreator")
   updatedUsers User[] @relation("UserUpdater")
 
-  students           Student[]     @relation("StudentCreator")
-  updatedStudents    Student[]     @relation("StudentUpdater")
-  attendancesCreated Attendance[]  @relation("AttendanceCreator")
-  attendancesUpdated Attendance[]  @relation("AttendanceUpdater")
-  messages           Message[]     @relation("SentMessages")
-  messagesCreated    Message[]     @relation("MessageCreator")
-  messagesUpdated    Message[]     @relation("MessageUpdater")
-  classesCreated     Class[]       @relation("ClassCreator")
-  classesUpdated     Class[]       @relation("ClassUpdater")
-  paymentsCreated    Payment[]     @relation("PaymentCreator")
-  paymentsUpdated    Payment[]     @relation("PaymentUpdater")
-  billsCreated       Bill[]        @relation("BillCreator")
-  billsUpdated       Bill[]        @relation("BillUpdater")
+  students           Student[]              @relation("StudentCreator")
+  updatedStudents    Student[]              @relation("StudentUpdater")
+  attendancesCreated Attendance[]           @relation("AttendanceCreator")
+  attendancesUpdated Attendance[]           @relation("AttendanceUpdater")
+  messages           Message[]              @relation("SentMessages")
+  messagesCreated    Message[]              @relation("MessageCreator")
+  messagesUpdated    Message[]              @relation("MessageUpdater")
+  classesCreated     Class[]                @relation("ClassCreator")
+  classesUpdated     Class[]                @relation("ClassUpdater")
+  paymentsCreated    Payment[]              @relation("PaymentCreator")
+  paymentsUpdated    Payment[]              @relation("PaymentUpdater")
+  billsCreated       Bill[]                 @relation("BillCreator")
+  billsUpdated       Bill[]                 @relation("BillUpdater")
   bills              Bill[]
-  lecturer           Lecturer?     @relation("LecturerUser")
-  lecturersCreated   Lecturer[]    @relation("LecturerCreator")
-  lecturersUpdated   Lecturer[]    @relation("LecturerUpdater")
+  lecturer           Lecturer?              @relation("LecturerUser")
+  lecturersCreated   Lecturer[]             @relation("LecturerCreator")
+  lecturersUpdated   Lecturer[]             @relation("LecturerUpdater")
   registration       Registration?
   admissionHistories UserAdmissionHistory[]
-  grades             Grade[]       @relation("GradeCreatedBy")
+  grades             Grade[]                @relation("GradeCreatedBy")
 
   // Registration data relations
   registrationData         RegistrationData?
@@ -267,14 +269,16 @@ model Bill {
 
 // =========== registration ===========
 model Registration {
-  id       Int     @id @default(autoincrement())
-  userId   Int     @unique @map("user_id")
-  status   String
-  isLocked Boolean @default(false) @map("is_locked")
+  id                   Int     @id @default(autoincrement())
+  userId               Int     @unique @map("user_id")
+  status               String
+  isLocked             Boolean @default(false) @map("is_locked")
+  isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
+  isValidated          Boolean @default(false) @map("is_validated")
 
-  user              User              @relation(fields: [userId], references: [id])
-  registrationData  RegistrationData[]
-  admissionHistory  UserAdmissionHistory[]
+  user             User                   @relation(fields: [userId], references: [id])
+  registrationData RegistrationData[]
+  admissionHistory UserAdmissionHistory[]
 
   @@map("registrations")
 }
@@ -390,13 +394,13 @@ model RegistrationData {
 }
 
 model AdmissionPath {
-  id                        Int    @id @default(autoincrement())
-  name                      String
-  startDate                 DateTime @map("start_date")
-  endDate                   DateTime @map("end_date")
-  status                    String
-  description               String?
-  registrationFieldsConfigId Int @unique @map("registration_fields_config_id")
+  id                         Int      @id @default(autoincrement())
+  name                       String
+  startDate                  DateTime @map("start_date")
+  endDate                    DateTime @map("end_date")
+  status                     String
+  description                String?
+  registrationFieldsConfigId Int      @unique @map("registration_fields_config_id")
 
   registrationFieldConfig RegistrationFieldConfig @relation(fields: [registrationFieldsConfigId], references: [id])
   userAdmissionHistories  UserAdmissionHistory[]
@@ -450,8 +454,8 @@ model RegistrationFieldConfig {
   subsectionId Int?    @map("subsection_id")
   sectionId    Int     @map("section_id")
 
-  subsection RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
-  section    RegistrationSection     @relation(fields: [sectionId], references: [id])
+  subsection    RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
+  section       RegistrationSection     @relation(fields: [sectionId], references: [id])
   admissionPath AdmissionPath?
 
   @@unique([sectionId, fieldName], name: "sectionId_fieldName")
