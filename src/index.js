@@ -2688,6 +2688,88 @@ const swaggerOptions = {
           },
         },
       },
+      '/admin/registrations/{userId}/unlock-registration': {
+        put: {
+          summary: 'Unlock registration lock',
+          description: 'Unlock the registration lock for a user. Only unlocks isLocked field.',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'userId',
+              in: 'path',
+              required: true,
+              description: 'User ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Registration unlock successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      isLocked: { type: 'boolean' },
+                      isPersonalDataLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid user ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registrations/{userId}/unlock-personal-data': {
+        put: {
+          summary: 'Unlock personal data lock',
+          description: 'Unlock the personal data lock for a user. Only unlocks isPersonalDataLocked field.',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'userId',
+              in: 'path',
+              required: true,
+              description: 'User ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Personal data unlock successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      isLocked: { type: 'boolean' },
+                      isPersonalDataLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid user ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
     },
   },
 };

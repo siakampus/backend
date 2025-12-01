@@ -141,6 +141,40 @@ class RegistrationRepository {
     });
     return result.count;
   }
+
+  async findRegistrationByUserId(userId) {
+    return await prisma.registration.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        userId: true,
+        isLocked: true,
+        isPersonalDataLocked: true,
+      },
+    });
+  }
+
+  async unlockRegistration(userId) {
+    return await prisma.registration.update({
+      where: { userId },
+      data: { isLocked: false },
+      select: {
+        isLocked: true,
+        isPersonalDataLocked: true,
+      },
+    });
+  }
+
+  async unlockPersonalData(userId) {
+    return await prisma.registration.update({
+      where: { userId },
+      data: { isPersonalDataLocked: false },
+      select: {
+        isLocked: true,
+        isPersonalDataLocked: true,
+      },
+    });
+  }
 }
 
 export default new RegistrationRepository();
