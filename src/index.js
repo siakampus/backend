@@ -196,6 +196,11 @@ const swaggerOptions = {
           'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
       },
       {
+        name: 'Admin – Payment Management',
+        description:
+          'Admin endpoints for managing user payments: list, details, confirmation, and proof file downloads',
+      },
+      {
         name: 'System',
         description: 'System health and monitoring',
       },
@@ -2514,6 +2519,171 @@ const swaggerOptions = {
             401: { description: 'Unauthorized' },
             403: { description: 'Forbidden - guest role required' },
             404: { description: 'Bill not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments': {
+        get: {
+          summary: 'List all payments',
+          description:
+            'Retrieve all payments with bill info, user info, status, and proof file download URL',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'billName',
+              in: 'query',
+              description: 'Filter by bill name',
+              required: false,
+              schema: {
+                type: 'string',
+              },
+            },
+            {
+              name: 'status',
+              in: 'query',
+              description: 'Filter by payment status',
+              required: false,
+              schema: {
+                type: 'string',
+                enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'],
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'List of payments retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        billId: { type: 'integer' },
+                        billName: { type: 'string' },
+                        billStatus: { type: 'string' },
+                        userId: { type: 'integer' },
+                        userEmail: { type: 'string', format: 'email' },
+                        proofFileDownloadUrl: {
+                          type: 'string',
+                          nullable: true,
+                        },
+                        paymentDate: { type: 'string', format: 'date-time' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments/{paymentId}': {
+        get: {
+          summary: 'Get payment details',
+          description:
+            'Return full payment details including user, bill, status, payment date, and proof file download URL',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'paymentId',
+              in: 'path',
+              required: true,
+              description: 'Payment ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Payment details retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      billId: { type: 'integer' },
+                      billName: { type: 'string' },
+                      billStatus: { type: 'string' },
+                      userId: { type: 'integer' },
+                      userEmail: { type: 'string', format: 'email' },
+                      proofFileDownloadUrl: {
+                        type: 'string',
+                        nullable: true,
+                      },
+                      paymentDate: { type: 'string', format: 'date-time' },
+                      createdAt: { type: 'string', format: 'date-time' },
+                      updatedAt: { type: 'string', format: 'date-time' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid payment ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Payment not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments/{paymentId}/confirm': {
+        patch: {
+          summary: 'Confirm a payment',
+          description:
+            'Admin can confirm a payment, updating payment and bill status. Only payments with status PENDING_VERIFICATION can be confirmed',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'paymentId',
+              in: 'path',
+              required: true,
+              description: 'Payment ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Payment confirmed successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      billId: { type: 'integer' },
+                      billName: { type: 'string' },
+                      billStatus: { type: 'string' },
+                      userId: { type: 'integer' },
+                      userEmail: { type: 'string', format: 'email' },
+                      proofFileDownloadUrl: {
+                        type: 'string',
+                        nullable: true,
+                      },
+                      paymentDate: { type: 'string', format: 'date-time' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid payment ID or only pending payments can be confirmed' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Payment not found' },
             500: { description: 'Server error' },
           },
         },
