@@ -2770,6 +2770,178 @@ const swaggerOptions = {
           },
         },
       },
+      '/admission-paths/active': {
+        get: {
+          summary: 'Get active admission paths',
+          description:
+            'Retrieve list of all active admission paths within valid date range',
+          tags: ['Student – Registration'],
+          responses: {
+            200: {
+              description: 'Active admission paths retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        description: { type: 'string', nullable: true },
+                        startDate: { type: 'string', format: 'date-time' },
+                        endDate: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admission-paths/select': {
+        post: {
+          summary: 'Select admission path',
+          description:
+            'Student selects an admission path. Only one path per student allowed.',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['admissionPathId'],
+                  properties: {
+                    admissionPathId: {
+                      type: 'integer',
+                      example: 1,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'Admission path selected successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      admissionPathId: { type: 'integer' },
+                      name: { type: 'string' },
+                      registrationId: { type: 'integer' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Bad request - path not active, already selected, or invalid date range',
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'Admission path not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admission-paths/selected': {
+        get: {
+          summary: 'Get selected admission path',
+          description: 'Retrieve the admission path selected by the authenticated student',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Selected admission path retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      admissionPathId: { type: 'integer' },
+                      name: { type: 'string' },
+                      description: { type: 'string', nullable: true },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'No admission path selected' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/admission-paths': {
+        get: {
+          summary: 'List all admission paths',
+          description: 'Retrieve all admission paths with pagination',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'skip',
+              in: 'query',
+              description: 'Number of records to skip',
+              required: false,
+              schema: { type: 'integer', default: 0 },
+            },
+            {
+              name: 'take',
+              in: 'query',
+              description: 'Number of records to take',
+              required: false,
+              schema: { type: 'integer', default: 10 },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Admission paths retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'integer' },
+                            name: { type: 'string' },
+                            description: { type: 'string', nullable: true },
+                            status: { type: 'string' },
+                            startDate: { type: 'string', format: 'date-time' },
+                            endDate: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
+                      pagination: {
+                        type: 'object',
+                        properties: {
+                          skip: { type: 'integer' },
+                          take: { type: 'integer' },
+                          total: { type: 'integer' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
     },
   },
 };
