@@ -2487,10 +2487,19 @@ const swaggerOptions = {
       },
       '/api/payment-registration/status': {
         get: {
-          summary: 'Get registration payment status',
-          description: 'Get payment status for registration bill',
+          summary: 'Get payment status by admission path',
+          description: 'Get payment status for registration bill based on the admission path selected by student',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'admissionPathId',
+              in: 'query',
+              required: true,
+              description: 'ID of the admission path selected by student',
+              schema: { type: 'integer' },
+            },
+          ],
           responses: {
             200: {
               description: 'Payment status retrieved successfully',
@@ -2499,16 +2508,15 @@ const swaggerOptions = {
                   schema: {
                     type: 'object',
                     properties: {
-                      billId: { type: 'integer' },
-                      name: { type: 'string' },
-                      status: { type: 'string' },
-                      latestPayment: {
+                      billName: { type: 'string' },
+                      status: { type: 'string', enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'] },
+                      payment: {
                         type: 'object',
                         nullable: true,
                         properties: {
                           id: { type: 'integer' },
                           paymentDate: { type: 'string', format: 'date-time' },
-                          downloadUrl: { type: 'string', nullable: true },
+                          fileUrl: { type: 'string', nullable: true },
                         },
                       },
                     },
@@ -2516,9 +2524,9 @@ const swaggerOptions = {
                 },
               },
             },
+            400: { description: 'Missing or invalid admissionPathId parameter' },
             401: { description: 'Unauthorized' },
-            403: { description: 'Forbidden - guest role required' },
-            404: { description: 'Bill not found' },
+            403: { description: 'Admission path does not belong to user or forbidden' },
             500: { description: 'Server error' },
           },
         },

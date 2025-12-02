@@ -15,6 +15,37 @@ class PaymentRepository {
     });
   }
 
+  async findBillByAdmissionPathAndUser(billName, userId) {
+    return await prisma.bill.findFirst({
+      where: {
+        name: billName,
+        userId: userId,
+      },
+      include: {
+        payments: {
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+  }
+
+  async validateUserAdmissionPath(userId, admissionPathId) {
+    return await prisma.userAdmissionHistory.findFirst({
+      where: {
+        userId: userId,
+        admissionPathId: admissionPathId,
+      },
+      include: {
+        admissionPath: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+    });
+  }
+
   async createPayment(data) {
     return await prisma.payment.create({
       data,

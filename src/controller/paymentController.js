@@ -32,25 +32,41 @@ const uploadPayment = asyncHandler(async (req, res) => {
 
 const getPaymentStatus = asyncHandler(async (req, res) => {
   const userId = req.user.id;
+  const { admissionPathId } = req.query;
+  const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
 
-  const result = await paymentService.getPaymentStatus(
+  if (!admissionPathId) {
+    const error = new Error('Missing required parameter: admissionPathId');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const id = parseInt(admissionPathId, 10);
+  if (isNaN(id) || id < 1) {
+    const error = new Error('Invalid admissionPathId parameter');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const result = await paymentService.getPaymentStatusByAdmissionPath(
     BillName.REGISTRATION_PAYMENT,
-    userId
+    userId,
+    id
   );
 
-  const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
   const response = {
-    billId: result.billId,
-    name: result.name,
+    billName: result.billName,
     status: result.status,
   };
 
-  if (result.latestPayment) {
-    response.latestPayment = {
-      id: result.latestPayment.id,
-      paymentDate: result.latestPayment.paymentDate,
-      downloadUrl: result.latestPayment.fileId ? `${baseUrl}/api/files/${result.latestPayment.fileId}` : null,
+  if (result.payment) {
+    response.payment = {
+      id: result.payment.id,
+      paymentDate: result.payment.paymentDate,
+      fileUrl: result.payment.fileUrl ? `${baseUrl}/api/files/${result.payment.fileUrl}` : null,
     };
+  } else {
+    response.payment = null;
   }
 
   res.status(200).json(response);
