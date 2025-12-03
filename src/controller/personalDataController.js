@@ -1,9 +1,5 @@
-import express from 'express';
 import personalDataService from '../services/personalDataService.js';
-import upload from '../middleware/upload.js';
 import pdfService from '../services/pdfService.js';
-
-const router = express.Router();
 
 async function getPersonalData(req, res) {
   try {
@@ -65,10 +61,7 @@ async function updatePersonalData(req, res) {
       });
     }
 
-    if (
-      !req.files &&
-      (!updateData || Object.keys(updateData).length === 0)
-    ) {
+    if (!req.files && (!updateData || Object.keys(updateData).length === 0)) {
       return res.status(400).json({
         error: 'Invalid request',
         message: 'Request body cannot be empty',
@@ -158,14 +151,18 @@ async function generatePdf(req, res) {
     if (error.code === 'NOT_FOUND') {
       return res.status(404).json({ error: 'Registration not found' });
     }
-    return res.status(500).json({ error: 'Internal server error', message: error.message });
+    return res
+      .status(500)
+      .json({ error: 'Internal server error', message: error.message });
   }
 }
 
 async function getPersonalDataLockStatus(req, res) {
   try {
     const userId = req.user.id;
-    const isLocked = await personalDataService.getPersonalDataLockStatus(userId);
+    const isLocked = await personalDataService.getPersonalDataLockStatus(
+      userId
+    );
 
     if (isLocked === null) {
       return res.status(404).json({
@@ -185,18 +182,11 @@ async function getPersonalDataLockStatus(req, res) {
   }
 }
 
-router.get('/locked', getPersonalDataLockStatus);
-router.get('/:type', getPersonalData);
-router.put('/lock', lockPersonalData);
-router.put(
-  '/:type',
-  upload.fields([
-    { name: 'kk_file', maxCount: 1 },
-    { name: 'ktp_file', maxCount: 1 },
-  ]),
-  updatePersonalData
-);
-
-router.post('/generate-pdf', generatePdf);
-
-export default router;
+// Export individual functions
+export {
+  getPersonalData,
+  updatePersonalData,
+  lockPersonalData,
+  generatePdf,
+  getPersonalDataLockStatus,
+};

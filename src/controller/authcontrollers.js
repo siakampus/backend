@@ -1,12 +1,5 @@
-import express from 'express';
 import jsonwebtoken from 'jsonwebtoken';
 import prisma from '../utils/prisma.js';
-import {
-  authenticateJWT,
-  requireStudent,
-  requireLecturer,
-  requireStudentOrLecturer,
-} from '../middleware/auth.js';
 import authService from '../services/authService.js';
 import {
   validateRegistrationInput,
@@ -15,8 +8,6 @@ import {
   UnauthorizedError,
   ConflictError,
 } from '../utils/validation.js';
-
-const router = express.Router();
 
 async function requestVerification(req, res) {
   const { email } = req.body;
@@ -217,80 +208,11 @@ async function refreshToken(req, res) {
   }
 }
 
-async function testEmail(req, res) {
-  try {
-    const { sectionId } = req.params;
-    const { fields } = req.body;
-    const userId = req.user.id;
-
-    // Validate required data
-    if (!fields || typeof fields !== 'object') {
-      return res.status(400).json({
-        error: 'Fields object is required',
-        message: 'Please provide a fields object with registration data',
-      });
-    }
-
-    // Check if RegistrationData already exists for this user
-    let registrationData = await prisma.registrationData.findUnique({
-      where: { userId },
-    });
-
-    const updateData = {
-      ...fields,
-      updatedAt: new Date(),
-      updatedBy: userId,
-    };
-
-    // Convert dateOfBirth string to Date if present
-    if (fields.dateOfBirth) {
-      updateData.dateOfBirth = new Date(fields.dateOfBirth);
-    }
-
-    if (registrationData) {
-      // Update existing record (partial update)
-      registrationData = await prisma.registrationData.update({
-        where: { userId },
-        data: updateData,
-      });
-    } else {
-      // Create new record
-      registrationData = await prisma.registrationData.create({
-        data: {
-          userId,
-          ...updateData,
-          createdBy: userId,
-        },
-      });
-    }
-
-    res.status(200).json({
-      success: isConnected,
-      message: isConnected
-        ? 'SMTP connection successful'
-        : 'SMTP connection failed',
-    });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-}
-
-// Route definitions
-router.get('/profile', authenticateJWT, getProfile);
-router.get('/student-only', authenticateJWT, requireStudent, studentOnlyRoute);
-router.get(
-  '/lecturer-only',
-  authenticateJWT,
-  requireLecturer,
-  lecturerOnlyRoute
-);
-router.get(
-  '/student-or-lecturer',
-  authenticateJWT,
-  requireStudentOrLecturer,
-  studentOrLecturerRoute
-);
-router.post('/refresh-token', authenticateJWT, refreshToken);
-router.get('/test-email', testEmail);
-
-export default router;
+// Export individual functions
+export {
+  getProfile,
+  studentOnlyRoute,
+  lecturerOnlyRoute,
+  studentOrLecturerRoute,
+  refreshToken,
+};

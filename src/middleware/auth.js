@@ -124,6 +124,19 @@ export async function register({
       });
     }
 
+    // Create Student table record if user is registered as a student
+    if (role === 'student') {
+      await prisma.student.create({
+        data: {
+          studentDate: Math.floor(Date.now() / 1000), // Unix timestamp
+          studentDataId: user.id.toString(),
+          createdBy: user.id,
+          updatedBy: user.id,
+          recordStatus: 'active',
+        },
+      });
+    }
+
     // Create a registration payment bill for guest users
     if (role === 'guest') {
       await prisma.bill.create({

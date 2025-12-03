@@ -4,10 +4,6 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "pretest": "prisma generate",
-    "test": "NODE_OPTIONS=--experimental-vm-modules NODE_ENV=test jest --detectOpenHandles --forceExit",
-    "test:watch": "NODE_OPTIONS=--experimental-vm-modules NODE_ENV=test jest --watch",
-    "test:coverage": "NODE_OPTIONS=--experimental-vm-modules NODE_ENV=test jest --coverage",
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "gen:orm": "prisma generate",
@@ -18,7 +14,8 @@
     "db:serve": "prisma studio",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "migrate:student-records": "node src/utils/migrateStudentRecords.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js",
@@ -46,13 +43,10 @@
     "validator": "^13.15.15"
   },
   "devDependencies": {
-    "@jest/globals": "^30.2.0",
     "@mermaid-js/mermaid-cli": "^11.12.0",
-    "jest": "^30.2.0",
     "nodemon": "^3.0.0",
     "prisma": "^6.16.2",
     "prisma-docs-generator": "^0.8.0",
-    "prisma-erd-generator": "^2.3.0",
-    "supertest": "^7.1.4"
+    "prisma-erd-generator": "^2.3.0"
   }
 }

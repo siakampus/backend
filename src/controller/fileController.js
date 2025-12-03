@@ -189,33 +189,22 @@ router.delete('/:fileId', authenticateJWT, async (req, res) => {
   try {
     const { fileId } = req.params;
     const userId = req.user.id;
-
-    // Get file metadata to check ownership
     const fileMetadata = await fileService.getFileMetadata(fileId);
-
     if (!fileMetadata) {
       return res.status(404).json({ error: 'File not found' });
     }
-
-    // Check if user owns the file or is admin
     if (fileMetadata.uploadedBy !== userId && req.user.role !== 'admin') {
       return res
         .status(403)
         .json({ error: 'Not authorized to delete this file' });
     }
-
-    // Delete file from storage and MongoDB
     await deleteFile(fileId);
-
-    // Remove file ID from RegistrationData
     const registrationData = await prisma.registrationData.findUnique({
       where: { userId },
     });
 
     if (registrationData) {
       const updates = {};
-
-      // Check each document field and clear if it matches
       const documentFields = [
         'photoFileId',
         'ktpFileId',
@@ -259,14 +248,10 @@ router.delete('/:fileId', authenticateJWT, async (req, res) => {
   }
 });
 
-// Get user's uploaded files
 router.get('/user/files', authenticateJWT, async (req, res) => {
   try {
     const userId = req.user.id;
-
-    // Get files from MongoDB
     const files = await fileService.getFilesByUser(userId);
-
     res.status(200).json({
       message: 'Files retrieved successfully',
       files: files.map((file) => ({

@@ -237,7 +237,6 @@ const swaggerOptions = {
                       emailSent: { type: 'boolean' },
                       otpCode: {
                         type: 'string',
-                        description: 'For testing only',
                       },
                       note: { type: 'string' },
                     },
@@ -851,6 +850,263 @@ const swaggerOptions = {
                       error: { type: 'string' },
                     },
                   },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/user/profile': {
+        get: {
+          summary: 'Get user profile',
+          description:
+            'Retrieve current user profile information including phone number and profile picture',
+          tags: ['User Profile'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Profile retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      user: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          email: { type: 'string', format: 'email' },
+                          role: { type: 'string' },
+                          phoneNumber: { type: 'string', nullable: true },
+                          fullName: { type: 'string', nullable: true },
+                          profilePicture: {
+                            type: 'object',
+                            nullable: true,
+                            properties: {
+                              id: { type: 'integer' },
+                              filename: { type: 'string' },
+                              originalName: { type: 'string' },
+                              path: { type: 'string' },
+                              uploadedAt: {
+                                type: 'string',
+                                format: 'date-time',
+                              },
+                            },
+                          },
+                          createdAt: { type: 'string', format: 'date-time' },
+                          updatedAt: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: {
+              description: 'Unauthorized',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'User not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/user/phone': {
+        put: {
+          summary: 'Update phone number',
+          description: 'Update user phone number',
+          tags: ['User Profile'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['phoneNumber'],
+                  properties: {
+                    phoneNumber: {
+                      type: 'string',
+                      example: '+628123456789',
+                      description:
+                        'Phone number (10-15 digits, can include +, spaces, hyphens, parentheses)',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Phone number updated successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      phoneNumber: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid phone number format',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            403: {
+              description: 'Data locked - cannot modify',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+            404: {
+              description: 'User data not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/user/profile-picture': {
+        post: {
+          summary: 'Upload profile picture',
+          description:
+            'Upload or update user profile picture (JPEG, JPG, PNG only, max 5MB)',
+          tags: ['User Profile'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['profilePicture'],
+                  properties: {
+                    profilePicture: {
+                      type: 'string',
+                      format: 'binary',
+                      description:
+                        'Profile picture file (JPEG, JPG, PNG only, max 5MB)',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            200: {
+              description: 'Profile picture uploaded successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      profilePicture: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          filename: { type: 'string' },
+                          originalName: { type: 'string' },
+                          path: { type: 'string' },
+                          size: { type: 'integer' },
+                          uploadedAt: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Invalid file or no file uploaded',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+        get: {
+          summary: 'Get profile picture',
+          description: 'Retrieve user profile picture file',
+          tags: ['User Profile'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Profile picture file',
+              content: {
+                'image/jpeg': {
+                  schema: {
+                    type: 'string',
+                    format: 'binary',
+                  },
+                },
+                'image/png': {
+                  schema: {
+                    type: 'string',
+                    format: 'binary',
+                  },
+                },
+              },
+            },
+            404: {
+              description: 'Profile picture not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          summary: 'Delete profile picture',
+          description: 'Remove user profile picture',
+          tags: ['User Profile'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Profile picture deleted successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            404: {
+              description: 'Profile picture not found',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/ErrorResponse' },
                 },
               },
             },
@@ -2435,7 +2691,8 @@ const swaggerOptions = {
       '/api/payment-registration/upload': {
         post: {
           summary: 'Upload registration payment proof',
-          description: 'Guest user uploads payment proof file for registration bill',
+          description:
+            'Guest user uploads payment proof file for registration bill',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           requestBody: {
@@ -2534,7 +2791,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 // Health check endpoint
 app.get('/health', async (req, res) => {
   try {
-    // Test database connection
+    // Database connection check
     await prisma.$queryRaw`SELECT 1`;
     res.json({
       status: 'OK',

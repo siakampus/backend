@@ -1,17 +1,13 @@
-import express from 'express';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '../../generated/prisma/index.js';
 import { isUniversityEmail } from '../../config.js';
 import {
   login,
-  authenticateJWT,
   register,
   requestEmailVerification,
   verifyEmailCode,
 } from '../middleware/auth.js';
-import studentRegistrationResultController from './studentRegistrationResultController.js';
 
-const router = express.Router();
 const prisma = new PrismaClient();
 
 async function requestVerification(req, res) {
@@ -199,12 +195,32 @@ async function verifyStudent(req, res) {
     });
 
     // Update user role to student
-    await prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: {
         role: 'student',
       },
     });
+
+    // Create Student table record if user becomes a student
+    const existingStudent = await prisma.student.findFirst({
+      where: {
+        createdBy: userId,
+        studentDataId: userId.toString(),
+      },
+    });
+
+    if (!existingStudent) {
+      await prisma.student.create({
+        data: {
+          studentDate: Math.floor(Date.now() / 1000), // Unix timestamp
+          studentDataId: userId.toString(),
+          createdBy: userId,
+          updatedBy: userId,
+          recordStatus: 'active',
+        },
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -218,102 +234,7 @@ async function verifyStudent(req, res) {
   }
 }
 
-async function getStudentRegistrationData(req, res) {
-  try {
-    const userId = req.user.id;
-
-    // Query registration data using raw SQL to avoid schema issues
-    const registrationData = await prisma.$queryRaw`
-      SELECT * FROM registration_data 
-      WHERE user_id = ${userId} 
-      ORDER BY created_at DESC 
-      LIMIT 1
-    `;
-
-    if (!registrationData || registrationData.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'No registration data found for this user',
-      });
-    }
-
-    const data = registrationData[0];
-
-    // Format the response to match expected structure
-    const formattedData = {
-      personalInfo: {
-        fullName: data.full_name,
-        nik: data.nik,
-        birthPlace: data.birth_place,
-        dateOfBirth: data.date_of_birth,
-        gender: data.gender,
-        motherName: data.mother_name,
-        fatherName: data.father_name,
-        guardianName: data.guardian_name,
-        religion: data.religion,
-        citizenship: data.citizenship,
-        maritalStatus: data.marital_status,
-      },
-      contactInfo: {
-        phoneNumber: data.phone_number,
-        email: data.email || req.user.email,
-        address: data.address,
-        city: data.city,
-        province: data.province,
-        postalCode: data.postal_code,
-        country: data.country,
-        emergencyContactName: data.emergency_contact_name,
-        emergencyContactPhone: data.emergency_contact_phone,
-      },
-      educationInfo: {
-        highSchoolName: data.high_school_name,
-        highSchoolCity: data.high_school_city,
-        highSchoolProvince: data.high_school_province,
-        graduationYear: data.graduation_year,
-        major: data.major,
-        gpa: data.gpa,
-        studentId: data.student_id,
-        faculty: data.faculty,
-        program: data.program,
-        semester: data.semester,
-        academicYear: data.academic_year,
-      },
-      financialInfo: {
-        tuitionFee: data.tuition_fee,
-        scholarshipType: data.scholarship_type,
-        scholarshipAmount: data.scholarship_amount,
-      },
-      documents: {
-        photoFileId: data.photo_file_id,
-        ktpFileId: data.ktp_file_id,
-        diplomaFileId: data.diploma_file_id,
-        transcriptFileId: data.transcript_file_id,
-        certificateFileId: data.certificate_file_id,
-        filesSchemaId: data.files_schema_id,
-      },
-      metadata: {
-        createdAt: data.created_at,
-        updatedAt: data.updated_at,
-        recordStatus: data.record_status,
-      },
-    };
-
-    res.status(200).json({
-      success: true,
-      message: 'Registration data retrieved successfully',
-      data: formattedData,
-    });
-  } catch (error) {
-    console.error('Get student registration data error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error',
-      error: error.message,
-    });
-  }
-}
-
-// TODO : check this, is it still used? 
+// TODO : check this, is it still used?
 async function upgradeToStudent(req, res) {
   try {
     const userId = req.user.id;
@@ -377,6 +298,26 @@ async function upgradeToStudent(req, res) {
         updatedAt: new Date(),
       },
     });
+
+    // Create Student table record if user becomes a student
+    const existingStudent = await prisma.student.findFirst({
+      where: {
+        createdBy: userId,
+        studentDataId: userId.toString(),
+      },
+    });
+
+    if (!existingStudent) {
+      await prisma.student.create({
+        data: {
+          studentDate: Math.floor(Date.now() / 1000), // Unix timestamp
+          studentDataId: userId.toString(),
+          createdBy: userId,
+          updatedBy: userId,
+          recordStatus: 'active',
+        },
+      });
+    }
 
     const registration = await prisma.registration.upsert({
       where: { userId },
@@ -481,245 +422,13 @@ async function upgradeToStudent(req, res) {
   }
 }
 
-async function saveRegistrationSection(req, res) {
-  try {
-    const userId = req.user.id;
-    const sectionId = parseInt(req.params.sectionId);
-    const { fields } = req.body;
-
-    // Validate input
-    if (!sectionId || isNaN(sectionId)) {
-      return res.status(400).json({
-        error: 'Invalid section ID',
-      });
-    }
-
-    if (!fields || typeof fields !== 'object') {
-      return res.status(400).json({
-        error: 'Invalid fields data',
-      });
-    }
-
-    // Check if user is a student or guest (allow guest for testing)
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user || !['student', 'guest'].includes(user.role)) {
-      return res.status(403).json({
-        error: 'Access denied. Student role required.',
-      });
-    }
-
-    // Import the service dynamically to avoid circular dependency
-    const { default: registrationService } = await import(
-      '../services/registrationSectionService.js'
-    );
-
-    // Use the service to save data
-    const result = await registrationService.saveRegistrationData(
-      userId,
-      sectionId,
-      fields
-    );
-
-    res.status(200).json({
-      success: true,
-      message: 'Student registration data saved successfully.',
-      sectionId,
-      data: result.data,
-      validation: result.validation,
-    });
-  } catch (error) {
-    console.error('Save registration section error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Internal server error',
-      message: error.message,
-    });
-  }
-}
-
-async function saveRegistrationSubsection(req, res) {
-  try {
-    const userId = req.user.id;
-    const sectionId = parseInt(req.params.sectionId);
-    const subsectionName = req.params.subsectionName;
-    const { fields } = req.body;
-
-    // Validate input
-    if (!sectionId || isNaN(sectionId)) {
-      return res.status(400).json({
-        error: 'Invalid section ID',
-      });
-    }
-
-    if (!subsectionName) {
-      return res.status(400).json({
-        error: 'Subsection name is required',
-      });
-    }
-
-    if (!fields || typeof fields !== 'object') {
-      return res.status(400).json({
-        error: 'Invalid fields data',
-      });
-    }
-
-    // Check if user is a student or guest (allow guest for testing)
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user || !['student', 'guest'].includes(user.role)) {
-      return res.status(403).json({
-        error: 'Access denied. Student role required.',
-      });
-    }
-
-    // Import the service dynamically to avoid circular dependency
-    const { default: registrationService } = await import(
-      '../services/registrationSectionService.js'
-    );
-
-    // Use the service to save subsection data by name
-    const result = await registrationService.saveSubsectionDataByName(
-      userId,
-      sectionId,
-      subsectionName,
-      fields
-    );
-
-    res.status(200).json({
-      success: true,
-      message: `Registration subsection '${subsectionName}' data saved successfully.`,
-      sectionId,
-      subsectionName,
-      data: result.data,
-      validation: result.validation,
-      subsection: result.subsection,
-    });
-  } catch (error) {
-    console.error('Save registration subsection error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Internal server error',
-      message: error.message,
-    });
-  }
-}
-
-async function getRegistrationSections(req, res) {
-  try {
-    const { default: registrationService } = await import(
-      '../services/registrationSectionService.js'
-    );
-    const sections = await registrationService.getAllSections();
-
-    res.status(200).json({
-      success: true,
-      message: 'Registration sections retrieved successfully',
-      data: sections,
-    });
-  } catch (error) {
-    console.error('Get registration sections error:', error);
-    res.status(500).json({
-      error: 'Internal server error',
-      message: error.message,
-    });
-  }
-}
-
-async function getRegistrationSectionById(req, res) {
-  try {
-    const sectionId = parseInt(req.params.sectionId);
-
-    if (!sectionId || isNaN(sectionId)) {
-      return res.status(400).json({
-        error: 'Invalid section ID',
-      });
-    }
-
-    const { default: registrationService } = await import(
-      '../services/registrationSectionService.js'
-    );
-    const section = await registrationService.getSectionById(sectionId);
-
-    res.status(200).json({
-      success: true,
-      message: 'Registration section retrieved successfully',
-      data: section,
-    });
-  } catch (error) {
-    console.error('Get registration section error:', error);
-    if (error.message.includes('not found')) {
-      res.status(404).json({
-        error: error.message,
-      });
-    } else {
-      res.status(500).json({
-        error: 'Internal server error',
-        message: error.message,
-      });
-    }
-  }
-}
-
-async function getFormattedRegistrationData(req, res) {
-  try {
-    const userId = req.user.id;
-
-    const { default: registrationService } = await import(
-      '../services/registrationSectionService.js'
-    );
-    const formattedData =
-      await registrationService.getFormattedRegistrationData(userId);
-
-    if (!formattedData) {
-      return res.status(404).json({
-        success: false,
-        message: 'No registration data found for this user',
-        data: null,
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Registration data retrieved successfully',
-      data: formattedData,
-    });
-  } catch (error) {
-    console.error('Get formatted registration data error:', error);
-    res.status(500).json({
-      error: 'Internal server error',
-      message: error.message,
-    });
-  }
-}
-
-// Route definitions
-router.post('/request-verification', requestVerification);
-router.post('/verify-code', verifyCode);
-router.post('/register', registerUser);
-router.post('/login', loginUser);
-router.post(
-  '/request-student-verification',
-  authenticateJWT,
-  requestStudentVerification
-);
-router.post('/verify-student', authenticateJWT, verifyStudent);
-router.post('/upgrade-to-student', authenticateJWT, upgradeToStudent);
-router.post(
-  '/student-registration/section/:sectionId',
-  authenticateJWT,
-  saveRegistrationSection
-);
-router.get(
-  '/student-registration/data',
-  authenticateJWT,
-  getStudentRegistrationData
-);
-
-router.use('/student-registration', studentRegistrationResultController);
-
-export default router;
+// Export individual functions
+export {
+  requestVerification,
+  verifyCode,
+  registerUser,
+  loginUser,
+  requestStudentVerification,
+  verifyStudent,
+  upgradeToStudent,
+};

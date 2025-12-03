@@ -70,7 +70,7 @@ async function saveRegistrationSubsection(req, res) {
       });
     }
 
-    // Check if user is a student or guest (allow guests for testing)
+    // Check if user is a student or guest
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
