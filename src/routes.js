@@ -18,6 +18,8 @@ import {
   upgradeToStudent,
 } from './controller/loginregistercontrollers.js';
 
+import fileControllerRouter from './controller/fileController.js';
+
 import {
   getProfile,
   studentOnlyRoute,
@@ -158,8 +160,8 @@ router.put(
 router.post('/admissiondata/generate-pdf', authenticateJWT, generatePdf);
 
 // File upload and management routes
-if (fileController) {
-  router.use('/api/files', fileController);
+if (fileControllerRouter) {
+  router.use('/api/files', fileControllerRouter);
 }
 
 // Admin routes
