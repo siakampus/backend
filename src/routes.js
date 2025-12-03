@@ -54,8 +54,7 @@ import {
 
 // Import controllers that still use router pattern
 import adminController from './controller/adminController.js';
-import fileController from './controller/fileController.js';
-import studentRegistrationResultController from './controller/studentRegistrationResultController.js';
+import admissionPathController from './controller/admissionPathController.js';
 
 const router = express.Router();
 
@@ -166,7 +165,7 @@ if (fileController) {
 // Admin routes
 router.use('/admin', adminController);
 
-// Student registration result routes
-router.use('/auth/student-registration', studentRegistrationResultController);
+// Admission path routes
+router.use('/admission-paths', admissionPathController);
 
 export default router;

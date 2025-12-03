@@ -69,6 +69,7 @@ async function main() {
     });
 
     await seedRegistrationFormStructure();
+    await seedAdmissionPaths();
 
     console.log('Seed data created successfully!');
     console.log('Sample accounts:');
@@ -364,6 +365,53 @@ async function seedRegistrationFormStructure() {
   }
 
   console.log('Registration form structure seeded successfully');
+}
+
+async function seedAdmissionPaths() {
+  const defaultConfig = await prisma.registrationFieldConfig.findFirst({
+    select: { id: true },
+  });
+
+  const configId = defaultConfig?.id || 1;
+
+  const today = new Date();
+  const endDate = new Date(today);
+  endDate.setDate(endDate.getDate() + 60);
+
+  const paths = [
+    {
+      name: 'REGULER',
+      status: 'ACTIVE',
+      description: 'Jalur reguler utama',
+    },
+    {
+      name: 'PRESTASI',
+      status: 'ACTIVE',
+      description: 'Jalur prestasi non tes',
+    },
+    {
+      name: 'MANDIRI',
+      status: 'INACTIVE',
+      description: 'Jalur mandiri',
+    },
+  ];
+
+  for (const path of paths) {
+    await prisma.admissionPath.upsert({
+      where: { id: path.name === 'REGULER' ? 1 : path.name === 'PRESTASI' ? 2 : 3 },
+      update: {},
+      create: {
+        name: path.name,
+        status: path.status,
+        description: path.description,
+        startDate: today,
+        endDate,
+        registrationFieldsConfigId: configId,
+      },
+    });
+  }
+
+  console.log('Admission paths seeded successfully');
 }
 
 main()

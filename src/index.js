@@ -196,6 +196,11 @@ const swaggerOptions = {
           'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
       },
       {
+        name: 'Admin – Payment Management',
+        description:
+          'Admin endpoints for managing user payments: list, details, confirmation, and proof file downloads',
+      },
+      {
         name: 'System',
         description: 'System health and monitoring',
       },
@@ -2739,10 +2744,19 @@ const swaggerOptions = {
       },
       '/api/payment-registration/status': {
         get: {
-          summary: 'Get registration payment status',
-          description: 'Get payment status for registration bill',
+          summary: 'Get payment status by admission path',
+          description: 'Get payment status for registration bill based on the admission path selected by student',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'admissionPathId',
+              in: 'query',
+              required: true,
+              description: 'ID of the admission path selected by student',
+              schema: { type: 'integer' },
+            },
+          ],
           responses: {
             200: {
               description: 'Payment status retrieved successfully',
@@ -2751,16 +2765,435 @@ const swaggerOptions = {
                   schema: {
                     type: 'object',
                     properties: {
-                      billId: { type: 'integer' },
-                      name: { type: 'string' },
-                      status: { type: 'string' },
-                      latestPayment: {
+                      billName: { type: 'string' },
+                      status: { type: 'string', enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'] },
+                      payment: {
                         type: 'object',
                         nullable: true,
                         properties: {
                           id: { type: 'integer' },
                           paymentDate: { type: 'string', format: 'date-time' },
-                          downloadUrl: { type: 'string', nullable: true },
+                          fileUrl: { type: 'string', nullable: true },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Missing or invalid admissionPathId parameter' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admission path does not belong to user or forbidden' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments': {
+        get: {
+          summary: 'List all payments',
+          description:
+            'Retrieve all payments with bill info, user info, status, and proof file download URL',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'billName',
+              in: 'query',
+              description: 'Filter by bill name',
+              required: false,
+              schema: {
+                type: 'string',
+              },
+            },
+            {
+              name: 'status',
+              in: 'query',
+              description: 'Filter by payment status',
+              required: false,
+              schema: {
+                type: 'string',
+                enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'],
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'List of payments retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        billId: { type: 'integer' },
+                        billName: { type: 'string' },
+                        billStatus: { type: 'string' },
+                        userId: { type: 'integer' },
+                        userEmail: { type: 'string', format: 'email' },
+                        proofFileDownloadUrl: {
+                          type: 'string',
+                          nullable: true,
+                        },
+                        paymentDate: { type: 'string', format: 'date-time' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments/{paymentId}': {
+        get: {
+          summary: 'Get payment details',
+          description:
+            'Return full payment details including user, bill, status, payment date, and proof file download URL',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'paymentId',
+              in: 'path',
+              required: true,
+              description: 'Payment ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Payment details retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      billId: { type: 'integer' },
+                      billName: { type: 'string' },
+                      billStatus: { type: 'string' },
+                      userId: { type: 'integer' },
+                      userEmail: { type: 'string', format: 'email' },
+                      proofFileDownloadUrl: {
+                        type: 'string',
+                        nullable: true,
+                      },
+                      paymentDate: { type: 'string', format: 'date-time' },
+                      createdAt: { type: 'string', format: 'date-time' },
+                      updatedAt: { type: 'string', format: 'date-time' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid payment ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Payment not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/payments/{paymentId}/confirm': {
+        patch: {
+          summary: 'Confirm a payment',
+          description:
+            'Admin can confirm a payment, updating payment and bill status. Only payments with status PENDING_VERIFICATION can be confirmed',
+          tags: ['Admin – Payment Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'paymentId',
+              in: 'path',
+              required: true,
+              description: 'Payment ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Payment confirmed successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      billId: { type: 'integer' },
+                      billName: { type: 'string' },
+                      billStatus: { type: 'string' },
+                      userId: { type: 'integer' },
+                      userEmail: { type: 'string', format: 'email' },
+                      proofFileDownloadUrl: {
+                        type: 'string',
+                        nullable: true,
+                      },
+                      paymentDate: { type: 'string', format: 'date-time' },
+                      message: { type: 'string' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid payment ID or only pending payments can be confirmed' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Payment not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registrations/{userId}/unlock-registration': {
+        put: {
+          summary: 'Unlock registration lock',
+          description: 'Unlock the registration lock for a user. Only unlocks isLocked field.',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'userId',
+              in: 'path',
+              required: true,
+              description: 'User ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Registration unlock successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      isLocked: { type: 'boolean' },
+                      isPersonalDataLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid user ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/registrations/{userId}/unlock-personal-data': {
+        put: {
+          summary: 'Unlock personal data lock',
+          description: 'Unlock the personal data lock for a user. Only unlocks isPersonalDataLocked field.',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'userId',
+              in: 'path',
+              required: true,
+              description: 'User ID',
+              schema: {
+                type: 'integer',
+              },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Personal data unlock successful',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      isLocked: { type: 'boolean' },
+                      isPersonalDataLocked: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+            400: { description: 'Invalid user ID' },
+            401: { description: 'Unauthorized' },
+            403: { description: 'Admin access required' },
+            404: { description: 'Registration not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admission-paths/active': {
+        get: {
+          summary: 'Get active admission paths',
+          description:
+            'Retrieve list of all active admission paths within valid date range',
+          tags: ['Student – Registration'],
+          responses: {
+            200: {
+              description: 'Active admission paths retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        description: { type: 'string', nullable: true },
+                        startDate: { type: 'string', format: 'date-time' },
+                        endDate: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admission-paths/select': {
+        post: {
+          summary: 'Select admission path',
+          description:
+            'Student selects an admission path. Only one path per student allowed.',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['admissionPathId'],
+                  properties: {
+                    admissionPathId: {
+                      type: 'integer',
+                      example: 1,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            201: {
+              description: 'Admission path selected successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      message: { type: 'string' },
+                      admissionPathId: { type: 'integer' },
+                      name: { type: 'string' },
+                      registrationId: { type: 'integer' },
+                    },
+                  },
+                },
+              },
+            },
+            400: {
+              description: 'Bad request - path not active, already selected, or invalid date range',
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'Admission path not found' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admission-paths/selected': {
+        get: {
+          summary: 'Get selected admission path',
+          description: 'Retrieve the admission path selected by the authenticated student',
+          tags: ['Student – Registration'],
+          security: [{ BearerAuth: [] }],
+          responses: {
+            200: {
+              description: 'Selected admission path retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      admissionPathId: { type: 'integer' },
+                      name: { type: 'string' },
+                      description: { type: 'string', nullable: true },
+                    },
+                  },
+                },
+              },
+            },
+            401: { description: 'Unauthorized' },
+            404: { description: 'No admission path selected' },
+            500: { description: 'Server error' },
+          },
+        },
+      },
+      '/admin/admission-paths': {
+        get: {
+          summary: 'List all admission paths',
+          description: 'Retrieve all admission paths with pagination',
+          tags: ['Admin – Registration Management'],
+          security: [{ BearerAuth: [] }],
+          parameters: [
+            {
+              name: 'skip',
+              in: 'query',
+              description: 'Number of records to skip',
+              required: false,
+              schema: { type: 'integer', default: 0 },
+            },
+            {
+              name: 'take',
+              in: 'query',
+              description: 'Number of records to take',
+              required: false,
+              schema: { type: 'integer', default: 10 },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'Admission paths retrieved successfully',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      data: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'integer' },
+                            name: { type: 'string' },
+                            description: { type: 'string', nullable: true },
+                            status: { type: 'string' },
+                            startDate: { type: 'string', format: 'date-time' },
+                            endDate: { type: 'string', format: 'date-time' },
+                          },
+                        },
+                      },
+                      pagination: {
+                        type: 'object',
+                        properties: {
+                          skip: { type: 'integer' },
+                          take: { type: 'integer' },
+                          total: { type: 'integer' },
                         },
                       },
                     },
@@ -2769,8 +3202,7 @@ const swaggerOptions = {
               },
             },
             401: { description: 'Unauthorized' },
-            403: { description: 'Forbidden - guest role required' },
-            404: { description: 'Bill not found' },
+            403: { description: 'Admin access required' },
             500: { description: 'Server error' },
           },
         },

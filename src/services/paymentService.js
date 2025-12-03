@@ -35,25 +35,34 @@ class PaymentService {
     };
   }
 
-  async getPaymentStatus(billName, userId) {
-    const bill = await paymentRepository.findBillByNameAndUserId(billName, userId);
+  async getPaymentStatusByAdmissionPath(billName, userId, admissionPathId) {
+    const admissionHistory = await paymentRepository.validateUserAdmissionPath(userId, admissionPathId);
+
+    if (!admissionHistory) {
+      const error = new Error('Admission path does not belong to user');
+      error.statusCode = 403;
+      throw error;
+    }
+
+    const bill = await paymentRepository.findBillByAdmissionPathAndUser(billName, userId);
 
     if (!bill) {
-      const error = new Error('Bill not found or does not belong to user');
-      error.statusCode = 404;
-      throw error;
+      return {
+        billName: billName,
+        status: PaymentStatus.UNPAID,
+        payment: null,
+      };
     }
 
     const latestPayment = bill.payments[0] || null;
 
     return {
-      billId: bill.id,
-      name: bill.name,
+      billName: bill.name,
       status: bill.status,
-      latestPayment: latestPayment ? {
+      payment: latestPayment ? {
         id: latestPayment.id,
         paymentDate: latestPayment.paymentDate,
-        fileId: latestPayment.paymentProofFileId,
+        fileUrl: latestPayment.paymentProofFileId ? latestPayment.paymentProofFileId : null,
       } : null,
     };
   }
