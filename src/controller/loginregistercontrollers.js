@@ -74,7 +74,7 @@ async function registerUser(req, res) {
     const result = await register({
       email,
       password,
-      role: 'guest', // Default role
+      role: 'calon_mahasiswa', // Prospective student role
       verificationCode: token,
       userData: {
         fullName,

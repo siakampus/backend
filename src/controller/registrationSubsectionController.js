@@ -70,15 +70,15 @@ async function saveRegistrationSubsection(req, res) {
       });
     }
 
-    // Check if user is a student or guest
+    // Check if user is a student, guest, or calon_mahasiswa
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
 
-    if (!user || !['student', 'guest'].includes(user.role)) {
+    if (!user || !['student', 'guest', 'calon_mahasiswa'].includes(user.role)) {
       return res.status(403).json({
         success: false,
-        error: 'Access denied. Student role required.',
+        error: 'Access denied. Student or calon_mahasiswa role required.',
       });
     }
 

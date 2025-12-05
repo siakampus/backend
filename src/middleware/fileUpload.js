@@ -50,6 +50,27 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
+// Profile picture specific file filter
+const profilePictureFilter = (req, file, cb) => {
+  const allowedMimeTypes = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+  ];
+
+  if (allowedMimeTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(
+      new Error(
+        'Invalid file type. Only JPEG, JPG, PNG, and WebP images are allowed for profile pictures.'
+      ),
+      false
+    );
+  }
+};
+
 // Configure multer
 const upload = multer({
   storage: storage,
@@ -183,6 +204,67 @@ export const deleteFile = async (fileId) => {
     console.error('Error deleting file:', error);
     throw error;
   }
+};
+
+// Profile picture upload configuration
+const profilePictureUpload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 2 * 1024 * 1024, // 2MB limit for profile pictures
+  },
+  fileFilter: profilePictureFilter,
+});
+
+// Middleware for profile picture upload
+export const uploadProfilePicture = async (req, res, next) => {
+  const uploadMiddleware = profilePictureUpload.single('profilePicture');
+
+  uploadMiddleware(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({
+        error: 'Profile picture upload failed',
+        message: err.message,
+      });
+    }
+
+    // If no file uploaded, return error
+    if (!req.file) {
+      return res.status(400).json({
+        error: 'No profile picture provided',
+        message: 'Please select an image file to upload',
+      });
+    }
+
+    try {
+      // Save file metadata to MongoDB
+      const fileMetadata = await fileService.saveFileMetadata({
+        originalName: req.file.originalname,
+        filename: req.file.filename,
+        mimetype: req.file.mimetype,
+        size: req.file.size,
+        path: req.file.path,
+        uploadedBy: req.user.id,
+        documentType: 'profile_picture',
+        description: 'User profile picture',
+      });
+
+      // Add file info to request
+      req.profilePictureMetadata = fileMetadata;
+      req.profilePictureId = fileMetadata._id;
+
+      next();
+    } catch (error) {
+      // Delete uploaded file if MongoDB save fails
+      if (fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+
+      return res.status(500).json({
+        error: 'Failed to save profile picture metadata',
+        message: error.message,
+      });
+    }
+  });
 };
 
 // Helper function to get file download URL

@@ -272,4 +272,134 @@ router.get('/user/files', authenticateJWT, async (req, res) => {
   }
 });
 
+// Profile picture management routes
+import { uploadProfilePicture } from '../middleware/fileUpload.js';
+
+// Upload profile picture
+router.post(
+  '/profile-picture',
+  authenticateJWT,
+  uploadProfilePicture,
+  async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const profilePictureUrl = `/api/files/${req.profilePictureId}`;
+
+      // Update user's profile picture reference
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          profilePicture: req.profilePictureId.toString(),
+          updatedBy: userId,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Profile picture uploaded successfully',
+        profilePicture: {
+          id: req.profilePictureId,
+          url: profilePictureUrl,
+          originalName: req.profilePictureMetadata.originalName,
+          size: req.profilePictureMetadata.size,
+          mimetype: req.profilePictureMetadata.mimetype,
+        },
+      });
+    } catch (error) {
+      console.error('Profile picture upload error:', error);
+      res.status(500).json({
+        error: 'Failed to save profile picture',
+        message: error.message,
+      });
+    }
+  }
+);
+
+// Get profile picture
+router.get('/profile-picture', authenticateJWT, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { profilePicture: true },
+    });
+
+    if (!user || !user.profilePicture) {
+      return res.status(404).json({
+        error: 'No profile picture found',
+        message: 'User has not uploaded a profile picture',
+      });
+    }
+
+    // Get file metadata from MongoDB
+    const fileMetadata = await fileService.getFileMetadata(user.profilePicture);
+
+    if (!fileMetadata) {
+      return res.status(404).json({
+        error: 'Profile picture file not found',
+        message: 'File metadata not found in database',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      profilePicture: {
+        id: fileMetadata._id,
+        url: `/api/files/${fileMetadata._id}`,
+        originalName: fileMetadata.originalName,
+        size: fileMetadata.size,
+        mimetype: fileMetadata.mimetype,
+        uploadedAt: fileMetadata.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error('Get profile picture error:', error);
+    res.status(500).json({
+      error: 'Failed to get profile picture',
+      message: error.message,
+    });
+  }
+});
+
+// Delete profile picture
+router.delete('/profile-picture', authenticateJWT, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { profilePicture: true },
+    });
+
+    if (!user || !user.profilePicture) {
+      return res.status(404).json({
+        error: 'No profile picture found',
+        message: 'User has no profile picture to delete',
+      });
+    }
+
+    // Delete file from storage and MongoDB
+    await deleteFile(user.profilePicture);
+
+    // Remove profile picture reference from user
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        profilePicture: null,
+        updatedBy: userId,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile picture deleted successfully',
+    });
+  } catch (error) {
+    console.error('Delete profile picture error:', error);
+    res.status(500).json({
+      error: 'Failed to delete profile picture',
+      message: error.message,
+    });
+  }
+});
+
 export default router;

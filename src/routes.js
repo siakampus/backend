@@ -38,6 +38,8 @@ import {
   getStudentRegistrationData,
 } from './controller/registrationController.js';
 
+import { getStudentRegistrationResult } from './controller/studentRegistrationResultController.js';
+
 import {
   getPersonalData,
   updatePersonalData,
@@ -81,6 +83,11 @@ router.get(
   '/auth/student-registration/data',
   authenticateJWT,
   getStudentRegistrationData
+);
+router.get(
+  '/auth/student-registration/result',
+  authenticateJWT,
+  getStudentRegistrationResult
 );
 
 // Auth profile routes
@@ -130,6 +137,11 @@ router.post(
   '/auth/registration/section/:sectionId/subsection/name/:subsectionName/save',
   authenticateJWT,
   saveRegistrationSubsection
+);
+router.post(
+  '/auth/registration/section/:sectionId/save',
+  authenticateJWT,
+  saveRegistrationSection
 );
 
 // User profile management routes

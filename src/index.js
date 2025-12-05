@@ -2247,7 +2247,7 @@ const swaggerOptions = {
           },
         },
       },
-      '/auth/registration/section/{sectionId}/save': {
+      '/auth/registration/section/{sectionId}': {
         post: {
           summary: 'Save student registration data by section',
           description: 'Save registration data for a specific section',
@@ -2745,7 +2745,8 @@ const swaggerOptions = {
       '/api/payment-registration/status': {
         get: {
           summary: 'Get payment status by admission path',
-          description: 'Get payment status for registration bill based on the admission path selected by student',
+          description:
+            'Get payment status for registration bill based on the admission path selected by student',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -2766,7 +2767,10 @@ const swaggerOptions = {
                     type: 'object',
                     properties: {
                       billName: { type: 'string' },
-                      status: { type: 'string', enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'] },
+                      status: {
+                        type: 'string',
+                        enum: ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED'],
+                      },
                       payment: {
                         type: 'object',
                         nullable: true,
@@ -2781,9 +2785,14 @@ const swaggerOptions = {
                 },
               },
             },
-            400: { description: 'Missing or invalid admissionPathId parameter' },
+            400: {
+              description: 'Missing or invalid admissionPathId parameter',
+            },
             401: { description: 'Unauthorized' },
-            403: { description: 'Admission path does not belong to user or forbidden' },
+            403: {
+              description:
+                'Admission path does not belong to user or forbidden',
+            },
             500: { description: 'Server error' },
           },
         },
@@ -2945,7 +2954,10 @@ const swaggerOptions = {
                 },
               },
             },
-            400: { description: 'Invalid payment ID or only pending payments can be confirmed' },
+            400: {
+              description:
+                'Invalid payment ID or only pending payments can be confirmed',
+            },
             401: { description: 'Unauthorized' },
             403: { description: 'Admin access required' },
             404: { description: 'Payment not found' },
@@ -2956,7 +2968,8 @@ const swaggerOptions = {
       '/admin/registrations/{userId}/unlock-registration': {
         put: {
           summary: 'Unlock registration lock',
-          description: 'Unlock the registration lock for a user. Only unlocks isLocked field.',
+          description:
+            'Unlock the registration lock for a user. Only unlocks isLocked field.',
           tags: ['Admin – Registration Management'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -2997,7 +3010,8 @@ const swaggerOptions = {
       '/admin/registrations/{userId}/unlock-personal-data': {
         put: {
           summary: 'Unlock personal data lock',
-          description: 'Unlock the personal data lock for a user. Only unlocks isPersonalDataLocked field.',
+          description:
+            'Unlock the personal data lock for a user. Only unlocks isPersonalDataLocked field.',
           tags: ['Admin – Registration Management'],
           security: [{ BearerAuth: [] }],
           parameters: [
@@ -3108,7 +3122,8 @@ const swaggerOptions = {
               },
             },
             400: {
-              description: 'Bad request - path not active, already selected, or invalid date range',
+              description:
+                'Bad request - path not active, already selected, or invalid date range',
             },
             401: { description: 'Unauthorized' },
             404: { description: 'Admission path not found' },
@@ -3119,7 +3134,8 @@ const swaggerOptions = {
       '/admission-paths/selected': {
         get: {
           summary: 'Get selected admission path',
-          description: 'Retrieve the admission path selected by the authenticated student',
+          description:
+            'Retrieve the admission path selected by the authenticated student',
           tags: ['Student – Registration'],
           security: [{ BearerAuth: [] }],
           responses: {
@@ -3277,8 +3293,11 @@ process.on('SIGTERM', async () => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`API Documentation: http://localhost:${PORT}/api-docs`);
-  console.log(`Health Check: http://localhost:${PORT}/health`);
+  const baseUrl = process.env.BASE_URL || `http://localhost:${PORT}`;
+
+  console.log('Server Started Successfully!');
+  console.log(`Server running on: ${baseUrl}`);
+  console.log(`API Documentation: ${baseUrl}/api-docs`);
+  console.log(`Health Check: ${baseUrl}/health`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });

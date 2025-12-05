@@ -21,7 +21,7 @@ export async function register({
 }) {
   try {
     // Validate role
-    const validRoles = ['student', 'lecturer', 'guest'];
+    const validRoles = ['student', 'lecturer', 'guest', 'calon_mahasiswa'];
     if (!validRoles.includes(role)) {
       throw new Error(`Invalid role. Must be one of: ${validRoles.join(', ')}`);
     }
@@ -290,10 +290,19 @@ export function requireRole(...allowedRoles) {
 }
 
 // Specific role middleware functions
-export const requireStudent = requireRole('student');
+export const requireStudent = requireRole('student', 'calon_mahasiswa');
 export const requireLecturer = requireRole('lecturer');
-export const requireStudentOrLecturer = requireRole('student', 'lecturer');
+export const requireStudentOrLecturer = requireRole(
+  'student',
+  'lecturer',
+  'calon_mahasiswa'
+);
 export const requireGuest = requireRole('guest');
+export const requireCalonMahasiswa = requireRole('calon_mahasiswa');
+export const requireStudentOrCalonMahasiswa = requireRole(
+  'student',
+  'calon_mahasiswa'
+);
 
 // Admin check (if you have admin role)
 export const requireAdmin = requireRole('admin');

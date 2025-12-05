@@ -32,6 +32,7 @@ model User {
   updatedBy         Int?               @map("updated_by")
   recordStatus      String             @map("record_status")
   emailToken        Int?               @map("email_token")
+  profilePicture    String?            @map("profile_picture")
 
   creator      User?  @relation("UserCreator", fields: [createdBy], references: [id])
   updater      User?  @relation("UserUpdater", fields: [updatedBy], references: [id])
