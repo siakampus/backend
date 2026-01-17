@@ -49,6 +49,9 @@ pnpm dev
 #### Documentation
 
 - **API Docs**: http://localhost:8000/api-docs
+- Database Schema: see `DATABASE_SCHEMA.md` 
+- Deployment Guide: see `README_DEPLOYMENT.md`
+- API Routes Overview: see `ROUTES.md`
 
 ## Test Accounts
 
