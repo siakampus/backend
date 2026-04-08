@@ -1,5 +1,4 @@
-# Use Node.js 20 for compatibility with dependencies
-FROM node:20-bullseye
+FROM node:20-slim
 
 # Install system dependencies and development tools
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
@@ -9,6 +8,18 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
         postgresql-client \
         vim \
         sudo \
+        wget \
+        gnupg \
+        libxss1 \
+        libgconf-2-4 \
+        libnss3 \
+        libxrandr2 \
+        libappindicator1 \
+        libpangoxft-1.0-0 \
+        fonts-liberation \
+        libgcc1 \
+        libappindicator3-1 \
+        libssl3 \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/*
 

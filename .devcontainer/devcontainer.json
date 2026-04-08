@@ -45,9 +45,9 @@
     }
   },
 
-  "postCreateCommand": "sudo chown -R node:node /workspace && npm install && npx prisma generate",
-  "postStartCommand": "npx prisma db push",
-  "initializeCommand": "docker network prune -f",
+  "postCreateCommand": "npm install && npx prisma generate || true",
+  "postStartCommand": "npx prisma db push || true",
+  "initializeCommand": "docker network prune -f || true",
   "updateContentCommand": "npm install",
   "remoteUser": "node",
 
