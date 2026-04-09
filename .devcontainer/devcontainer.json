@@ -45,10 +45,10 @@
     }
   },
 
-  "postCreateCommand": "npm install && npx prisma generate || true",
-  "postStartCommand": "npx prisma db push || true",
+  "postCreateCommand": "pnpm install && pnpm run gen:orm || true",
+  "postStartCommand": "pnpm run db:push || true",
   "initializeCommand": "docker network prune -f || true",
-  "updateContentCommand": "npm install",
+  "updateContentCommand": "pnpm install",
   "remoteUser": "node",
 
   "waitFor": "postCreateCommand"

@@ -1,0 +1,20 @@
+{
+  "files.exclude": {
+    "node_modules": false,
+    ".pnpm-store": true,
+    ".DS_Store": true,
+    "**/.git": true,
+    "**/.gitignore": false
+  },
+  "search.exclude": {
+    "node_modules": true,
+    ".pnpm-store": true,
+    "**/.git": true
+  },
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/*/**": true,
+    "**/.pnpm-store": true
+  }
+}
