@@ -47,7 +47,6 @@
 
   "postCreateCommand": "pnpm install && pnpm run gen:orm || true",
   "postStartCommand": "pnpm run db:push || true",
-  "initializeCommand": "docker network prune -f || true",
   "updateContentCommand": "pnpm install",
   "remoteUser": "node",
 

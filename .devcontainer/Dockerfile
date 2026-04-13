@@ -3,23 +3,21 @@ FROM node:20-slim
 # Install system dependencies and development tools
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
     && apt-get -y install --no-install-recommends \
-        git \
-        curl \
-        postgresql-client \
-        vim \
-        sudo \
-        wget \
-        gnupg \
-        libxss1 \
-        libgconf-2-4 \
-        libnss3 \
-        libxrandr2 \
-        libappindicator1 \
-        libpangoxft-1.0-0 \
-        fonts-liberation \
-        libgcc1 \
-        libappindicator3-1 \
-        libssl3 \
+    git \
+    curl \
+    procps \
+    postgresql-client \
+    vim \
+    sudo \
+    wget \
+    gnupg \
+    libxss1 \
+    libnss3 \
+    libxrandr2 \
+    fonts-liberation \
+    libgcc-s1 \
+    libssl3 \
+    openssl \
     && apt-get clean -y \
     && rm -rf /var/lib/apt/lists/*
 
@@ -27,16 +25,16 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 RUN echo "node ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/node \
     && chmod 0440 /etc/sudoers.d/node
 
-# Install pnpm
-RUN npm install -g pnpm
+# Symlink ps to /usr/local/bin to ensure it's always found
+RUN ln -s /usr/bin/ps /usr/local/bin/ps
 
-# Set up pnpm home directory early for global packages
-ENV PNPM_HOME=/home/node/.pnpm
-ENV PATH=$PNPM_HOME:$PATH
+# Install pnpm globally via corepack (more reliable in Docker)
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Set up pnpm environment variables
+ENV PNPM_HOME=/home/node/.local/share/pnpm
+ENV PATH=/home/node/.local/share/pnpm:/workspace/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ENV SHELL=/bin/bash
-
-# Initialize pnpm global bin directory
-RUN pnpm setup
 
 # Install global packages for development
 RUN pnpm add -g nodemon prisma
@@ -44,12 +42,8 @@ RUN pnpm add -g nodemon prisma
 # Set the working directory
 WORKDIR /workspace
 
-# Copy all source code (respecting .dockerignore)
-COPY . .
-
 # Set environment variables
 ENV NODE_ENV=development
-ENV PATH=/workspace/node_modules/.bin:$PATH
 
 # Change ownership of the workspace to the node user
 RUN mkdir -p /workspace/node_modules && \
@@ -57,12 +51,6 @@ RUN mkdir -p /workspace/node_modules && \
 
 # Switch to the node user for security
 USER node
-
-# Install dependencies
-RUN pnpm install
-
-# Generate Prisma client
-RUN pnpm run gen:orm || true
 
 # Keep container running
 CMD ["sleep", "infinity"]
