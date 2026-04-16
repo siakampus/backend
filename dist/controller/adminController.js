@@ -1,0 +1,162 @@
+import express from 'express';
+import registrationService from '../services/registrationService.js';
+import adminPersonalDataService from '../services/adminPersonalDataService.js';
+import validationService from '../services/validationService.js';
+import adminFeedbackService from '../services/adminFeedbackService.js';
+import adminPaymentService from '../services/adminPaymentService.js';
+import registrationMapper from '../dto/registrationMapper.js';
+import { asyncHandler } from '../middleware/errorHandler.js';
+import { authenticateJWT } from '../middleware/auth.js';
+import { requireAdmin } from '../middleware/roleAuth.js';
+import { validatePagination, validateRegistrationFilters, } from '../middleware/validation.js';
+import adminRegistrationResultController from './adminRegistrationResultController.js';
+import adminLockController from './adminLockController.js';
+import adminRegistrationConfigController from './AdminRegistrationConfigController.js';
+const router = express.Router();
+const getStudentRegistrations = asyncHandler(async (req, res) => {
+    const { skip, take } = req.pagination;
+    const filters = req.filters;
+    const result = await registrationService.getStudentRegistrations({
+        skip,
+        take,
+        filters,
+    });
+    return res.status(200).json(result);
+});
+const getStudentRegistrationById = asyncHandler(async (req, res) => {
+    const registrationId = parseInt(req.params.id, 10);
+    if (isNaN(registrationId) || registrationId <= 0) {
+        const error = new Error('Invalid registration ID');
+        error.statusCode = 400;
+        throw error;
+    }
+    const result = await registrationService.getStudentRegistrationById(registrationId);
+    return res.status(200).json(result);
+});
+const getPersonalDataById = asyncHandler(async (req, res) => {
+    const personalDataId = parseInt(req.params.id, 10);
+    if (isNaN(personalDataId) || personalDataId <= 0) {
+        const error = new Error('Invalid personal data ID');
+        error.statusCode = 400;
+        throw error;
+    }
+    const result = await adminPersonalDataService.getPersonalDataById(personalDataId);
+    return res.status(200).json(result);
+});
+const validateRegistrations = asyncHandler(async (req, res) => {
+    const { registrationIds } = req.body;
+    if (!registrationIds) {
+        return res.status(400).json({
+            error: 'Missing required field: registrationIds',
+        });
+    }
+    const result = await validationService.validateRegistrations(registrationIds);
+    res.json(result);
+});
+router.get('/registrations', authenticateJWT, requireAdmin, validatePagination, validateRegistrationFilters, getStudentRegistrations);
+router.get('/registrations/:id', authenticateJWT, requireAdmin, getStudentRegistrationById);
+router.post('/registrations/validate', authenticateJWT, requireAdmin, validateRegistrations);
+router.get('/personaldata/:id', authenticateJWT, requireAdmin, getPersonalDataById);
+const provideFeedback = asyncHandler(async (req, res) => {
+    const registrationId = parseInt(req.params.id, 10);
+    const { feedback } = req.body;
+    if (isNaN(registrationId) || registrationId <= 0) {
+        const error = new Error('Invalid registration ID');
+        error.statusCode = 400;
+        throw error;
+    }
+    if (!feedback || typeof feedback !== 'string' || feedback.trim() === '') {
+        const error = new Error('Feedback is required');
+        error.statusCode = 400;
+        throw error;
+    }
+    const userEmail = req.user.email;
+    const result = await adminFeedbackService.provideFeedback(registrationId, feedback, userEmail);
+    const responseData = registrationMapper.toFeedbackDTO(result);
+    res.status(200).json(responseData);
+});
+const getPayments = asyncHandler(async (req, res) => {
+    const { billName, status } = req.query;
+    const filters = {};
+    if (billName) {
+        filters.billName = billName;
+    }
+    if (status) {
+        filters.status = status;
+    }
+    const payments = await adminPaymentService.getAllPayments(filters);
+    const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
+    const result = payments.map((payment) => ({
+        id: payment.id,
+        billId: payment.billId,
+        billName: payment.bill.name,
+        billStatus: payment.bill.status,
+        userId: payment.bill.user.id,
+        userEmail: payment.bill.user.email,
+        proofFileDownloadUrl: payment.paymentProofFileId
+            ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
+            : null,
+        paymentDate: payment.paymentDate,
+        createdAt: payment.createdAt,
+    }));
+    res.status(200).json(result);
+});
+const getPaymentById = asyncHandler(async (req, res) => {
+    const paymentId = Number.parseInt(req.params.paymentId, 10);
+    if (Number.isNaN(paymentId) || paymentId <= 0) {
+        const error = new Error('Invalid payment ID');
+        error.statusCode = 400;
+        throw error;
+    }
+    const payment = await adminPaymentService.getPaymentById(paymentId);
+    const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
+    const result = {
+        id: payment.id,
+        billId: payment.billId,
+        billName: payment.bill.name,
+        billStatus: payment.bill.status,
+        userId: payment.bill.user.id,
+        userEmail: payment.bill.user.email,
+        proofFileDownloadUrl: payment.paymentProofFileId
+            ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
+            : null,
+        paymentDate: payment.paymentDate,
+        createdAt: payment.createdAt,
+        updatedAt: payment.updatedAt,
+    };
+    res.status(200).json(result);
+});
+const confirmPayment = asyncHandler(async (req, res) => {
+    const paymentId = Number.parseInt(req.params.paymentId, 10);
+    if (Number.isNaN(paymentId) || paymentId <= 0) {
+        const error = new Error('Invalid payment ID');
+        error.statusCode = 400;
+        throw error;
+    }
+    const adminId = req.user.id;
+    const payment = await adminPaymentService.confirmPayment(paymentId, adminId);
+    const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
+    const result = {
+        id: payment.id,
+        billId: payment.billId,
+        billName: payment.bill.name,
+        billStatus: payment.bill.status,
+        userId: payment.bill.user.id,
+        userEmail: payment.bill.user.email,
+        proofFileDownloadUrl: payment.paymentProofFileId
+            ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
+            : null,
+        paymentDate: payment.paymentDate,
+        message: 'Payment confirmed successfully',
+    };
+    res.status(200).json(result);
+});
+router.patch('/registration/:id/feedback', authenticateJWT, requireAdmin, provideFeedback);
+router.get('/payments', authenticateJWT, requireAdmin, getPayments);
+router.get('/payments/:paymentId', authenticateJWT, requireAdmin, getPaymentById);
+router.patch('/payments/:paymentId/confirm', authenticateJWT, requireAdmin, confirmPayment);
+router.use('/registrations', adminLockController);
+router.use('/registration', adminRegistrationResultController);
+router.use('/registration', adminRegistrationConfigController);
+export default router;
+export { getStudentRegistrations, getStudentRegistrationById, getPersonalDataById, validateRegistrations, provideFeedback, getPayments, getPaymentById, confirmPayment, };

@@ -1,0 +1,5 @@
+export const PaymentStatus = {
+  UNPAID: 'UNPAID',
+  PENDING_VERIFICATION: 'PENDING_VERIFICATION',
+  VERIFIED: 'VERIFIED',
+} as const;

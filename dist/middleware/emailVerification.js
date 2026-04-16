@@ -1,0 +1,52 @@
+import prisma from '../utils/prisma.js';
+import crypto from 'crypto';
+export async function requestEmailVerification({ email, }) {
+    try {
+        const existingUser = await prisma.user.findUnique({ where: { email } });
+        if (existingUser) {
+            throw new Error('Email already registered');
+        }
+        const verificationCode = crypto.randomInt(100000, 999999).toString();
+        const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+        await prisma.pendingRegistration.upsert({
+            where: { email },
+            update: { verificationCode, codeExpiresAt, isVerified: false },
+            create: { email, verificationCode, codeExpiresAt, isVerified: false },
+        });
+        // TODO: send email in production
+        if (process.env.NODE_ENV === 'development') {
+            console.log(`Verification code for ${email}: ${verificationCode}`);
+        }
+        return {
+            message: 'Verification code sent to your email',
+            verificationCode: process.env.NODE_ENV === 'development' ? verificationCode : undefined,
+        };
+    }
+    catch (error) {
+        throw new Error(`Email verification request failed: ${error.message}`);
+    }
+}
+export async function verifyEmailCode({ email, code, }) {
+    try {
+        const pendingRegistration = await prisma.pendingRegistration.findUnique({
+            where: { email },
+        });
+        if (!pendingRegistration) {
+            throw new Error('No verification request found for this email');
+        }
+        if (pendingRegistration.codeExpiresAt < new Date()) {
+            throw new Error('Verification code has expired');
+        }
+        if (pendingRegistration.verificationCode !== code) {
+            throw new Error('Invalid verification code');
+        }
+        await prisma.pendingRegistration.update({
+            where: { email },
+            data: { isVerified: true },
+        });
+        return { message: 'Email verified successfully' };
+    }
+    catch (error) {
+        throw new Error(`Email verification failed: ${error.message}`);
+    }
+}

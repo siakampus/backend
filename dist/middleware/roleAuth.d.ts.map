@@ -1,0 +1,1 @@
+{"version":3,"file":"roleAuth.d.ts","sourceRoot":"","sources":["../../src/middleware/roleAuth.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,QAAQ,EAAE,YAAY,EAAE,OAAO,EAAE,MAAM,SAAS,CAAC;AAG1D,eAAO,MAAM,YAAY,GACvB,KAAK,OAAO,EACZ,KAAK,QAAQ,EACb,MAAM,YAAY,SAWnB,CAAC"}
