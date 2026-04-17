@@ -46,9 +46,10 @@ const getPersonalDataById = asyncHandler(async (req, res) => {
 const validateRegistrations = asyncHandler(async (req, res) => {
     const { registrationIds } = req.body;
     if (!registrationIds) {
-        return res.status(400).json({
+        res.status(400).json({
             error: 'Missing required field: registrationIds',
         });
+        return;
     }
     const result = await validationService.validateRegistrations(registrationIds);
     res.json(result);

@@ -47,7 +47,12 @@ class AdmissionPathRepository {
     }
     async createUserAdmissionHistory(data) {
         return await prisma.userAdmissionHistory.create({
-            data,
+            data: {
+                admissionPathId: data.admissionPathId,
+                userId: data.userId,
+                ...(data.registrationId !== undefined ? { registrationId: data.registrationId } : {}),
+                admissionDate: data.admissionDate,
+            },
             include: {
                 admissionPath: {
                     select: {
@@ -75,7 +80,7 @@ class AdmissionPathRepository {
             }),
             prisma.admissionPath.count(),
         ]);
-        return { paths, total };
+        return { paths: paths, total };
     }
 }
 export default new AdmissionPathRepository();

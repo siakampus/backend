@@ -49,7 +49,7 @@ class AdmissionPathService {
             message: 'Admission path selected',
             admissionPathId: history.admissionPath.id,
             name: history.admissionPath.name,
-            registrationId: history.registrationId,
+            registrationId: history.registrationId ?? registration.id,
         };
     }
     async getSelectedAdmissionPath(userId) {

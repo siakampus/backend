@@ -30,9 +30,12 @@ class StudentRegistrationResultService {
         };
         if (registration.status === RegistrationStatus.FAILED &&
             registration.registrationData) {
-            response.feedback = registration.registrationData.feedback;
-            response.feedbackBy =
-                registration.registrationData.feedbackUser?.email || null;
+            const latestData = registration.registrationData[0];
+            if (latestData) {
+                response.feedback = latestData.feedback;
+                response.feedbackBy =
+                    latestData.feedbackUser?.email || null;
+            }
         }
         return response;
     }

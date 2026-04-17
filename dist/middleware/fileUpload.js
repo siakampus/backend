@@ -181,21 +181,23 @@ const profilePictureUpload = multer({
     fileFilter: profilePictureFilter,
 });
 // Middleware for profile picture upload
-export const uploadProfilePicture = async (req, res, next) => {
+export const uploadProfilePicture = (req, res, next) => {
     const uploadMiddleware = profilePictureUpload.single('profilePicture');
     uploadMiddleware(req, res, async (err) => {
         if (err) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'Profile picture upload failed',
                 message: err.message,
             });
+            return;
         }
         // If no file uploaded, return error
         if (!req.file) {
-            return res.status(400).json({
+            res.status(400).json({
                 error: 'No profile picture provided',
                 message: 'Please select an image file to upload',
             });
+            return;
         }
         try {
             // Save file metadata to MongoDB
@@ -219,7 +221,7 @@ export const uploadProfilePicture = async (req, res, next) => {
             if (fs.existsSync(req.file.path)) {
                 fs.unlinkSync(req.file.path);
             }
-            return res.status(500).json({
+            res.status(500).json({
                 error: 'Failed to save profile picture metadata',
                 message: error.message,
             });

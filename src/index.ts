@@ -1,14 +1,26 @@
-import 'dotenv/config';
-import express, { Express } from 'express';
+import dotenv from 'dotenv';
+import { createRequire } from 'module';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJsdoc from 'swagger-jsdoc';
 import { PrismaClient } from '../generated/prisma/index.js';
 import { toNodeHandler } from 'better-auth/node';
 import { auth } from './lib/auth.js';
+import { createCorsOptions } from './utils/cors.js';
 
-const app: Express = express();
+dotenv.config();
+
+const require = createRequire(import.meta.url);
+const express = require('express') as any;
+const cors = require('cors') as any;
+
+const app = express();
 const prisma = new PrismaClient();
 const PORT: number = parseInt(process.env.PORT || '3000', 10);
+const corsOptions = createCorsOptions();
+
+// CORS middleware
+app.use(cors(corsOptions));
+app.options('/{*any}', cors(corsOptions));
 
 // ---------------------------------------------------------------
 // BetterAuth handler — MUST be mounted before express.json()
@@ -16,7 +28,7 @@ const PORT: number = parseInt(process.env.PORT || '3000', 10);
 //          /api/auth/sign-out, /api/auth/session, /api/auth/ok
 // Express v5 wildcard syntax: /{*any}
 // ---------------------------------------------------------------
-app.all('/api/auth/{*any}', toNodeHandler(auth));
+app.all('/api/auth/{*any}', toNodeHandler(auth as any));
 
 // Middleware (after BetterAuth)
 app.use(express.json());
@@ -24,21 +36,6 @@ app.use(express.urlencoded({ extended: true }));
 
 // Serve static files from the "uploads" directory
 app.use('/uploads', express.static('uploads'));
-
-// CORS middleware for development
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization',
-  );
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-  } else {
-    next();
-  }
-});
 
 // Swagger configuration with inline API documentation
 const swaggerOptions: any = {
@@ -513,7 +510,7 @@ const swaggerSpec = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Health check endpoint
-app.get('/health', (req, res) => {
+app.get('/health', (_req: any, res: any) => {
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
@@ -550,12 +547,17 @@ process.on('SIGTERM', async () => {
   process.exit(0);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  const baseUrl = process.env.BASE_URL || `http://localhost:${PORT}`;
+const shouldStartServer =
+  process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true';
 
-  console.log('Server Started Successfully!');
-  console.log(`Server running on: ${baseUrl}`);
-  console.log(`API Documentation: ${baseUrl}/api-docs`);
-});
+if (shouldStartServer) {
+  app.listen(PORT, '0.0.0.0', () => {
+    const baseUrl = process.env.BASE_URL || `http://localhost:${PORT}`;
+
+    console.log('Server Started Successfully!');
+    console.log(`Server running on: ${baseUrl}`);
+    console.log(`API Documentation: ${baseUrl}/api-docs`);
+  });
+}
 
 export default app;

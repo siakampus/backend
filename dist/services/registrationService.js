@@ -6,7 +6,11 @@ class RegistrationService {
             registrationRepository.findRegistrations({ skip, take, filters }),
             registrationRepository.countRegistrations({ filters }),
         ]);
-        return registrationMapper.toListResponse(registrations, {
+        const mappedRegistrations = registrations.map((reg) => ({
+            ...reg,
+            registrationData: reg.registrationData?.[0],
+        }));
+        return registrationMapper.toListResponse(mappedRegistrations, {
             skip,
             take,
             total,

@@ -14,7 +14,10 @@ vi.mock('../../services/authService.js', () => ({
   default: {
     authenticateUser: vi.fn(),
     isEmailRegistered: vi.fn(),
+    requestEmailVerification: vi.fn(),
     verifyEmailToken: vi.fn(),
+    ensureEmailVerified: vi.fn(),
+    hashPassword: vi.fn(),
     createUser: vi.fn(),
   },
 }));
@@ -48,8 +51,10 @@ import authService from '../../services/authService.js';
 import captchaService from '../../services/captchaService.js';
 import { sendVerificationEmail } from '../../services/emailService.js';
 import { auth } from '../../lib/auth.js';
+import type { BetterAuthSession } from '../../lib/auth.js';
 import {
   loginUser,
+  requestVerification,
   registerUser,
   verifyCode,
 } from '../../controller/loginregistercontrollers.js';
@@ -58,7 +63,7 @@ import {
 // Helpers
 // ---------------------------------------------------------------
 const makeReq = (body: Record<string, any> = {}) =>
-  ({ body, headers: {} } as any);
+  ({ body, headers: {} }) as any;
 
 const makeRes = () => {
   const r: any = {};
@@ -75,7 +80,8 @@ const invoke = async (handler: Function, body: Record<string, any> = {}) => {
   const req = makeReq(body);
   const res = makeRes();
   const next = vi.fn();
-  await handler(req, res, next);
+  handler(req, res, next);
+  await new Promise((resolve) => setImmediate(resolve));
   return { req, res, next };
 };
 
@@ -120,7 +126,10 @@ describe('login handler (POST /auth/login)', () => {
       password: 'correctpass',
     });
 
-    expect(authService.authenticateUser).toHaveBeenCalledWith('user@test.com', 'correctpass');
+    expect(authService.authenticateUser).toHaveBeenCalledWith(
+      'user@test.com',
+      'correctpass',
+    );
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ id: 1, email: 'user@test.com' }),
@@ -136,6 +145,61 @@ describe('login handler (POST /auth/login)', () => {
       password: 'wrong',
     });
     expect(next).toHaveBeenCalledWith(expect.any(Error));
+  });
+});
+
+// ---------------------------------------------------------------
+// REQUEST VERIFICATION
+// ---------------------------------------------------------------
+describe('requestVerification handler (POST /auth/request-verification)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('returns 400 when email is missing', async () => {
+    const { res } = await invoke(requestVerification, {});
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Email is required' }),
+    );
+  });
+
+  it('returns 400 when email is already registered', async () => {
+    (authService.isEmailRegistered as any).mockResolvedValue(true);
+
+    const { res } = await invoke(requestVerification, {
+      email: 'taken@test.com',
+    });
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Email already registered' }),
+    );
+  });
+
+  it('sends verification email and returns 200 for new email', async () => {
+    (authService.isEmailRegistered as any).mockResolvedValue(false);
+    (authService.requestEmailVerification as any).mockResolvedValue({
+      verificationCode: 'ABC123',
+    });
+    (sendVerificationEmail as any).mockResolvedValue({ success: true });
+
+    const { res } = await invoke(requestVerification, {
+      email: 'new@test.com',
+    });
+
+    expect(authService.requestEmailVerification).toHaveBeenCalledWith(
+      'new@test.com',
+    );
+    expect(sendVerificationEmail).toHaveBeenCalledWith(
+      'new@test.com',
+      'ABC123',
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        message: 'Verification code sent',
+      }),
+    );
   });
 });
 
@@ -162,21 +226,34 @@ describe('register handler (POST /auth/register)', () => {
     );
   });
 
-  it('sends verification email and returns 201 for new email', async () => {
+  it('creates user and returns 201 when email already verified', async () => {
     (authService.isEmailRegistered as any).mockResolvedValue(false);
-    (sendVerificationEmail as any).mockResolvedValue({ success: true });
+    (authService.ensureEmailVerified as any).mockResolvedValue(undefined);
+    (authService.hashPassword as any).mockResolvedValue('hashed-pass');
+    (authService.createUser as any).mockResolvedValue({
+      user: { id: 1, email: 'new@test.com', role: 'guest' },
+    });
 
     const { res } = await invoke(registerUser, {
       email: 'new@test.com',
       password: 'pass123',
     });
 
-    expect(sendVerificationEmail).toHaveBeenCalledWith('new@test.com', expect.any(String));
+    expect(authService.ensureEmailVerified).toHaveBeenCalledWith(
+      'new@test.com',
+    );
+    expect(authService.hashPassword).toHaveBeenCalledWith('pass123');
+    expect(authService.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'new@test.com',
+        hashedPassword: 'hashed-pass',
+      }),
+    );
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: true,
-        message: expect.stringContaining('Verification code'),
+        message: 'User registered successfully',
       }),
     );
   });
@@ -189,7 +266,7 @@ describe('register handler (POST /auth/register)', () => {
       captchaToken: 'bad',
     });
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(sendVerificationEmail).not.toHaveBeenCalled();
+    expect(authService.createUser).not.toHaveBeenCalled();
   });
 });
 
@@ -203,29 +280,41 @@ describe('verifyEmail handler (POST /auth/verify-email)', () => {
     const { res } = await invoke(verifyCode, { email: 'x@x.com' });
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Email and verification code are required' }),
+      expect.objectContaining({
+        message: 'Email and verification code are required',
+      }),
     );
   });
 
-  it('creates business user after successful OTP verification', async () => {
-    const fakeResult = { user: { id: 10, email: 'new@test.com' } };
+  it('returns success after OTP verification', async () => {
     (authService.verifyEmailToken as any).mockResolvedValue({});
-    (authService.createUser as any).mockResolvedValue(fakeResult);
 
     const { res } = await invoke(verifyCode, {
       email: 'new@test.com',
       code: '123456',
     });
 
-    expect(authService.verifyEmailToken).toHaveBeenCalledWith('new@test.com', '123456');
-    expect(authService.createUser).toHaveBeenCalledWith({ email: 'new@test.com' });
+    expect(authService.verifyEmailToken).toHaveBeenCalledWith(
+      'new@test.com',
+      '123456',
+    );
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(fakeResult);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: true,
+        message: 'Email verified successfully',
+      }),
+    );
   });
 
   it('calls next(err) when OTP verification fails', async () => {
-    (authService.verifyEmailToken as any).mockRejectedValue(new Error('Invalid code'));
-    const { next } = await invoke(verifyCode, { email: 'x@x.com', code: 'BAD' });
+    (authService.verifyEmailToken as any).mockRejectedValue(
+      new Error('Invalid code'),
+    );
+    const { next } = await invoke(verifyCode, {
+      email: 'x@x.com',
+      code: 'BAD',
+    });
     expect(next).toHaveBeenCalledWith(expect.any(Error));
   });
 });
@@ -250,7 +339,9 @@ describe('BetterAuth session lifecycle (login / logout)', () => {
     };
     (auth.api.getSession as any).mockResolvedValue(fakeSession);
 
-    const session = await auth.api.getSession({ headers: {} as any });
+    const session = (await auth.api.getSession({
+      headers: {} as any,
+    })) as BetterAuthSession | null;
 
     expect(session?.user.email).toBe('user@test.com');
     expect(session?.user.role).toBe('guest');
@@ -260,7 +351,7 @@ describe('BetterAuth session lifecycle (login / logout)', () => {
   it('getSession returns null after sign-out (DB session invalidated)', async () => {
     (auth.api.getSession as any)
       .mockResolvedValueOnce({ user: { email: 'user@test.com' } }) // before logout
-      .mockResolvedValueOnce(null);                                  // after logout
+      .mockResolvedValueOnce(null); // after logout
 
     const before = await auth.api.getSession({ headers: {} as any });
     const after = await auth.api.getSession({ headers: {} as any });

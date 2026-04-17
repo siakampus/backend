@@ -28,3 +28,5 @@ prisma/migrations
 /.idea/modules.xml
 /.idea/vcs.xml
 googlecontainer
+dist
+.vscode

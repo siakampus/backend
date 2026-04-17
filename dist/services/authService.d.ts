@@ -37,7 +37,11 @@ export declare class AuthService {
     private prisma;
     constructor(prisma?: any);
     isEmailRegistered(email: string): Promise<boolean>;
+    requestEmailVerification(email: string): Promise<{
+        verificationCode: string;
+    }>;
     verifyEmailToken(email: string, token: string): Promise<any>;
+    ensureEmailVerified(email: string): Promise<void>;
     hashPassword(password: string): Promise<string>;
     comparePassword(password: string, hashedPassword: string): Promise<boolean>;
     createUser(userData: UserData): Promise<CreateUserResult>;

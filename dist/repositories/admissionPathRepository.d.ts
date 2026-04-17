@@ -1,7 +1,7 @@
 interface AdmissionPath {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     startDate: Date;
     endDate: Date;
     status?: string;
@@ -13,14 +13,14 @@ interface UserAdmissionHistory {
     admissionPath: {
         id: number;
         name: string;
-        description?: string;
+        description?: string | null;
     };
-    registrationId?: number;
+    registrationId?: number | null;
 }
 interface AdmissionPathData {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     status: string;
     startDate: Date;
     endDate: Date;
@@ -29,7 +29,7 @@ interface CreateUserAdmissionHistoryData {
     admissionPathId: number;
     userId: number;
     registrationId?: number;
-    admissionDate?: Date;
+    admissionDate: Date;
 }
 declare class AdmissionPathRepository {
     findActiveAdmissionPaths(): Promise<AdmissionPath[]>;

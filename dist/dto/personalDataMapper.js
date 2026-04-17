@@ -13,8 +13,6 @@ class PersonalDataMapper {
             gender: personalData.gender,
             motherName: personalData.motherName,
             nationality: personalData.nationality,
-            addressOrigin: personalData.addressOrigin,
-            countryOrigin: personalData.countryOrigin,
             registrationId: personalData.registrationId,
             createdAt: personalData.createdAt,
             updatedAt: personalData.updatedAt,

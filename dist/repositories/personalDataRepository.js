@@ -13,8 +13,6 @@ class PersonalDataRepository {
                 gender: true,
                 motherName: true,
                 nationality: true,
-                addressOrigin: true,
-                countryOrigin: true,
                 registrationId: true,
                 createdAt: true,
                 updatedAt: true,

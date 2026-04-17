@@ -88,7 +88,7 @@ export async function sendVerificationEmail(email, verificationCode) {
             success: true,
             messageId: info.messageId,
             previewUrl: process.env.NODE_ENV === 'development'
-                ? nodemailer.getTestMessageUrl(info)
+                ? nodemailer.getTestMessageUrl(info) || null
                 : null,
         };
     }

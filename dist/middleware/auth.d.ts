@@ -1,29 +1,23 @@
+/**
+ * Auth middleware for SIA Kampus.
+ *
+ * Authentication is fully delegated to BetterAuth (src/lib/auth.ts).
+ * This file contains only:
+ *  1. authenticateJWT  — verifies BetterAuth session / JWT, bridges to
+ *                        the business `users` table (integer ID)
+ *  2. requireRole / role-specific guards — protects routes by role
+ *
+ * No custom JWT signing, bcrypt, or OTP logic lives here any more.
+ * Those responsibilities belong to BetterAuth or authService.ts.
+ */
 import { Request, Response, NextFunction } from 'express';
-export declare function register({ email, password, role, verificationCode, userData, }: {
-    email: string;
-    password: string;
-    role?: string;
-    verificationCode?: string;
-    userData?: any;
-}): Promise<any>;
-export declare function login({ email, password, }: {
-    email: string;
-    password: string;
-}): Promise<any>;
-export declare function authenticateJWT(req: Request, res: Response, next: NextFunction): Promise<any>;
-export declare function requireRole(...allowedRoles: string[]): (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireStudent: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireLecturer: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireStudentOrLecturer: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireGuest: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireStudentOrCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare const requireAdmin: (req: Request, res: Response, next: NextFunction) => Response<any, Record<string, any>> | undefined;
-export declare function requestEmailVerification({ email, }: {
-    email: string;
-}): Promise<any>;
-export declare function verifyEmailCode({ email, code, }: {
-    email: string;
-    code: string;
-}): Promise<any>;
+export declare function authenticateJWT(req: Request, res: Response, next: NextFunction): Promise<void>;
+export declare function requireRole(...allowedRoles: string[]): (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireStudent: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireLecturer: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireStudentOrLecturer: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireGuest: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireStudentOrCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireAdmin: (req: Request, res: Response, next: NextFunction) => void;
 //# sourceMappingURL=auth.d.ts.map

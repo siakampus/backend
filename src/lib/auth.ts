@@ -21,8 +21,9 @@ import { bearer, jwt } from 'better-auth/plugins';
 import prisma from '../utils/prisma.js';
 import { BillName } from '../enums/BillName.js';
 import { PaymentStatus } from '../enums/PaymentStatus.js';
+import { getAllowedCorsOrigins } from '../utils/cors.js';
 
-export const auth = betterAuth({
+export const auth: ReturnType<typeof betterAuth> = betterAuth({
   // -------------------------------------------------------------------
   // Database — Prisma adapter (uses AuthUser, AuthSession, etc. models)
   // -------------------------------------------------------------------
@@ -32,6 +33,7 @@ export const auth = betterAuth({
 
   secret: process.env.BETTER_AUTH_SECRET!,
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+  trustedOrigins: getAllowedCorsOrigins(),
 
   // -------------------------------------------------------------------
   // Email + password authentication
@@ -55,11 +57,11 @@ export const auth = betterAuth({
       jwt: {
         // Embed only what controllers need; keeps tokens small
         definePayload: ({ user }) => ({
-          id: user.id,           // AuthUser string id
+          id: user.id, // AuthUser string id
           email: user.email,
           role: (user as any).role ?? 'guest',
         }),
-        expirationTime: '24h',   // same lifetime as the old custom JWT
+        expirationTime: '24h', // same lifetime as the old custom JWT
       },
     }),
   ],
@@ -103,7 +105,11 @@ export const auth = betterAuth({
             });
 
             await prisma.registration.create({
-              data: { userId: businessUser.id, status: 'pending', isLocked: false },
+              data: {
+                userId: businessUser.id,
+                status: 'pending',
+                isLocked: false,
+              },
             });
 
             if (role === 'guest') {
@@ -119,7 +125,9 @@ export const auth = betterAuth({
               });
             }
 
-            console.log(`[BetterAuth] Created business user ${businessUser.id} (${authUser.email})`);
+            console.log(
+              `[BetterAuth] Created business user ${businessUser.id} (${authUser.email})`,
+            );
           } catch (err) {
             console.error('[BetterAuth] post-signup hook failed:', err);
           }
@@ -129,5 +137,6 @@ export const auth = betterAuth({
   },
 });
 
-export type BetterAuthSession = typeof auth.$Infer.Session;
-
+export type BetterAuthSession = typeof auth.$Infer.Session & {
+  user: (typeof auth.$Infer.Session)['user'] & { role: string };
+};

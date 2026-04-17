@@ -18,6 +18,8 @@ interface Subsection {
     name: string;
     isVisible: boolean;
     fields: Field[];
+}
+interface SubsectionWithSection extends Subsection {
     section: {
         id: number;
         name: string;
@@ -66,7 +68,7 @@ export declare class RegistrationSectionService {
     /**
      * Get a specific subsection by section ID and subsection ID
      */
-    getSubsectionById(sectionId: number, subsectionId: number): Promise<Subsection>;
+    getSubsectionById(sectionId: number, subsectionId: number): Promise<SubsectionWithSection>;
     /**
      * Get section by name
      */
@@ -74,7 +76,7 @@ export declare class RegistrationSectionService {
     /**
      * Get subsection by section ID and subsection name
      */
-    getSubsectionByName(sectionId: number, subsectionName: string): Promise<Subsection>;
+    getSubsectionByName(sectionId: number, subsectionName: string): Promise<SubsectionWithSection>;
     /**
      * Validate section data based on field requirements
      */

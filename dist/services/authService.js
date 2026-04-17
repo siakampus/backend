@@ -12,6 +12,19 @@ export class AuthService {
         });
         return !!existingUser;
     }
+    async requestEmailVerification(email) {
+        const verificationCode = Math.random()
+            .toString(36)
+            .substring(2, 8)
+            .toUpperCase();
+        const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+        await this.prisma.pendingRegistration.upsert({
+            where: { email },
+            update: { verificationCode, codeExpiresAt, isVerified: false },
+            create: { email, verificationCode, codeExpiresAt, isVerified: false },
+        });
+        return { verificationCode };
+    }
     async verifyEmailToken(email, token) {
         const pendingRegistration = await this.prisma.pendingRegistration.findUnique({
             where: { email },
@@ -19,16 +32,30 @@ export class AuthService {
         if (!pendingRegistration) {
             throw new UnauthorizedError('Email not found or verification not requested');
         }
-        if (!pendingRegistration.isVerified) {
-            throw new UnauthorizedError('Email has not been verified yet');
-        }
         if (pendingRegistration.verificationCode !== token) {
             throw new UnauthorizedError('Invalid verification code');
         }
         if (pendingRegistration.codeExpiresAt < new Date()) {
             throw new UnauthorizedError('Verification code has expired');
         }
-        return pendingRegistration;
+        return await this.prisma.pendingRegistration.update({
+            where: { email },
+            data: { isVerified: true },
+        });
+    }
+    async ensureEmailVerified(email) {
+        const pendingRegistration = await this.prisma.pendingRegistration.findUnique({
+            where: { email },
+        });
+        if (!pendingRegistration) {
+            throw new UnauthorizedError('Email not found or verification not requested');
+        }
+        if (!pendingRegistration.isVerified) {
+            if (pendingRegistration.codeExpiresAt < new Date()) {
+                throw new UnauthorizedError('Verification code has expired');
+            }
+            throw new UnauthorizedError('Email has not been verified yet');
+        }
     }
     async hashPassword(password) {
         return await bcrypt.hash(password, SALT_ROUNDS);

@@ -89,15 +89,46 @@ const register = asyncHandler(async (req: any, res: Response) => {
     });
   }
 
-  const verificationCode = Math.random()
-    .toString(36)
-    .substring(2, 8)
-    .toUpperCase();
-  await sendVerificationEmail(email, verificationCode);
+  await authService.ensureEmailVerified(email);
+  const hashedPassword = await authService.hashPassword(password);
+
+  const result = await authService.createUser({
+    email,
+    hashedPassword,
+  });
 
   return res.status(201).json({
     success: true,
-    message: 'Registration initiated. Verification code sent to email',
+    message: 'User registered successfully',
+    ...result,
+  });
+});
+
+const requestVerification = asyncHandler(async (req: any, res: Response) => {
+  const { email } = req.body as { email?: string };
+
+  if (!email) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email is required',
+    });
+  }
+
+  const isRegistered = await authService.isEmailRegistered(email);
+  if (isRegistered) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email already registered',
+    });
+  }
+
+  const { verificationCode } =
+    await authService.requestEmailVerification(email);
+  await sendVerificationEmail(email, verificationCode);
+
+  return res.status(200).json({
+    success: true,
+    message: 'Verification code sent',
   });
 });
 
@@ -113,9 +144,10 @@ const verifyEmail = asyncHandler(async (req: any, res: Response) => {
 
   await authService.verifyEmailToken(email, code);
 
-  const userData = { email };
-  const result = await authService.createUser(userData);
-  return res.status(200).json(result);
+  return res.status(200).json({
+    success: true,
+    message: 'Email verified successfully',
+  });
 });
 
 const refreshToken = asyncHandler(async (req: any, res: Response) => {
@@ -137,10 +169,8 @@ const requestStudentVerification = asyncHandler(
       });
     }
 
-    const verificationCode = Math.random()
-      .toString(36)
-      .substring(2, 8)
-      .toUpperCase();
+    const { verificationCode } =
+      await authService.requestEmailVerification(email);
     await sendVerificationEmail(email, verificationCode);
 
     return res.status(200).json({
@@ -188,7 +218,9 @@ const getSession = asyncHandler(async (req: any, res: Response) => {
   });
 
   if (!session) {
-    return res.status(401).json({ success: false, message: 'No active session' });
+    return res
+      .status(401)
+      .json({ success: false, message: 'No active session' });
   }
 
   return res.status(200).json({ success: true, session });
@@ -205,7 +237,7 @@ export {
   register as registerUser,
   login as loginUser,
   verifyEmail as verifyCode,
-  register as requestVerification,
+  requestVerification,
   requestStudentVerification,
   verifyStudent,
   upgradeToStudent,

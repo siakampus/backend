@@ -1,5 +1,3 @@
-import 'dotenv/config';
-import { Express } from 'express';
-declare const app: Express;
+declare const app: any;
 export default app;
 //# sourceMappingURL=index.d.ts.map

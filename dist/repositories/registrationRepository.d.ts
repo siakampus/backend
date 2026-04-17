@@ -9,11 +9,11 @@ interface FindRegistrationsOptions {
 }
 interface RegistrationDataSelect {
     fullName: string;
-    nik: string;
-    dateOfBirth: Date;
-    gender: string;
-    programChoice1Faculty: string;
-    programChoice1Major: string;
+    nik: string | null;
+    dateOfBirth: Date | null;
+    gender: string | null;
+    programChoice1Faculty: string | null;
+    programChoice1Major: string | null;
     feedback: string | null;
     createdAt: Date;
 }

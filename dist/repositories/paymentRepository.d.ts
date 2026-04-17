@@ -6,7 +6,8 @@ interface Bill {
     payments: Array<{
         id: number;
         createdAt: Date;
-        paymentProofFileId?: number;
+        paymentDate: Date;
+        paymentProofFileId: number | null;
     }>;
 }
 interface UserAdmissionPath {
@@ -22,7 +23,7 @@ interface Payment {
     id: number;
     billId: number;
     paymentProofFilePath: string;
-    paymentProofFileId?: number;
+    paymentProofFileId: number | null;
     paymentDate: Date;
     createdBy: number;
     updatedBy: number;

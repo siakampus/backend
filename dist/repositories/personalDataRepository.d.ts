@@ -8,9 +8,7 @@ interface PersonalData {
     gender: string | null;
     motherName: string | null;
     nationality: string | null;
-    addressOrigin: string | null;
-    countryOrigin: string | null;
-    registrationId: number;
+    registrationId: number | null;
     createdAt: Date;
     updatedAt: Date;
 }

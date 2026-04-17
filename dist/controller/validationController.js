@@ -9,33 +9,35 @@ const validateRegistration = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const { registrationId } = req.body;
     if (!registrationId) {
-        return res.status(400).json({
+        res.status(400).json({
             success: false,
             message: 'registrationId is required',
         });
+        return;
     }
     const validation = await validationService.validateRegistrations([
         registrationId,
     ]);
-    const mappedResponse = validationMapper.toValidationResultDTO(validation);
+    const mappedResponse = validationMapper.toValidationResultDTO(validation.validated, validation.failed);
     res.status(200).json(mappedResponse);
 });
 const validateMultipleRegistrations = asyncHandler(async (req, res) => {
     const { registrationIds } = req.body;
     if (!registrationIds || !Array.isArray(registrationIds)) {
-        return res.status(400).json({
+        res.status(400).json({
             success: false,
             message: 'registrationIds array is required',
         });
+        return;
     }
     const validation = await validationService.validateRegistrations(registrationIds);
-    const mappedResponse = validationMapper.toValidationResultDTO(validation);
+    const mappedResponse = validationMapper.toValidationResultDTO(validation.validated, validation.failed);
     res.status(200).json(mappedResponse);
 });
 const validateStudentRegistration = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const validation = await validationService.validateRegistrations([userId]);
-    const mappedResponse = validationMapper.toValidationResultDTO(validation);
+    const mappedResponse = validationMapper.toValidationResultDTO(validation.validated, validation.failed);
     res.status(200).json(mappedResponse);
 });
 const getValidationRules = asyncHandler(async (req, res) => {
