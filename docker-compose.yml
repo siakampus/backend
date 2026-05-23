@@ -1,0 +1,95 @@
+# ─────────────────────────────────────────────────────────
+# SIA Kampus Backend — Docker Compose (Standalone Production)
+#
+# Usage:
+#   docker compose up -d          ← start everything
+#   docker compose down           ← stop everything
+#   docker compose logs -f app    ← see API logs
+#   docker compose ps             ← check status
+#
+# The API will be available at http://localhost:8000
+# Swagger docs at http://localhost:8000/api-docs
+# ─────────────────────────────────────────────────────────
+
+services:
+  # ── PostgreSQL ──────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: sia_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: backend_sia
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d backend_sia"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── MongoDB (for file metadata) ─────────────────────────
+  mongodb:
+    image: mongo:7.0-jammy
+    container_name: sia_mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── SIA Backend API ─────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sia_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      DATABASE_URL: "postgresql://postgres:password@db:5432/backend_sia?schema=public"
+      MONGODB_URI: "mongodb://mongodb:27017/sia_backend"
+      BASE_URL: "http://localhost:8000"
+
+      # Auth
+      BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-8SN0LwhSKGPGTTEs45AjvASkHYFiQW4V}"
+      BETTER_AUTH_URL: "http://localhost:8000"
+
+      # Email (override with your real credentials in .env)
+      SMTP_HOST: "${SMTP_HOST:-smtp.gmail.com}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_SECURE: "${SMTP_SECURE:-false}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      FROM_EMAIL: "${FROM_EMAIL:-noreply@sia-backend.com}"
+      EMAIL_USER: "${EMAIL_USER:-}"
+      EMAIL_PASS: "${EMAIL_PASS:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - app_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  app_uploads:

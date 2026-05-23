@@ -83,6 +83,7 @@ export class AuthService {
             });
             const registrationData = await tx.registrationData.create({
                 data: {
+                    userId: user.id, // required direct relation to User
                     registrationId: registration.id,
                     fullName: fullName || 'N/A',
                     nik: nik ?? null,

@@ -111,3 +111,5 @@ export const requireGuest = requireRole('guest');
 export const requireCalonMahasiswa = requireRole('calon_mahasiswa');
 export const requireStudentOrCalonMahasiswa = requireRole('student', 'calon_mahasiswa');
 export const requireAdmin = requireRole('admin');
+export const requireAssistantLecturer = requireRole('assistant_lecturer');
+export const requireLecturerOrAssistant = requireRole('lecturer', 'assistant_lecturer');

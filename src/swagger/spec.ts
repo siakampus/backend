@@ -1,0 +1,1393 @@
+/**
+ * OpenAPI 3.0 specification for the SIA Kampus backend.
+ *
+ * This object is consumed by swagger-jsdoc and mounted via swagger-ui-express
+ * in src/index.ts. Keep route documentation here rather than as inline JSDoc
+ * in controller files so the spec stays centrally visible.
+ */
+const PORT = parseInt(process.env.PORT || '3000', 10);
+
+export const swaggerSpec = {
+  openapi: '3.0.0',
+  info: {
+    title: 'Backend SIA API',
+    version: '2.0.0',
+    description:
+      'Student Information System API for registration, authentication, and payment management',
+  },
+  servers: [
+    {
+      url: `http://localhost:${PORT}`,
+      description: 'Development server',
+    },
+  ],
+  components: {
+    securitySchemes: {
+      BearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Enter JWT token obtained from login endpoint',
+      },
+    },
+  },
+  tags: [
+    {
+      name: 'Authentication',
+      description:
+        'Login, register, email verification, student verification, refresh token, and user profile',
+    },
+    {
+      name: 'Student – Registration',
+      description:
+        'Student registration process: section-based data, personal data, file uploads, and PDF generation',
+    },
+    {
+      name: 'Admin – Registration Management',
+      description:
+        'Admin endpoints for managing student registrations: list, details, validation, feedback, results, and locking',
+    },
+    {
+      name: 'Admin – Payment Management',
+      description:
+        'Admin endpoints for managing user payments: list, details, confirmation, and proof file downloads',
+    },
+    {
+      name: 'Admin – Lecture Management',
+      description:
+        'Admin endpoints for managing lectures/classes: create, list, update, delete, assign lecturers, enroll students, and view attendance',
+    },
+    {
+      name: 'Admin – User Management',
+      description:
+        'Admin endpoints for managing users: list, view details, change roles, activate/deactivate, and reset passwords',
+    },
+    {
+      name: 'Admin – Lecturer Management',
+      description:
+        'Admin endpoints for managing lecturer accounts: create, list, update, and deactivate/reactivate',
+    },
+    {
+      name: 'Lecturer – Assistant Lecturer Assignment',
+      description:
+        'Lecturer endpoints for assigning students as assistant lecturers and managing their roles',
+    },
+    {
+      name: 'Course Management',
+      description:
+        'Course CRUD for admin/lecturer and course viewing for students',
+    },
+    {
+      name: 'Assignment Management',
+      description:
+        'Assignment CRUD for admin/lecturer, student submission, and grading',
+    },
+    {
+      name: 'System',
+      description: 'System health and monitoring',
+    },
+  ],
+  paths: {
+    // ── System ─────────────────────────────────────────────────────────────
+    '/health': {
+      get: {
+        summary: 'Health check',
+        tags: ['System'],
+        responses: {
+          200: {
+            description: 'Server is healthy',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string' },
+                    timestamp: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    // ── Authentication ──────────────────────────────────────────────────────
+    '/auth/request-verification': {
+      post: {
+        summary: 'Request email verification OTP',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { email: { type: 'string', format: 'email' } },
+                required: ['email'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Verification code sent' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/auth/verify-code': {
+      post: {
+        summary: 'Verify email code',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', format: 'email' },
+                  code: { type: 'string' },
+                },
+                required: ['email', 'code'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Email verified' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        summary: 'Register new user',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string' },
+                  role: { type: 'string', enum: ['guest', 'student', 'lecturer'] },
+                },
+                required: ['email', 'password', 'role'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'User registered successfully' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/auth/login': {
+      post: {
+        summary: 'User login',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string' },
+                },
+                required: ['email', 'password'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Login successful' },
+          401: { description: 'Invalid credentials' },
+        },
+      },
+    },
+    '/auth/forgot-password': {
+      post: {
+        summary: 'Request password reset email',
+        description: 'Sends a password-reset link to the user\'s email. Always returns 200 to prevent user enumeration.',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', format: 'email', description: 'The email address of the account' },
+                  redirectTo: { type: 'string', description: 'Optional URL where the user will be redirected after clicking the reset link' },
+                },
+                required: ['email'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Password reset email sent (if account exists)',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    message: { type: 'string', example: 'If an account with that email exists, a password-reset link has been sent.' },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Email is required' },
+        },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        summary: 'Reset password using token',
+        description: 'Resets the user\'s password using the token received via the reset email link. Revokes all other sessions.',
+        tags: ['Authentication'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  token: { type: 'string', description: 'The password-reset token from the email link' },
+                  newPassword: { type: 'string', description: 'The new password (min 8 characters)' },
+                },
+                required: ['token', 'newPassword'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Password reset successful',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    message: { type: 'string', example: 'Password has been reset successfully' },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Token and new password are required' },
+          401: { description: 'Invalid or expired token' },
+        },
+      },
+    },
+    '/auth/profile': {
+      get: {
+        summary: 'Get user profile',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'User profile data' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/auth/refresh-token': {
+      post: {
+        summary: 'Refresh authentication token',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Token refreshed' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+
+    // ── Student – Registration ──────────────────────────────────────────────
+    '/auth/registration/sections': {
+      get: {
+        summary: 'Get registration sections',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'List of registration sections' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/auth/registration/section/{sectionId}': {
+      get: {
+        summary: 'Get specific registration section',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'sectionId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Section details' },
+          404: { description: 'Section not found' },
+        },
+      },
+    },
+    '/auth/registration/section/{sectionId}/save': {
+      post: {
+        summary: 'Save registration section data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'sectionId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { type: 'object', properties: { data: { type: 'object' } } },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Data saved successfully' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+
+    // ── User profile ────────────────────────────────────────────────────────
+    '/user/profile': {
+      get: {
+        summary: 'Get user profile details',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'User profile' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/user/phone': {
+      put: {
+        summary: 'Update phone number',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { phoneNumber: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Phone updated' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/user/profile-picture': {
+      post: {
+        summary: 'Upload profile picture',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: { profilePicture: { type: 'string', format: 'binary' } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Profile picture uploaded' },
+          400: { description: 'Bad request' },
+        },
+      },
+      get: {
+        summary: 'Get profile picture',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Profile picture' },
+          404: { description: 'Not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete profile picture',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Picture deleted' },
+          404: { description: 'Not found' },
+        },
+      },
+    },
+
+    // ── Personal / Admission data ───────────────────────────────────────────
+    '/admissiondata/{type}': {
+      get: {
+        summary: 'Get personal/admission data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'type', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'Personal data' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      put: {
+        summary: 'Update personal/admission data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'type', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: { type: 'object', properties: { data: { type: 'object' } } },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Data updated' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/admissiondata/locked': {
+      get: {
+        summary: 'Get personal data lock status',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Lock status' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/admissiondata/lock': {
+      put: {
+        summary: 'Lock personal data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Data locked' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+    '/admissiondata/generate-pdf': {
+      post: {
+        summary: 'Generate PDF of personal data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'PDF generated' },
+          400: { description: 'Bad request' },
+        },
+      },
+    },
+
+    // ── Admin – Registration Management ────────────────────────────────────
+    '/admin/registrations': {
+      get: {
+        summary: 'Get all registrations',
+        tags: ['Admin – Registration Management'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'List of registrations' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/admin/registrations/{id}': {
+      get: {
+        summary: 'Get registration details',
+        tags: ['Admin – Registration Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Registration details' },
+          404: { description: 'Not found' },
+        },
+      },
+    },
+
+    // ── Admin – Payment Management ──────────────────────────────────────────
+    '/api/payment-registration': {
+      get: {
+        summary: 'Get payment records',
+        tags: ['Admin – Payment Management'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'List of payments' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+
+    // ── Admin – Lecture Management ──────────────────────────────────────────
+    '/admin/lectures': {
+      get: {
+        summary: 'List all lectures',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'semester', in: 'query', schema: { type: 'integer' } },
+          { name: 'recordStatus', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'List of lectures with pagination' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        summary: 'Create a new lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  code: { type: 'string' },
+                  description: { type: 'string' },
+                  semester: { type: 'integer' },
+                  credits: { type: 'integer' },
+                },
+                required: ['name'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Lecture created successfully' },
+          400: { description: 'Bad request' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/admin/lectures/{id}': {
+      get: {
+        summary: 'Get lecture details',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecture details' },
+          404: { description: 'Lecture not found' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      put: {
+        summary: 'Update lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  code: { type: 'string' },
+                  description: { type: 'string' },
+                  semester: { type: 'integer' },
+                  credits: { type: 'integer' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Lecture updated successfully' },
+          400: { description: 'Bad request' },
+          404: { description: 'Lecture not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete lecture (soft delete)',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecture deleted successfully' },
+          404: { description: 'Lecture not found' },
+        },
+      },
+    },
+    '/admin/lectures/{id}/lecturers': {
+      get: {
+        summary: 'List lecturers assigned to lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'List of lecturers' },
+          404: { description: 'Lecture not found' },
+        },
+      },
+      post: {
+        summary: 'Assign lecturer to lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { lecturerId: { type: 'integer' } },
+                required: ['lecturerId'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Lecturer assigned successfully' },
+          404: { description: 'Lecture or lecturer not found' },
+          409: { description: 'Lecturer already assigned' },
+        },
+      },
+    },
+    '/admin/lectures/{id}/lecturers/{lecturerId}': {
+      delete: {
+        summary: 'Remove lecturer from lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'lecturerId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecturer removed successfully' },
+          404: { description: 'Lecturer not found in lecture' },
+        },
+      },
+    },
+    '/admin/lectures/{id}/students': {
+      get: {
+        summary: 'List students in lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: {
+          200: { description: 'List of students with pagination' },
+          404: { description: 'Lecture not found' },
+        },
+      },
+      post: {
+        summary: 'Add student to lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { studentId: { type: 'integer' } },
+                required: ['studentId'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Student added successfully' },
+          404: { description: 'Lecture or student not found' },
+          409: { description: 'Student already enrolled' },
+        },
+      },
+    },
+    '/admin/lectures/{id}/students/{studentId}': {
+      delete: {
+        summary: 'Remove student from lecture',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'studentId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Student removed successfully' },
+          404: { description: 'Student not found in lecture' },
+        },
+      },
+    },
+    '/admin/lectures/{id}/attendance': {
+      get: {
+        summary: 'Get lecture attendance records',
+        tags: ['Admin – Lecture Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: {
+          200: { description: 'Attendance records' },
+          404: { description: 'Lecture not found' },
+        },
+      },
+    },
+
+    // ── Admin – User Management ─────────────────────────────────────────────
+    '/admin/users': {
+      get: {
+        summary: 'List all users',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+          { name: 'role', in: 'query', schema: { type: 'string' } },
+          { name: 'recordStatus', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'List of users with pagination' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/admin/users/{id}': {
+      get: {
+        summary: 'Get user details',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'User details' },
+          404: { description: 'User not found' },
+        },
+      },
+    },
+    '/admin/users/{id}/role': {
+      patch: {
+        summary: 'Change user role',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  role: {
+                    type: 'string',
+                    enum: ['guest', 'calon_mahasiswa', 'student', 'assistant_lecturer', 'lecturer', 'admin'],
+                  },
+                },
+                required: ['role'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'User role updated' },
+          400: { description: 'Invalid role' },
+          404: { description: 'User not found' },
+        },
+      },
+    },
+    '/admin/users/{id}/status': {
+      patch: {
+        summary: 'Activate or deactivate user',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  recordStatus: { type: 'string', enum: ['active', 'inactive'] },
+                },
+                required: ['recordStatus'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'User status updated' },
+          400: { description: 'Invalid status' },
+          404: { description: 'User not found' },
+        },
+      },
+    },
+    '/admin/users/{id}/reset-password': {
+      post: {
+        summary: 'Reset user password',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Password reset email sent' },
+          404: { description: 'User not found' },
+          422: { description: 'User has no credential account' },
+        },
+      },
+    },
+
+    // ── Admin – Lecturer Management ─────────────────────────────────────────
+    '/admin/lecturers': {
+      get: {
+        summary: 'List all lecturers',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+          { name: 'faculty', in: 'query', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'List of lecturers with pagination' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        summary: 'Create a new lecturer account',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: { type: 'string', format: 'email' },
+                  fullName: { type: 'string' },
+                  nip: { type: 'string' },
+                  nik: { type: 'string' },
+                  phoneNumber: { type: 'string' },
+                  faculty: { type: 'string' },
+                  course: { type: 'string' },
+                  academics: { type: 'string' },
+                  tempPassword: { type: 'string' },
+                },
+                required: ['email', 'fullName', 'nip', 'nik', 'phoneNumber', 'faculty', 'course', 'academics'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Lecturer created successfully' },
+          400: { description: 'Missing required fields' },
+          409: { description: 'Email already registered' },
+        },
+      },
+    },
+    '/admin/lecturers/{id}': {
+      get: {
+        summary: 'Get lecturer details',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecturer details' },
+          404: { description: 'Lecturer not found' },
+        },
+      },
+      put: {
+        summary: 'Update lecturer profile',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  fullName: { type: 'string' },
+                  nip: { type: 'string' },
+                  nik: { type: 'string' },
+                  phoneNumber: { type: 'string' },
+                  faculty: { type: 'string' },
+                  course: { type: 'string' },
+                  academics: { type: 'string' },
+                  status: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Lecturer updated successfully' },
+          404: { description: 'Lecturer not found' },
+        },
+      },
+    },
+    '/admin/lecturers/{id}/deactivate': {
+      patch: {
+        summary: 'Deactivate lecturer',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecturer deactivated' },
+          404: { description: 'Lecturer not found' },
+        },
+      },
+    },
+    '/admin/lecturers/{id}/reactivate': {
+      patch: {
+        summary: 'Reactivate lecturer',
+        tags: ['Admin – Lecturer Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Lecturer reactivated' },
+          404: { description: 'Lecturer not found' },
+        },
+      },
+    },
+
+    // ── Lecturer – Assistant Lecturer Assignment ────────────────────────────
+    '/lecturer/assistants': {
+      get: {
+        summary: 'List all assistant lecturers',
+        tags: ['Lecturer – Assistant Lecturer Assignment'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: {
+          200: { description: 'List of assistant lecturers' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/lecturer/assistants/assign': {
+      post: {
+        summary: 'Assign student as assistant lecturer',
+        tags: ['Lecturer – Assistant Lecturer Assignment'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { studentUserId: { type: 'integer' } },
+                required: ['studentUserId'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Student assigned as assistant lecturer' },
+          400: { description: 'Invalid student ID' },
+          404: { description: 'Student not found' },
+          422: { description: 'Student is not eligible for assignment' },
+        },
+      },
+    },
+    '/lecturer/assistants/remove': {
+      delete: {
+        summary: 'Remove assistant lecturer role from user',
+        tags: ['Lecturer – Assistant Lecturer Assignment'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { studentUserId: { type: 'integer' } },
+                required: ['studentUserId'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Assistant lecturer role removed' },
+          400: { description: 'Invalid student ID' },
+          404: { description: 'User not found' },
+          422: { description: 'User is not an assistant lecturer' },
+        },
+      },
+    },
+
+    // ── Course Management ───────────────────────────────────────────────────
+    '/courses': {
+      post: {
+        summary: 'Create a new course',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  classId: { type: 'integer', description: 'ID of the class this course belongs to' },
+                },
+                required: ['title', 'classId'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Course created successfully' },
+          400: { description: 'Bad request' },
+          404: { description: 'Class not found' },
+        },
+      },
+      get: {
+        summary: 'List courses',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'classId', in: 'query', schema: { type: 'integer' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: {
+          200: { description: 'List of courses with pagination' },
+        },
+      },
+    },
+    '/courses/{id}': {
+      get: {
+        summary: 'Get course details with assignments',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Course details' },
+          404: { description: 'Course not found' },
+        },
+      },
+      put: {
+        summary: 'Update course',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Course updated' },
+          404: { description: 'Course not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete course (soft delete)',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Course deleted' },
+          404: { description: 'Course not found' },
+        },
+      },
+    },
+    '/courses/student/my-courses': {
+      get: {
+        summary: 'Get enrolled courses (student)',
+        description: 'Returns all courses for classes the authenticated student is enrolled in',
+        tags: ['Course Management'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'List of enrolled courses' },
+          404: { description: 'Student record not found' },
+        },
+      },
+    },
+
+    // ── Assignment Management ────────────────────────────────────────────────
+    '/assignments': {
+      post: {
+        summary: 'Create a new assignment',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  courseId: { type: 'integer' },
+                  dueDate: { type: 'string', format: 'date-time' },
+                  maxScore: { type: 'integer' },
+                },
+                required: ['title', 'courseId'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Assignment created' },
+          400: { description: 'Bad request' },
+          404: { description: 'Course not found' },
+        },
+      },
+    },
+    '/assignments/course/{courseId}': {
+      get: {
+        summary: 'List assignments for a course',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: {
+          200: { description: 'List of assignments' },
+          404: { description: 'Course not found' },
+        },
+      },
+    },
+    '/assignments/{id}': {
+      get: {
+        summary: 'Get assignment details',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Assignment details' },
+          404: { description: 'Assignment not found' },
+        },
+      },
+      put: {
+        summary: 'Update assignment',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  dueDate: { type: 'string', format: 'date-time', nullable: true },
+                  maxScore: { type: 'integer', nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Assignment updated' },
+          404: { description: 'Assignment not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete assignment (soft delete)',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Assignment deleted' },
+          404: { description: 'Assignment not found' },
+        },
+      },
+    },
+    '/assignments/{id}/submissions': {
+      get: {
+        summary: 'List submissions for an assignment (admin/lecturer)',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 50 } },
+        ],
+        responses: {
+          200: { description: 'List of submissions' },
+          404: { description: 'Assignment not found' },
+        },
+      },
+    },
+    '/assignments/submissions/{submissionId}/grade': {
+      patch: {
+        summary: 'Grade a submission (admin/lecturer)',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'submissionId', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  score: { type: 'integer', minimum: 0 },
+                  feedback: { type: 'string' },
+                },
+                required: ['score'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Submission graded' },
+          400: { description: 'Invalid score' },
+          404: { description: 'Submission not found' },
+        },
+      },
+    },
+    '/assignments/{id}/submit': {
+      post: {
+        summary: 'Submit assignment (student)',
+        description: 'Student submits work for an assignment. Supports resubmission. Can include text content and/or a file upload.',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: {
+                  content: { type: 'string', description: 'Text content of the submission' },
+                  file: { type: 'string', format: 'binary', description: 'File attachment' },
+                },
+              },
+            },
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  content: { type: 'string' },
+                  fileUrl: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Assignment submitted' },
+          400: { description: 'Deadline passed' },
+          403: { description: 'Student not enrolled' },
+          404: { description: 'Assignment or student not found' },
+        },
+      },
+    },
+    '/assignments/{id}/my-submission': {
+      get: {
+        summary: 'View own submission (student)',
+        tags: ['Assignment Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Submission data (or null if not submitted)' },
+          404: { description: 'Student not found' },
+        },
+      },
+    },
+  },
+};

@@ -16,6 +16,8 @@ import {
   requestStudentVerification,
   verifyStudent,
   upgradeToStudent,
+  forgotPassword,
+  resetPassword,
 } from './controller/loginregistercontrollers.js';
 
 import fileControllerRouter from './controller/fileController.js';
@@ -59,6 +61,13 @@ import {
 // Import controllers that still use router pattern
 import adminController from './controller/adminController.js';
 import admissionPathController from './controller/admissionPathController.js';
+import lecturerManagementController from './controller/lecturerManagementController.js';
+import lectureController from './controller/lectureController.js';
+import userManagementController from './controller/userManagementController.js';
+import assistantLecturerController from './controller/assistantLecturerController.js';
+import paymentController from './controller/paymentController.js';
+import courseController from './controller/courseController.js';
+import assignmentController from './controller/assignmentController.js';
 
 const router: Router = express.Router();
 
@@ -67,6 +76,8 @@ router.post('/auth/request-verification', requestVerification);
 router.post('/auth/verify-code', verifyCode);
 router.post('/auth/register', registerUser);
 router.post('/auth/login', loginUser);
+router.post('/auth/forgot-password', forgotPassword);
+router.post('/auth/reset-password', resetPassword);
 router.post(
   '/auth/request-student-verification',
   authenticateJWT,
@@ -179,7 +190,28 @@ if (fileControllerRouter) {
 // Admin routes
 router.use('/admin', adminController);
 
+// Admin: Lecturer management
+router.use('/admin/lecturers', lecturerManagementController);
+
+// Admin: User management
+router.use('/admin/users', userManagementController);
+
+// Admin: Lecture management
+router.use('/admin/lectures', lectureController);
+
+// Lecturer: Assistant lecturer assignment
+router.use('/lecturer/assistants', assistantLecturerController);
+
 // Admission path routes
 router.use('/admission-paths', admissionPathController);
+
+// Payment routes
+router.use('/api/payment-registration', paymentController);
+
+// Course management (admin/lecturer CRUD + student viewing)
+router.use('/courses', courseController);
+
+// Assignment management (admin/lecturer CRUD + student submission)
+router.use('/assignments', assignmentController);
 
 export default router;

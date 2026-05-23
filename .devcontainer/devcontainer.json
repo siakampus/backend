@@ -45,7 +45,7 @@
     }
   },
 
-  "postCreateCommand": "pnpm install && pnpm run gen:orm || true",
+  "postCreateCommand": "[ -d node_modules/.pnpm ] && echo 'Dependencies cached, skipping install' || pnpm install && pnpm run gen:orm || true",
   "postStartCommand": "pnpm run db:push || true",
   "updateContentCommand": "pnpm install",
   "remoteUser": "node",

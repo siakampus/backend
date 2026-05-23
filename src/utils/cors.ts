@@ -65,12 +65,19 @@ export function getAllowedCorsOrigins(): string[] {
 
 export function createCorsOptions(): CorsOptionsDelegate {
   const allowedOrigins = getAllowedCorsOrigins();
+  const isDev = process.env.NODE_ENV !== 'production';
 
   return (req, callback) => {
     const requestOrigin = req.headers.origin;
 
     if (!requestOrigin) {
       callback(null, { origin: true, credentials: true });
+      return;
+    }
+
+    // In development, allow all origins (supports forwarded ports, tunnels, etc.)
+    if (isDev) {
+      callback(null, { origin: requestOrigin, credentials: true });
       return;
     }
 

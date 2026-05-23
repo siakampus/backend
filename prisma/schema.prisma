@@ -34,8 +34,8 @@ model User {
   emailToken        Int?               @map("email_token")
   profilePicture    String?            @map("profile_picture")
 
-  creator      User?  @relation("UserCreator", fields: [createdBy], references: [id])
-  updater      User?  @relation("UserUpdater", fields: [updatedBy], references: [id])
+  creator      User?  @relation("UserCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater      User?  @relation("UserUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
   createdUsers User[] @relation("UserCreator")
   updatedUsers User[] @relation("UserUpdater")
 
@@ -69,6 +69,12 @@ model User {
   // File upload relations
   uploadedFiles FileMetadata[] @relation("FileUploader")
 
+  // Course & Assignment relations
+  coursesCreated      Course[]     @relation("CourseCreator")
+  coursesUpdated      Course[]     @relation("CourseUpdater")
+  assignmentsCreated  Assignment[] @relation("AssignmentCreator")
+  assignmentsUpdated  Assignment[] @relation("AssignmentUpdater")
+
   @@map("users")
 }
 
@@ -87,6 +93,7 @@ model Student {
   attendances   Attendance[]
   classStudents ClassStudent[]
   grades        Grade[]
+  submissions   AssignmentSubmission[]
 
   @@map("students")
 }
@@ -108,7 +115,7 @@ model Lecturer {
   course       String
   academics    String
 
-  user           User            @relation("LecturerUser", fields: [userId], references: [id])
+  user           User            @relation("LecturerUser", fields: [userId], references: [id], onDelete: Cascade)
   creator        User            @relation("LecturerCreator", fields: [createdBy], references: [id])
   updater        User            @relation("LecturerUpdater", fields: [updatedBy], references: [id])
   classLecturers ClassLecturer[]
@@ -133,6 +140,7 @@ model Class {
   classStudents  ClassStudent[]
   classLecturers ClassLecturer[]
   grades         Grade[]
+  courses        Course[]
 
   @@map("classes")
 }
@@ -188,7 +196,7 @@ model Message {
   recordStatus String   @map("record_status")
   messageText  String   @map("message_text")
 
-  sender     User               @relation("SentMessages", fields: [senderId], references: [id])
+  sender     User               @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   creator    User               @relation("MessageCreator", fields: [createdBy], references: [id])
   updater    User               @relation("MessageUpdater", fields: [updatedBy], references: [id])
   recipients MessageRecipient[]
@@ -201,8 +209,8 @@ model MessageRecipient {
   messageId  Int @map("message_id")
   receiverId Int @map("receiver_id")
 
-  message  Message @relation(fields: [messageId], references: [id])
-  receiver User    @relation("MessageRecipientReceiver", fields: [receiverId], references: [id])
+  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  receiver User    @relation("MessageRecipientReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
 
   @@map("message_recipients")
 }
@@ -242,7 +250,7 @@ model Payment {
   updatedBy            Int      @map("updated_by")
   recordStatus         String   @map("record_status")
 
-  bill    Bill @relation(fields: [billId], references: [id])
+  bill    Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
   creator User @relation("PaymentCreator", fields: [createdBy], references: [id])
   updater User @relation("PaymentUpdater", fields: [updatedBy], references: [id])
 
@@ -260,7 +268,7 @@ model Bill {
   updatedBy    Int      @map("updated_by")
   recordStatus String   @map("record_status")
 
-  user     User      @relation(fields: [userId], references: [id])
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   creator  User      @relation("BillCreator", fields: [createdBy], references: [id])
   updater  User      @relation("BillUpdater", fields: [updatedBy], references: [id])
   payments Payment[]
@@ -277,7 +285,7 @@ model Registration {
   isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
   isValidated          Boolean @default(false) @map("is_validated")
 
-  user             User                   @relation(fields: [userId], references: [id])
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   registrationData RegistrationData[]
   admissionHistory UserAdmissionHistory[]
 
@@ -385,11 +393,11 @@ model RegistrationData {
   recordStatus String?  @map("record_status")
 
   // Relations
-  user         User         @relation(fields: [userId], references: [id])
-  registration Registration @relation(fields: [registrationId], references: [id])
-  creator      User?        @relation("RegistrationDataCreator", fields: [createdBy], references: [id])
-  updater      User?        @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id])
-  feedbackUser User?        @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id])
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  creator      User?        @relation("RegistrationDataCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater      User?        @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+  feedbackUser User?        @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id], onDelete: SetNull)
 
   @@map("registration_data")
 }
@@ -417,8 +425,8 @@ model UserAdmissionHistory {
   registrationId  Int      @map("registration_id")
 
   admissionPath AdmissionPath @relation(fields: [admissionPathId], references: [id])
-  user          User          @relation(fields: [userId], references: [id])
-  registration  Registration  @relation(fields: [registrationId], references: [id])
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  registration  Registration  @relation(fields: [registrationId], references: [id], onDelete: Cascade)
 
   @@map("user_admission_histories")
 }
@@ -508,9 +516,69 @@ model FileMetadata {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   // Relations
-  uploader User? @relation("FileUploader", fields: [uploadedBy], references: [id])
+  uploader User? @relation("FileUploader", fields: [uploadedBy], references: [id], onDelete: SetNull)
 
   @@map("file_metadata")
+}
+
+// =========== courses & assignments ===========
+model Course {
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?
+  classId      Int      @map("class_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdBy    Int      @map("created_by")
+  updatedBy    Int      @map("updated_by")
+  recordStatus String   @map("record_status")
+
+  class       Class        @relation(fields: [classId], references: [id])
+  creator     User         @relation("CourseCreator", fields: [createdBy], references: [id])
+  updater     User         @relation("CourseUpdater", fields: [updatedBy], references: [id])
+  assignments Assignment[]
+
+  @@map("courses")
+}
+
+model Assignment {
+  id           Int       @id @default(autoincrement())
+  title        String
+  description  String?
+  courseId      Int       @map("course_id")
+  dueDate      DateTime? @map("due_date")
+  maxScore     Int?      @map("max_score")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  createdBy    Int       @map("created_by")
+  updatedBy    Int       @map("updated_by")
+  recordStatus String    @map("record_status")
+
+  course      Course                @relation(fields: [courseId], references: [id])
+  creator     User                  @relation("AssignmentCreator", fields: [createdBy], references: [id])
+  updater     User                  @relation("AssignmentUpdater", fields: [updatedBy], references: [id])
+  submissions AssignmentSubmission[]
+
+  @@map("assignments")
+}
+
+model AssignmentSubmission {
+  id           Int      @id @default(autoincrement())
+  assignmentId Int      @map("assignment_id")
+  studentId    Int      @map("student_id")
+  content      String?
+  fileUrl      String?  @map("file_url")
+  score        Int?
+  feedback     String?
+  submittedAt  DateTime @default(now()) @map("submitted_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  recordStatus String   @map("record_status")
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  student    Student    @relation(fields: [studentId], references: [id])
+
+  @@unique([assignmentId, studentId])
+  @@map("assignment_submissions")
 }
 
 // =========== BetterAuth tables ===========

@@ -20,4 +20,6 @@ export declare const requireGuest: (req: Request, res: Response, next: NextFunct
 export declare const requireCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => void;
 export declare const requireStudentOrCalonMahasiswa: (req: Request, res: Response, next: NextFunction) => void;
 export declare const requireAdmin: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireAssistantLecturer: (req: Request, res: Response, next: NextFunction) => void;
+export declare const requireLecturerOrAssistant: (req: Request, res: Response, next: NextFunction) => void;
 //# sourceMappingURL=auth.d.ts.map

@@ -1,18 +1,5 @@
-
-> backend_sia@1.0.0 start
-> node src/index.js
-
-Server running on http://localhost:8000
+nohup: ignoring input
+[dotenv@17.2.3] injecting env (0) from .env -- tip: 🗂️ backup and recover secrets: https://dotenvx.com/ops
+Server running on: http://localhost:8000
 API Documentation: http://localhost:8000/api-docs
-Health Check: http://localhost:8000/health
-Environment: development
-Connected to PostgreSQL for file storage
-Using configured SMTP: smtp.gmail.com:587
-Email sent successfully!
-Preview URL: false
-Using configured SMTP: smtp.gmail.com:587
-Email sent successfully!
-Preview URL: false
-Using configured SMTP: smtp.gmail.com:587
-Email sent successfully!
-Preview URL: false
+[BetterAuth] Created business user 12 (admin@test.com)

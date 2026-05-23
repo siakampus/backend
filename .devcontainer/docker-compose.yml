@@ -4,8 +4,12 @@ services:
       context: ..
       dockerfile: .devcontainer/Dockerfile
     working_dir: /workspace
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
     volumes:
       - ..:/workspace:cached
+      - /app/node_modules
       - node_modules:/workspace/node_modules
       - pnpm_store:/home/node/.local/share/pnpm
     environment:
@@ -15,12 +19,14 @@ services:
       - CHOKIDAR_USEPOLLING=true
       - PNPM_HOME=/home/node/.local/share/pnpm
       - PATH=/home/node/.local/share/pnpm:/workspace/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "8000:8000"
     user: node
+    command: nodemon -L index.ts
 
   db:
     image: postgres:15-alpine
@@ -34,7 +40,7 @@ services:
     ports:
       - "5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 5s
       timeout: 5s
       retries: 5

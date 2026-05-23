@@ -103,6 +103,141 @@ export async function sendVerificationEmail(email, verificationCode) {
         throw new Error('Failed to send verification email');
     }
 }
+export async function sendLecturerWelcomeEmail(email, fullName, tempPassword) {
+    try {
+        const transporter = await createTransporter();
+        const loginUrl = process.env.FRONTEND_URL ?? process.env.API_BASE_URL ?? 'http://localhost:3000';
+        const mailOptions = {
+            from: process.env.FROM_EMAIL,
+            to: email,
+            subject: 'Akun Dosen SIA Kampus — Selamat Datang',
+            html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1a56db;">Selamat Datang di SIA Kampus</h2>
+          <p>Halo <strong>${fullName}</strong>,</p>
+          <p>Akun dosen Anda telah dibuat oleh administrator. Berikut adalah informasi masuk Anda:</p>
+          <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin: 20px 0;">
+            <p style="margin: 4px 0;"><strong>Email:</strong> ${email}</p>
+            <p style="margin: 4px 0;"><strong>Kata Sandi Sementara:</strong> <code style="background:#e9ecef;padding:2px 6px;border-radius:4px;">${tempPassword}</code></p>
+          </div>
+          <p>Silakan masuk di <a href="${loginUrl}">${loginUrl}</a> dan segera ubah kata sandi Anda setelah login pertama.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #666; font-size: 14px;">
+            Jika Anda tidak merasa mendaftar, abaikan email ini atau hubungi administrator.
+          </p>
+        </div>
+      `,
+            text: `Selamat Datang di SIA Kampus\n\nHalo ${fullName},\n\nAkun dosen Anda telah dibuat.\n\nEmail: ${email}\nKata Sandi Sementara: ${tempPassword}\n\nSilakan masuk di ${loginUrl} dan segera ubah kata sandi Anda.`,
+        };
+        const info = await transporter.sendMail(mailOptions);
+        if (process.env.NODE_ENV === 'development') {
+            console.log('[Email] Lecturer welcome sent!');
+            console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
+        }
+        return {
+            success: true,
+            messageId: info.messageId,
+            previewUrl: process.env.NODE_ENV === 'development'
+                ? nodemailer.getTestMessageUrl(info) || null
+                : null,
+        };
+    }
+    catch (error) {
+        console.error('[Email] Lecturer welcome email failed:', error);
+        throw new Error('Failed to send lecturer welcome email');
+    }
+}
+export async function sendPasswordResetEmail(email, fullName, tempPassword) {
+    try {
+        const transporter = await createTransporter();
+        const loginUrl = process.env.FRONTEND_URL ?? process.env.API_BASE_URL ?? 'http://localhost:3000';
+        const mailOptions = {
+            from: process.env.FROM_EMAIL,
+            to: email,
+            subject: 'Reset Kata Sandi — SIA Kampus',
+            html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1a56db;">Reset Kata Sandi</h2>
+          <p>Halo <strong>${fullName}</strong>,</p>
+          <p>Administrator telah mereset kata sandi akun Anda. Gunakan kata sandi sementara di bawah ini untuk masuk:</p>
+          <div style="background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 8px; padding: 20px; margin: 20px 0;">
+            <p style="margin: 4px 0;"><strong>Email:</strong> ${email}</p>
+            <p style="margin: 4px 0;"><strong>Kata Sandi Sementara:</strong> <code style="background:#e9ecef;padding:2px 6px;border-radius:4px;">${tempPassword}</code></p>
+          </div>
+          <p>Silakan masuk di <a href="${loginUrl}">${loginUrl}</a> dan segera ubah kata sandi Anda.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #666; font-size: 14px;">
+            Jika Anda tidak meminta reset kata sandi, segera hubungi administrator.
+          </p>
+        </div>
+      `,
+            text: `Reset Kata Sandi SIA Kampus\n\nHalo ${fullName},\n\nKata sandi Anda telah direset.\nEmail: ${email}\nKata Sandi Sementara: ${tempPassword}\n\nSilakan masuk di ${loginUrl}.`,
+        };
+        const info = await transporter.sendMail(mailOptions);
+        return {
+            success: true,
+            messageId: info.messageId,
+            previewUrl: process.env.NODE_ENV === 'development'
+                ? nodemailer.getTestMessageUrl(info) || null
+                : null,
+        };
+    }
+    catch (error) {
+        console.error('[Email] Password reset email failed:', error);
+        throw new Error('Failed to send password reset email');
+    }
+}
+/**
+ * Send a forgot-password email containing a reset link.
+ * Used by BetterAuth's `sendResetPassword` hook.
+ */
+export async function sendForgotPasswordEmail(email, resetUrl) {
+    try {
+        const transporter = await createTransporter();
+        const mailOptions = {
+            from: process.env.FROM_EMAIL,
+            to: email,
+            subject: 'Reset Kata Sandi — SIA Kampus',
+            html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1a56db;">Reset Kata Sandi</h2>
+          <p>Anda menerima email ini karena ada permintaan untuk mereset kata sandi akun Anda.</p>
+          <p>Klik tombol di bawah ini untuk membuat kata sandi baru:</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${resetUrl}"
+               style="background-color: #1a56db; color: #ffffff; padding: 14px 32px;
+                      text-decoration: none; border-radius: 8px; font-size: 16px;
+                      display: inline-block;">
+              Reset Kata Sandi
+            </a>
+          </div>
+          <p style="color: #666; font-size: 14px;">Atau salin dan tempel tautan berikut di browser Anda:</p>
+          <p style="word-break: break-all; color: #1a56db; font-size: 14px;">${resetUrl}</p>
+          <p>Tautan ini berlaku selama <strong>1 jam</strong>. Jika Anda tidak meminta reset kata sandi, abaikan email ini.</p>
+          <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+          <p style="color: #999; font-size: 12px;">Email ini dikirim secara otomatis oleh SIA Kampus. Jangan membalas email ini.</p>
+        </div>
+      `,
+            text: `Reset Kata Sandi SIA Kampus\n\nAnda menerima email ini karena ada permintaan untuk mereset kata sandi.\n\nKlik tautan berikut untuk membuat kata sandi baru:\n${resetUrl}\n\nTautan berlaku selama 1 jam. Jika Anda tidak meminta reset kata sandi, abaikan email ini.`,
+        };
+        const info = await transporter.sendMail(mailOptions);
+        if (process.env.NODE_ENV === 'development') {
+            console.log('[Email] Forgot-password email sent!');
+            console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
+        }
+        return {
+            success: true,
+            messageId: info.messageId,
+            previewUrl: process.env.NODE_ENV === 'development'
+                ? nodemailer.getTestMessageUrl(info) || null
+                : null,
+        };
+    }
+    catch (error) {
+        console.error('[Email] Forgot-password email failed:', error);
+        throw new Error('Failed to send forgot-password email');
+    }
+}
 export async function testEmailConnection() {
     try {
         const transporter = await createTransporter();

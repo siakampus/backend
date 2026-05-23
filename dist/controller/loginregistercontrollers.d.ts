@@ -7,6 +7,8 @@ declare const verifyEmail: (req: Request, res: Response, next: import("express-s
 declare const requestStudentVerification: (req: Request, res: Response, next: import("express-serve-static-core").NextFunction) => void;
 declare const verifyStudent: (req: Request, res: Response, next: import("express-serve-static-core").NextFunction) => void;
 declare const upgradeToStudent: (req: Request, res: Response, next: import("express-serve-static-core").NextFunction) => void;
-export { register as registerUser, login as loginUser, verifyEmail as verifyCode, requestVerification, requestStudentVerification, verifyStudent, upgradeToStudent, };
+declare const forgotPassword: (req: Request, res: Response, next: import("express-serve-static-core").NextFunction) => void;
+declare const resetPassword: (req: Request, res: Response, next: import("express-serve-static-core").NextFunction) => void;
+export { register as registerUser, login as loginUser, verifyEmail as verifyCode, requestVerification, requestStudentVerification, verifyStudent, upgradeToStudent, forgotPassword, resetPassword, };
 export default router;
 //# sourceMappingURL=loginregistercontrollers.d.ts.map

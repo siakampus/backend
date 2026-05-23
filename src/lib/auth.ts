@@ -22,6 +22,7 @@ import prisma from '../utils/prisma.js';
 import { BillName } from '../enums/BillName.js';
 import { PaymentStatus } from '../enums/PaymentStatus.js';
 import { getAllowedCorsOrigins } from '../utils/cors.js';
+import { sendForgotPasswordEmail } from '../services/emailService.js';
 
 export const auth: ReturnType<typeof betterAuth> = betterAuth({
   // -------------------------------------------------------------------
@@ -42,6 +43,18 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
     enabled: true,
     requireEmailVerification: false,
     autoSignIn: true,
+
+    // ── Forgot-password flow ──────────────────────────────────────────
+    // BetterAuth generates a token and builds a URL; we just send it.
+    sendResetPassword: async ({ user, url }, _request) => {
+      // Fire-and-forget to avoid timing attacks
+      void sendForgotPasswordEmail(user.email, url);
+    },
+    resetPasswordTokenExpiresIn: 3600, // 1 hour
+    revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      console.log(`[BetterAuth] Password reset completed for ${user.email}`);
+    },
   },
 
   // -------------------------------------------------------------------
@@ -70,6 +83,7 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
   // Extend AuthUser with a `role` field so it travels in the session/JWT
   // -------------------------------------------------------------------
   user: {
+    modelName: 'authUser',
     additionalFields: {
       role: {
         type: 'string',
@@ -78,6 +92,18 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
         input: true,
       },
     },
+  },
+
+  session: {
+    modelName: 'authSession',
+  },
+
+  account: {
+    modelName: 'authAccount',
+  },
+
+  verification: {
+    modelName: 'authVerification',
   },
 
   // -------------------------------------------------------------------
@@ -104,11 +130,24 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
               },
             });
 
-            await prisma.registration.create({
+            const registration = await prisma.registration.create({
               data: {
                 userId: businessUser.id,
                 status: 'pending',
                 isLocked: false,
+              },
+            });
+
+            // Create the registration data record so personal data
+            // endpoints work immediately after sign-up
+            await prisma.registrationData.create({
+              data: {
+                userId: businessUser.id,
+                registrationId: registration.id,
+                fullName: authUser.name || 'N/A',
+                recordStatus: 'active',
+                createdBy: businessUser.id,
+                updatedBy: businessUser.id,
               },
             });
 

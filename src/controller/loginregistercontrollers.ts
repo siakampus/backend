@@ -226,11 +226,78 @@ const getSession = asyncHandler(async (req: any, res: Response) => {
   return res.status(200).json({ success: true, session });
 });
 
+// ============================================================
+// Forgot-password — POST /auth/forgot-password
+// Proxies to BetterAuth's forgetPassword (requestPasswordReset)
+// ============================================================
+const forgotPassword = asyncHandler(async (req: any, res: Response) => {
+  const { email, redirectTo } = req.body as {
+    email?: string;
+    redirectTo?: string;
+  };
+
+  if (!email) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email is required',
+    });
+  }
+
+  // Determine where the user will land after clicking the reset link.
+  // Falls back to FRONTEND_URL or BETTER_AUTH_URL + /reset-password.
+  const defaultRedirect =
+    (process.env.FRONTEND_URL ?? process.env.BETTER_AUTH_URL ?? 'http://localhost:3000') +
+    '/reset-password';
+
+  await auth.api.forgetPassword({
+    body: {
+      email,
+      redirectTo: redirectTo ?? defaultRedirect,
+    },
+  });
+
+  // Always return 200 regardless of whether the email exists to prevent
+  // user-enumeration attacks.
+  return res.status(200).json({
+    success: true,
+    message: 'If an account with that email exists, a password-reset link has been sent.',
+  });
+});
+
+// ============================================================
+// Reset-password — POST /auth/reset-password
+// Proxies to BetterAuth's resetPassword
+// ============================================================
+const resetPassword = asyncHandler(async (req: any, res: Response) => {
+  const { token, newPassword } = req.body as {
+    token?: string;
+    newPassword?: string;
+  };
+
+  if (!token || !newPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Token and new password are required',
+    });
+  }
+
+  await auth.api.resetPassword({
+    body: { token, newPassword },
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: 'Password has been reset successfully',
+  });
+});
+
 router.post('/login', login);
 router.post('/register', register);
 router.post('/verify-email', verifyEmail);
 router.post('/refresh-token', authenticateJWT, refreshToken);
 router.get('/session', getSession);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password', resetPassword);
 
 // Alias exports for named imports
 export {
@@ -241,6 +308,8 @@ export {
   requestStudentVerification,
   verifyStudent,
   upgradeToStudent,
+  forgotPassword,
+  resetPassword,
 };
 
 export default router;

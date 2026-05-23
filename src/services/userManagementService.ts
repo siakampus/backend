@@ -1,0 +1,253 @@
+import bcrypt from 'bcrypt';
+import prisma from '../utils/prisma.js';
+import { sendPasswordResetEmail } from './emailService.js';
+
+const SALT_ROUNDS = Number.parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
+
+const VALID_ROLES = [
+  'guest',
+  'calon_mahasiswa',
+  'student',
+  'assistant_lecturer',
+  'lecturer',
+  'admin',
+] as const;
+
+export type UserRole = (typeof VALID_ROLES)[number];
+
+export interface UserFilters {
+  role?: string;
+  recordStatus?: string;
+  search?: string; // email or name
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function generateTempPassword(): string {
+  const chars =
+    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#';
+  return Array.from({ length: 12 }, () =>
+    chars.charAt(Math.floor(Math.random() * chars.length)),
+  ).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+export class UserManagementService {
+  // -------------------------------------------------------------------------
+  // List users — paginated + filterable
+  // -------------------------------------------------------------------------
+  async getUsers(filters: UserFilters = {}, skip = 0, take = 20) {
+    const where: any = {};
+
+    if (filters.role) {
+      where.role = filters.role;
+    }
+    if (filters.recordStatus) {
+      where.recordStatus = filters.recordStatus;
+    }
+    if (filters.search) {
+      where.email = { contains: filters.search, mode: 'insensitive' };
+    }
+
+    const [total, users] = await prisma.$transaction([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        skip,
+        take,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          recordStatus: true,
+          profilePicture: true,
+          createdAt: true,
+          updatedAt: true,
+          // include registration / lecturer profile for context
+          registration: {
+            select: {
+              id: true,
+              status: true,
+              isValidated: true,
+            },
+          },
+          lecturer: {
+            select: {
+              id: true,
+              fullName: true,
+              faculty: true,
+              status: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    return { total, skip, take, data: users };
+  }
+
+  // -------------------------------------------------------------------------
+  // Get single user with full registration data
+  // -------------------------------------------------------------------------
+  async getUserById(id: number) {
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        recordStatus: true,
+        profilePicture: true,
+        createdAt: true,
+        updatedAt: true,
+        registration: {
+          include: { registrationData: true },
+        },
+        lecturer: true,
+      },
+    });
+
+    if (!user) {
+      const err: any = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    return user;
+  }
+
+  // -------------------------------------------------------------------------
+  // Change user role
+  // Syncs both the business `users` table and the BetterAuth `auth_users` table.
+  // -------------------------------------------------------------------------
+  async updateUserRole(userId: number, role: string, adminId: number) {
+    if (!VALID_ROLES.includes(role as UserRole)) {
+      const err: any = new Error(
+        `Invalid role. Must be one of: ${VALID_ROLES.join(', ')}`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err: any = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    // Prevent demoting other admins (safety guard)
+    if (user.role === 'admin' && role !== 'admin') {
+      const err: any = new Error(
+        'Cannot demote an admin account. Adjust directly in the database if intentional.',
+      );
+      err.statusCode = 403;
+      throw err;
+    }
+
+    await prisma.$transaction([
+      // business user
+      prisma.user.update({
+        where: { id: userId },
+        data: { role, updatedBy: adminId },
+      }),
+      // BetterAuth sidecar — sync role
+      prisma.authUser.updateMany({
+        where: { email: user.email },
+        data: { role },
+      }),
+    ]);
+
+    const updated = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, role: true, recordStatus: true },
+    });
+
+    return updated;
+  }
+
+  // -------------------------------------------------------------------------
+  // Activate / deactivate user
+  // -------------------------------------------------------------------------
+  async updateUserStatus(
+    userId: number,
+    recordStatus: 'active' | 'inactive',
+    adminId: number,
+  ) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err: any = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { recordStatus, updatedBy: adminId },
+    });
+
+    return { id: userId, email: user.email, recordStatus };
+  }
+
+  // -------------------------------------------------------------------------
+  // Reset password — generates temp password, updates auth_accounts, emails user
+  // -------------------------------------------------------------------------
+  async resetUserPassword(userId: number, adminId: number) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err: any = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const tempPassword = generateTempPassword();
+    const hashedPassword = await bcrypt.hash(tempPassword, SALT_ROUNDS);
+
+    // Find and update the BetterAuth credential account
+    const authAccount = await prisma.authAccount.findFirst({
+      where: {
+        user: { email: user.email },
+        providerId: 'credential',
+      },
+    });
+
+    if (!authAccount) {
+      const err: any = new Error(
+        'No credential account found for this user. They may be using a social login.',
+      );
+      err.statusCode = 422;
+      throw err;
+    }
+
+    await prisma.authAccount.update({
+      where: { id: authAccount.id },
+      data: { password: hashedPassword, updatedAt: new Date() },
+    });
+
+    // Derive display name from lecturer profile or email
+    const lecturer = await prisma.lecturer.findFirst({
+      where: { userId },
+      select: { fullName: true },
+    });
+    const displayName = lecturer?.fullName ?? user.email;
+
+    try {
+      await sendPasswordResetEmail(user.email, displayName, tempPassword);
+    } catch (emailErr) {
+      console.error('[UserManagementService] Password reset email failed:', emailErr);
+    }
+
+    return {
+      message: 'Password reset successfully. Temporary password sent to user email.',
+      email: user.email,
+      // expose in dev for testing
+      ...(process.env.NODE_ENV !== 'production' && { tempPassword }),
+    };
+  }
+}
+
+export default new UserManagementService();
