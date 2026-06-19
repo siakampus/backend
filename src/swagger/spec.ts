@@ -112,7 +112,7 @@ export const swaggerSpec = {
       },
     },
 
-    // ── Authentication ──────────────────────────────────────────────────────
+    // ── Authentication (BetterAuth) ────────────────────────────────────────
     '/auth/request-verification': {
       post: {
         summary: 'Request email verification OTP',
@@ -160,9 +160,10 @@ export const swaggerSpec = {
         },
       },
     },
-    '/auth/register': {
+    '/api/auth/sign-up/email': {
       post: {
-        summary: 'Register new user',
+        summary: 'Register new user (BetterAuth)',
+        description: 'Creates a new user account via BetterAuth. Automatically provisions business records (user, registration, registration data, bill) via database hooks.',
         tags: ['Authentication'],
         requestBody: {
           required: true,
@@ -172,23 +173,45 @@ export const swaggerSpec = {
                 type: 'object',
                 properties: {
                   email: { type: 'string', format: 'email' },
-                  password: { type: 'string' },
-                  role: { type: 'string', enum: ['guest', 'student', 'lecturer'] },
+                  password: { type: 'string', minLength: 8 },
+                  name: { type: 'string', description: 'Display name for the user' },
+                  role: { type: 'string', enum: ['guest', 'student', 'lecturer'], description: 'User role (defaults to guest)' },
                 },
-                required: ['email', 'password', 'role'],
+                required: ['email', 'password', 'name'],
               },
             },
           },
         },
         responses: {
-          201: { description: 'User registered successfully' },
-          400: { description: 'Bad request' },
+          200: {
+            description: 'User registered and signed in successfully. Returns session token and user data.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    token: { type: 'string', description: 'Session token for BearerAuth' },
+                    user: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        email: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Bad request (e.g. email already registered)' },
         },
       },
     },
-    '/auth/login': {
+    '/api/auth/sign-in/email': {
       post: {
-        summary: 'User login',
+        summary: 'User login (BetterAuth)',
         tags: ['Authentication'],
         requestBody: {
           required: true,
@@ -206,8 +229,79 @@ export const swaggerSpec = {
           },
         },
         responses: {
-          200: { description: 'Login successful' },
+          200: {
+            description: 'Login successful. Returns session token and user data.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    token: { type: 'string', description: 'Session token for BearerAuth' },
+                    user: { 
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        email: { type: 'string' },
+                        role: { type: 'string' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           401: { description: 'Invalid credentials' },
+        },
+      },
+    },
+    '/api/auth/sign-out': {
+      post: {
+        summary: 'Sign out (BetterAuth)',
+        description: 'Invalidates the current session. Requires a valid session token.',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'Signed out successfully' },
+        },
+      },
+    },
+    '/api/auth/session': {
+      get: {
+        summary: 'Get current session (BetterAuth)',
+        description: 'Returns the current authenticated session and user data.',
+        tags: ['Authentication'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Session data',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    session: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        userId: { type: 'string' },
+                        expiresAt: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                    user: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        email: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          401: { description: 'No active session' },
         },
       },
     },

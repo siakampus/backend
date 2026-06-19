@@ -2,9 +2,9 @@ import express from 'express';
 import { authenticateJWT, requireStudent, requireLecturer, requireStudentOrLecturer, } from './middleware/auth.js';
 import upload from './middleware/upload.js';
 // Import controller functions
-import { requestVerification, verifyCode, registerUser, loginUser, requestStudentVerification, verifyStudent, upgradeToStudent, forgotPassword, resetPassword, } from './controller/loginregistercontrollers.js';
+import { requestVerification, verifyCode, requestStudentVerification, verifyStudent, upgradeToStudent, forgotPassword, resetPassword, saveRegistrationData, } from './controller/loginregistercontrollers.js';
 import fileControllerRouter from './controller/fileController.js';
-import { getProfile, studentOnlyRoute, lecturerOnlyRoute, studentOrLecturerRoute, refreshToken, } from './controller/authcontrollers.js';
+import { getProfile, studentOnlyRoute, lecturerOnlyRoute, studentOrLecturerRoute, } from './controller/authcontrollers.js';
 import { getRegistrationSections, getRegistrationSectionById, getFormattedRegistrationData, saveRegistrationSubsection, saveRegistrationSubsectionById, saveRegistrationSection, getStudentRegistrationData, } from './controller/registrationController.js';
 import { getStudentRegistrationResult } from './controller/studentRegistrationResultController.js';
 import { getPersonalData, updatePersonalData, lockPersonalData, generatePdf, getPersonalDataLockStatus, } from './controller/personalDataController.js';
@@ -20,16 +20,22 @@ import paymentController from './controller/paymentController.js';
 import courseController from './controller/courseController.js';
 import assignmentController from './controller/assignmentController.js';
 const router = express.Router();
-// Authentication routes - Login and registration
+// ── Authentication ───────────────────────────────────────────────
+// Sign-up, sign-in, sign-out, and session are handled by BetterAuth
+// at /api/auth/*  (mounted in index.ts).
+// OTP Verification (Pre-Signup)
 router.post('/auth/request-verification', requestVerification);
 router.post('/auth/verify-code', verifyCode);
-router.post('/auth/register', registerUser);
-router.post('/auth/login', loginUser);
-router.post('/auth/forgot-password', forgotPassword);
-router.post('/auth/reset-password', resetPassword);
 router.post('/auth/request-student-verification', authenticateJWT, requestStudentVerification);
 router.post('/auth/verify-student', authenticateJWT, verifyStudent);
+// Password Reset and Role Upgrade
+router.post('/auth/forgot-password', forgotPassword);
+router.post('/auth/reset-password', resetPassword);
 router.post('/auth/upgrade-to-student', authenticateJWT, upgradeToStudent);
+// Saves the extra registration fields collected by the sign-up form.
+// Must be called by the frontend immediately after /api/auth/sign-up/email succeeds.
+// Uses the BetterAuth session cookie (set by autoSignIn: true) for auth.
+router.post('/auth/save-registration-data', saveRegistrationData);
 router.post('/auth/student-registration/section/:sectionId', authenticateJWT, saveRegistrationSection);
 router.get('/auth/student-registration/data', authenticateJWT, getStudentRegistrationData);
 router.get('/auth/student-registration/result', authenticateJWT, getStudentRegistrationResult);
@@ -38,7 +44,6 @@ router.get('/auth/profile', authenticateJWT, getProfile);
 router.get('/auth/student-only', authenticateJWT, requireStudent, studentOnlyRoute);
 router.get('/auth/lecturer-only', authenticateJWT, requireLecturer, lecturerOnlyRoute);
 router.get('/auth/student-or-lecturer', authenticateJWT, requireStudentOrLecturer, studentOrLecturerRoute);
-router.post('/auth/refresh-token', authenticateJWT, refreshToken);
 // Registration section routes
 router.get('/auth/registration/sections', authenticateJWT, getRegistrationSections);
 router.get('/auth/registration/section/:sectionId', authenticateJWT, getRegistrationSectionById);

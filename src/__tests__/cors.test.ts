@@ -58,6 +58,7 @@ describe('CORS access control', () => {
   });
 
   it('rejects a disallowed origin on actual requests', async () => {
+    process.env.NODE_ENV = 'production';
     process.env.CORS_ORIGIN = 'https://frontend.example.com';
     const app = createTestApp();
 

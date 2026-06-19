@@ -11,13 +11,12 @@ import upload from './middleware/upload.js';
 import {
   requestVerification,
   verifyCode,
-  registerUser,
-  loginUser,
   requestStudentVerification,
   verifyStudent,
   upgradeToStudent,
   forgotPassword,
   resetPassword,
+  saveRegistrationData,
 } from './controller/loginregistercontrollers.js';
 
 import fileControllerRouter from './controller/fileController.js';
@@ -27,7 +26,6 @@ import {
   studentOnlyRoute,
   lecturerOnlyRoute,
   studentOrLecturerRoute,
-  refreshToken,
 } from './controller/authcontrollers.js';
 
 import {
@@ -71,20 +69,28 @@ import assignmentController from './controller/assignmentController.js';
 
 const router: Router = express.Router();
 
-// Authentication routes - Login and registration
+// ── Authentication ───────────────────────────────────────────────
+// Sign-up, sign-in, sign-out, and session are handled by BetterAuth
+// at /api/auth/*  (mounted in index.ts).
+// OTP Verification (Pre-Signup)
 router.post('/auth/request-verification', requestVerification);
 router.post('/auth/verify-code', verifyCode);
-router.post('/auth/register', registerUser);
-router.post('/auth/login', loginUser);
-router.post('/auth/forgot-password', forgotPassword);
-router.post('/auth/reset-password', resetPassword);
 router.post(
   '/auth/request-student-verification',
   authenticateJWT,
   requestStudentVerification,
 );
 router.post('/auth/verify-student', authenticateJWT, verifyStudent);
+
+// Password Reset and Role Upgrade
+router.post('/auth/forgot-password', forgotPassword);
+router.post('/auth/reset-password', resetPassword);
 router.post('/auth/upgrade-to-student', authenticateJWT, upgradeToStudent);
+
+// Saves the extra registration fields collected by the sign-up form.
+// Must be called by the frontend immediately after /api/auth/sign-up/email succeeds.
+// Uses the BetterAuth session cookie (set by autoSignIn: true) for auth.
+router.post('/auth/save-registration-data', saveRegistrationData);
 router.post(
   '/auth/student-registration/section/:sectionId',
   authenticateJWT,
@@ -121,7 +127,7 @@ router.get(
   requireStudentOrLecturer,
   studentOrLecturerRoute,
 );
-router.post('/auth/refresh-token', authenticateJWT, refreshToken);
+
 
 // Registration section routes
 router.get(

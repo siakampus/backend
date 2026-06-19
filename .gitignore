@@ -31,4 +31,6 @@ googlecontainer
 dist
 .vscode
 sitasi
+test
+./src/__tests__
 

@@ -117,6 +117,21 @@ const resetUserPassword = asyncHandler(async (req: any, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
+// DELETE /admin/users/:id
+// Permanently delete a user (non-admin only). Nullifies audit FK columns
+// on related records before deleting to avoid FK constraint errors.
+// ---------------------------------------------------------------------------
+const deleteUser = asyncHandler(async (req: any, res: Response) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id) || id <= 0) {
+    return res.status(400).json({ success: false, message: 'Invalid user ID' });
+  }
+
+  const result = await userManagementService.deleteUser(id, req.user.id);
+  return res.status(200).json({ success: true, ...result });
+});
+
+// ---------------------------------------------------------------------------
 // Route bindings — all require admin
 // ---------------------------------------------------------------------------
 router.get('/', authenticateJWT, requireAdmin, getUsers);
@@ -129,5 +144,6 @@ router.post(
   requireAdmin,
   resetUserPassword,
 );
+router.delete('/:id', authenticateJWT, requireAdmin, deleteUser);
 
 export default router;

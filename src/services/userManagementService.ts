@@ -248,6 +248,127 @@ export class UserManagementService {
       ...(process.env.NODE_ENV !== 'production' && { tempPassword }),
     };
   }
+
+  // -------------------------------------------------------------------------
+  // Delete user — nullifies audit FK columns on related tables first,
+  // then removes auth_users (cascades sessions/accounts) and the business user.
+  // Admins cannot delete other admins or themselves.
+  // -------------------------------------------------------------------------
+  async deleteUser(userId: number, adminId: number) {
+    if (userId === adminId) {
+      const err: any = new Error('You cannot delete your own account.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      const err: any = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (user.role === 'admin') {
+      const err: any = new Error(
+        'Cannot delete an admin account. Demote the user first if deletion is intentional.',
+      );
+      err.statusCode = 403;
+      throw err;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      // Nullify non-cascading audit FKs so the user row can be removed
+      await tx.student.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.student.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.lecturer.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.lecturer.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.class.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.class.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.attendance.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.attendance.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.message.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.message.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.course.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.course.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.assignment.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.assignment.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.payment.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.payment.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.bill.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.bill.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+      await tx.grade.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: adminId },
+      });
+      await tx.grade.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: adminId },
+      });
+
+      // Delete the BetterAuth user (cascades to auth_sessions and auth_accounts)
+      await tx.authUser.deleteMany({ where: { email: user.email } });
+
+      // Delete the business user (cascades registration, registrationData,
+      // bills, messages, messageRecipients, userAdmissionHistories, chatSessions)
+      await tx.user.delete({ where: { id: userId } });
+    });
+
+    return { message: `User '${user.email}' deleted successfully.`, email: user.email };
+  }
 }
 
 export default new UserManagementService();

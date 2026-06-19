@@ -22,6 +22,7 @@ import prisma from '../utils/prisma.js';
 import { BillName } from '../enums/BillName.js';
 import { PaymentStatus } from '../enums/PaymentStatus.js';
 import { getAllowedCorsOrigins } from '../utils/cors.js';
+import authService from '../services/authService.js';
 import { sendForgotPasswordEmail } from '../services/emailService.js';
 
 export const auth: ReturnType<typeof betterAuth> = betterAuth({
@@ -112,6 +113,12 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        before: async (authUser) => {
+          // Verify that the email was validated via OTP before allowing signup
+          // This throws an error if not verified, aborting the signup.
+          await authService.ensureEmailVerified(authUser.email);
+          return { data: authUser };
+        },
         after: async (authUser) => {
           try {
             const existing = await prisma.user.findUnique({
