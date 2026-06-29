@@ -66,6 +66,7 @@ import assistantLecturerController from './controller/assistantLecturerControlle
 import paymentController from './controller/paymentController.js';
 import courseController from './controller/courseController.js';
 import assignmentController from './controller/assignmentController.js';
+import chatbotController from './controller/chatbotController.js';
 
 const router: Router = express.Router();
 
@@ -219,5 +220,8 @@ router.use('/courses', courseController);
 
 // Assignment management (admin/lecturer CRUD + student submission)
 router.use('/assignments', assignmentController);
+
+// Chatbot routing (Customer Service, Scheduling, Course summaries)
+router.use('/chat', chatbotController);
 
 export default router;

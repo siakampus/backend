@@ -32,5 +32,6 @@ dist
 .vscode
 sitasi
 test
-./src/__tests__
+src/__tests__/
+docs
 
