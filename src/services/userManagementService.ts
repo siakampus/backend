@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import prisma from '../utils/prisma.js';
-import { sendPasswordResetEmail } from './emailService.js';
+import { sendPasswordResetEmail, sendStudentAdmissionEmail } from './emailService.js';
 
 const SALT_ROUNDS = Number.parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
 
@@ -161,6 +161,13 @@ export class UserManagementService {
         data: { role },
       }),
     ]);
+
+    // Send admission email when a guest is promoted to student
+    if (user.role === 'guest' && role === 'student') {
+      sendStudentAdmissionEmail(user.email).catch((err) => {
+        console.error('[UserManagementService] Student admission email failed:', err);
+      });
+    }
 
     const updated = await prisma.user.findUnique({
       where: { id: userId },

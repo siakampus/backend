@@ -283,6 +283,72 @@ export async function sendForgotPasswordEmail(
   }
 }
 
+/**
+ * Send an admission congratulations email when a guest is promoted to student.
+ */
+export async function sendStudentAdmissionEmail(
+  email: string,
+): Promise<EmailSendResult> {
+  try {
+    const transporter = await createTransporter();
+    const loginUrl = process.env.FRONTEND_URL ?? process.env.API_BASE_URL ?? 'http://localhost:3000';
+
+    const mailOptions = {
+      from: process.env.FROM_EMAIL,
+      to: email,
+      subject: 'Selamat! Anda Diterima Sebagai Mahasiswa — Universitas Global Nusantara',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: linear-gradient(135deg, #1a56db, #7c3aed); padding: 30px; border-radius: 12px 12px 0 0; text-align: center;">
+            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">🎓 Universitas Global Nusantara</h1>
+          </div>
+          <div style="padding: 30px; background-color: #ffffff; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 12px 12px;">
+            <h2 style="color: #1a56db; text-align: center;">Selamat! 🎉</h2>
+            <p style="font-size: 16px; color: #333; text-align: center; line-height: 1.6;">
+              <strong>Selamat anda menjadi mahasiswa Universitas Global Nusantara</strong>
+            </p>
+            <p style="color: #555; line-height: 1.6;">
+              Akun Anda telah diperbarui oleh administrator. Anda sekarang resmi terdaftar sebagai mahasiswa dan dapat mengakses seluruh fitur akademik di sistem informasi kami.
+            </p>
+            <div style="text-align: center; margin: 30px 0;">
+              <a href="${loginUrl}"
+                 style="background-color: #1a56db; color: #ffffff; padding: 14px 32px;
+                        text-decoration: none; border-radius: 8px; font-size: 16px;
+                        display: inline-block;">
+                Masuk ke SIA Kampus
+              </a>
+            </div>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+            <p style="color: #999; font-size: 12px; text-align: center;">
+              Email ini dikirim secara otomatis oleh SIA Kampus. Jangan membalas email ini.
+            </p>
+          </div>
+        </div>
+      `,
+      text: `Selamat anda menjadi mahasiswa Universitas Global Nusantara\n\nAkun Anda telah diperbarui oleh administrator. Anda sekarang resmi terdaftar sebagai mahasiswa.\n\nSilakan masuk di ${loginUrl} untuk mengakses sistem informasi akademik.`,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Email] Student admission email sent!');
+      console.log('Preview URL: %s', nodemailer.getTestMessageUrl(info));
+    }
+
+    return {
+      success: true,
+      messageId: info.messageId,
+      previewUrl:
+        process.env.NODE_ENV === 'development'
+          ? nodemailer.getTestMessageUrl(info) || null
+          : null,
+    };
+  } catch (error) {
+    console.error('[Email] Student admission email failed:', error);
+    throw new Error('Failed to send student admission email');
+  }
+}
+
 export async function testEmailConnection(): Promise<boolean> {
   try {
     const transporter = await createTransporter();
