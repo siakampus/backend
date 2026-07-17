@@ -1,1 +1,0 @@
-{"version":3,"file":"adminRegistrationResultService.d.ts","sourceRoot":"","sources":["../../src/services/adminRegistrationResultService.ts"],"names":[],"mappings":"AAIA,UAAU,WAAW;IACnB,IAAI,EAAE,MAAM,CAAC;CACd;AAED,cAAM,8BAA8B;IAC5B,wBAAwB,CAC5B,cAAc,EAAE,MAAM,EACtB,UAAU,EAAE,OAAO,EACnB,WAAW,EAAE,WAAW,GACvB,OAAO,CAAC,GAAG,CAAC;CAkChB;;AAED,wBAAoD"}

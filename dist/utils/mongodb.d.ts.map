@@ -1,1 +1,0 @@
-{"version":3,"file":"mongodb.d.ts","sourceRoot":"","sources":["../../src/utils/mongodb.ts"],"names":[],"mappings":"AAAA,OAAO,QAAQ,MAAM,UAAU,CAAC;AAChC,OAAO,IAAI,MAAM,mBAAmB,CAAC;AAUrC,wBAAsB,gBAAgB,IAAI,OAAO,CAAC,IAAI,CAAC,CAatD;AAED,OAAO,EAAE,IAAI,EAAE,CAAC;AAChB,eAAe,QAAQ,CAAC"}
