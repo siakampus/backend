@@ -176,8 +176,12 @@ export class ChatbotService {
 
       const faculties = await prisma.faculty.findMany({
         include: {
-          Majors: {
-            select: { id: true, name: true },
+          departments: {
+            include: {
+              majors: {
+                select: { id: true, name: true },
+              },
+            },
           },
         },
       });
@@ -190,7 +194,6 @@ export class ChatbotService {
               fullName: true,
               email: true,
               phoneNumber: true,
-              status: true,
             } as any, // Cast to prevent type mismatch in registrationData fields query
           },
         },
@@ -400,7 +403,7 @@ CURRENT CONTEXT FROM SYSTEM:
         : 'None';
 
       const facultiesText = context?.faculties?.length
-        ? context.faculties.map((f: any) => `- Faculty: "${f.name}". Majors: [${f.Majors.map((m: any) => m.name).join(', ')}]`).join('\n')
+        ? context.faculties.map((f: any) => `- Faculty: "${f.name}". Majors: [${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}]`).join('\n')
         : 'None';
 
       const regStatus = context?.registrationStatus || 'NOT_REGISTERED';
@@ -637,7 +640,7 @@ Context: ${context?.message || 'No course context'}`;
 
       if (normalizedQuery.includes('faculty') || normalizedQuery.includes('fakultas') || normalizedQuery.includes('major') || normalizedQuery.includes('jurusan')) {
         if (context?.faculties?.length) {
-          const facultyList = context.faculties.map((f: any) => `• *${f.name}*\n  Majors: ${f.Majors.map((m: any) => m.name).join(', ')}`).join('\n\n');
+          const facultyList = context.faculties.map((f: any) => `• *${f.name}*\n  Majors: ${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}`).join('\n\n');
           return `SIA Kampus offers the following faculties and majors:\n\n${facultyList}\n\nLet me know if you would like to know more about a specific program choice!`;
         }
         return `We have a wide range of academic faculties and majors. Please refer to our official catalog or registration configuration for details.`;

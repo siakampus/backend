@@ -63,12 +63,16 @@ CORS_ORIGIN="http://localhost:3000,http://localhost:5173"
 
 ## Test Accounts
 
-| Role     | Email            | Password    |
-| -------- | ---------------- | ----------- |
-| Admin    | admin@sia.com    | admin123    |
-| Student  | student@sia.com  | student123  |
-| Lecturer | lecturer@sia.com | lecturer123 |
-| Guest    | guest@sia.com    | guest123    |
+| Role       | Email             | Password    |
+| ---------- | ----------------- | ----------- |
+| Admin      | admin@sia.com     | admin123    |
+| Manager    | manager@sia.com   | manager123  |
+| Student    | student@sia.com   | student123  |
+| Student 2  | student2@sia.com  | student123  |
+| Lecturer   | lecturer@sia.com  | lecturer123 |
+| Lecturer 2 | lecturer2@sia.com | lecturer123 |
+| Guest      | guest@sia.com     | guest123    |
+| Guest 2    | guest2@sia.com    | guest123    |
 
 ## Quick Test
 

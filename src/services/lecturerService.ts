@@ -21,6 +21,8 @@ export interface CreateLecturerData {
   academics: string;
   /** Optional override — if omitted, a random temp password is generated */
   tempPassword?: string;
+  /** Optional link to a major (jurusan) */
+  majorId?: number;
 }
 
 export interface UpdateLecturerData {
@@ -32,6 +34,7 @@ export interface UpdateLecturerData {
   course?: string;
   academics?: string;
   status?: string;
+  majorId?: number | null;
 }
 
 export interface LecturerFilters {
@@ -140,6 +143,10 @@ export class LecturerService {
           createdBy: adminId,
           updatedBy: adminId,
           recordStatus: 'active',
+          ...(data.majorId !== undefined && { majorId: data.majorId }),
+        },
+        include: {
+          major: { include: { department: { include: { faculty: true } } } },
         },
       });
 
@@ -210,6 +217,15 @@ export class LecturerService {
               createdAt: true,
             },
           },
+          classLecturers: {
+            include: {
+              class: {
+                include: {
+                  courses: true,
+                },
+              },
+            },
+          },
         },
       }),
     ]);
@@ -237,6 +253,15 @@ export class LecturerService {
             recordStatus: true,
             createdAt: true,
             updatedAt: true,
+          },
+        },
+        classLecturers: {
+          include: {
+            class: {
+              include: {
+                courses: true,
+              },
+            },
           },
         },
       },
@@ -360,6 +385,16 @@ export class LecturerService {
   // Internal formatter
   // -------------------------------------------------------------------------
   private formatLecturer(lecturer: any) {
+    // Aggregate courses from class assignments
+    const taughtCourses = lecturer.classLecturers?.flatMap((cl: any) => 
+      cl.class?.courses?.map((c: any) => c.title) || []
+    ) || [];
+    
+    // Remove duplicates and join, or fallback to profile course
+    const displayCourses = taughtCourses.length > 0 
+      ? Array.from(new Set(taughtCourses)).join(', ') 
+      : lecturer.course;
+
     return {
       id: lecturer.id,
       userId: lecturer.userId,
@@ -370,7 +405,7 @@ export class LecturerService {
       nik: lecturer.nik,
       phoneNumber: lecturer.phoneNumber,
       faculty: lecturer.faculty,
-      course: lecturer.course,
+      course: displayCourses,
       academics: lecturer.academics,
       status: lecturer.status,
       recordStatus: lecturer.recordStatus,

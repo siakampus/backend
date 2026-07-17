@@ -1,7 +1,7 @@
-import { PrismaClient } from '../generated/prisma/index.js';
-import bcrypt from 'bcrypt';
-import crypto from 'crypto';
-import { auth } from '../src/lib/auth.js';
+import { PrismaClient } from "../generated/prisma/index.js";
+import * as bcrypt from "bcrypt";
+import * as crypto from "crypto";
+import { auth } from "../src/lib/auth.js";
 
 const prisma = new PrismaClient();
 
@@ -23,100 +23,244 @@ interface SectionConfig {
 }
 
 async function main(): Promise<void> {
-  console.log('Starting database seed...');
+  console.log("Starting database seed...");
 
   try {
-    const adminPassword = await bcrypt.hash('admin123', 10);
-    await prisma.user.upsert({
-      where: { email: 'admin@sia.com' },
+    const adminPassword = await bcrypt.hash("admin123", 10);
+    const adminUser = await prisma.user.upsert({
+      where: { email: "admin@sia.com" },
       update: {},
       create: {
-        email: 'admin@sia.com',
+        email: "admin@sia.com",
         password: adminPassword,
-        role: 'admin',
-        recordStatus: 'active',
+        role: "admin",
+        recordStatus: "active",
       },
     });
 
-    const managerPassword = await bcrypt.hash('manager123', 10);
-    await prisma.user.upsert({
-      where: { email: 'manager@sia.com' },
+    const managerPassword = await bcrypt.hash("manager123", 10);
+    const managerUser = await prisma.user.upsert({
+      where: { email: "manager@sia.com" },
       update: {},
       create: {
-        email: 'manager@sia.com',
+        email: "manager@sia.com",
         password: managerPassword,
-        role: 'manager',
-        recordStatus: 'active',
+        role: "manager",
+        recordStatus: "active",
       },
     });
 
-    const studentPassword = await bcrypt.hash('student123', 10);
-    await prisma.user.upsert({
-      where: { email: 'student@sia.com' },
+    const studentPassword = await bcrypt.hash("student123", 10);
+    const studentUser = await prisma.user.upsert({
+      where: { email: "student@sia.com" },
       update: {},
       create: {
-        email: 'student@sia.com',
+        email: "student@sia.com",
         password: studentPassword,
-        role: 'student',
-        recordStatus: 'active',
+        role: "student",
+        recordStatus: "active",
       },
     });
 
-    const lecturerPassword = await bcrypt.hash('lecturer123', 10);
-    await prisma.user.upsert({
-      where: { email: 'lecturer@sia.com' },
+    const lecturerPassword = await bcrypt.hash("lecturer123", 10);
+    const lecturerUser = await prisma.user.upsert({
+      where: { email: "lecturer@sia.com" },
       update: {},
       create: {
-        email: 'lecturer@sia.com',
+        email: "lecturer@sia.com",
         password: lecturerPassword,
-        role: 'lecturer',
-        recordStatus: 'active',
+        role: "lecturer",
+        recordStatus: "active",
       },
     });
 
-    const guestPassword = await bcrypt.hash('guest123', 10);
-    await prisma.user.upsert({
-      where: { email: 'guest@sia.com' },
+    const guestPassword = await bcrypt.hash("guest123", 10);
+    const guestUser = await prisma.user.upsert({
+      where: { email: "guest@sia.com" },
       update: {},
       create: {
-        email: 'guest@sia.com',
+        email: "guest@sia.com",
         password: guestPassword,
-        role: 'guest',
-        recordStatus: 'active',
+        role: "guest",
+        recordStatus: "active",
       },
     });
+
+    const student2Password = await bcrypt.hash("student123", 10);
+    const student2User = await prisma.user.upsert({
+      where: { email: "student2@sia.com" },
+      update: {},
+      create: {
+        email: "student2@sia.com",
+        password: student2Password,
+        role: "student",
+        recordStatus: "active",
+      },
+    });
+
+    const lecturer2Password = await bcrypt.hash("lecturer123", 10);
+    const lecturer2User = await prisma.user.upsert({
+      where: { email: "lecturer2@sia.com" },
+      update: {},
+      create: {
+        email: "lecturer2@sia.com",
+        password: lecturer2Password,
+        role: "lecturer",
+        recordStatus: "active",
+      },
+    });
+
+    const guest2Password = await bcrypt.hash("guest123", 10);
+    const guest2User = await prisma.user.upsert({
+      where: { email: "guest2@sia.com" },
+      update: {},
+      create: {
+        email: "guest2@sia.com",
+        password: guest2Password,
+        role: "guest",
+        recordStatus: "active",
+      },
+    });
+
+    const additionalStudents = [];
+    for (let i = 3; i <= 5; i++) {
+      const p = await bcrypt.hash("student123", 10);
+      const u = await prisma.user.upsert({
+        where: { email: `student${i}@sia.com` },
+        update: {},
+        create: {
+          email: `student${i}@sia.com`,
+          password: p,
+          role: "student",
+          recordStatus: "active",
+        },
+      });
+      additionalStudents.push(u);
+    }
 
     await seedRegistrationFormStructure();
     await seedAdmissionPaths();
+    await seedFacultiesAndMajors();
+    await seedAcademicTerms();
+    await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A");
+    await seedAcademicData(adminUser, student2User, lecturer2User, "Sistem Informasi", "SI-2026-A");
     await seedBetterAuthUsers();
+    await seedRegistrationsAndPayments(adminUser, [studentUser, student2User, ...additionalStudents]);
 
-    console.log('Seed data created successfully!');
-    console.log('Sample accounts:');
-    console.log('   Admin: admin@sia.com / admin123');
-    console.log('   Manager: manager@sia.com / manager123');
-    console.log('   Student: student@sia.com / student123');
-    console.log('   Lecturer: lecturer@sia.com / lecturer123');
-    console.log('   Guest: guest@sia.com / guest123');
+    console.log("Seed data created successfully!");
+    console.log("Sample accounts:");
+    console.log("   Admin: admin@sia.com / admin123");
+    console.log("   Manager: manager@sia.com / manager123");
+    console.log("   Student: student@sia.com / student123");
+    console.log("   Student 2: student2@sia.com / student123");
+    console.log("   Student 3-5: student3@sia.com, student4@sia.com, student5@sia.com / student123");
+    console.log("   Lecturer: lecturer@sia.com / lecturer123");
+    console.log("   Lecturer 2: lecturer2@sia.com / lecturer123");
+    console.log("   Guest: guest@sia.com / guest123");
+    console.log("   Guest 2: guest2@sia.com / guest123");
   } catch (error) {
-    console.error('Error seeding database:', error);
+    console.error("Error seeding database:", error);
     throw error;
+  }
+}
+
+async function seedAcademicTerms(): Promise<void> {
+  const termName = "Ganjil 2026/2027";
+  let term = await prisma.academicTerm.findFirst({
+    where: { name: termName }
+  });
+  if (!term) {
+    await prisma.academicTerm.create({
+      data: {
+        name: termName,
+        startDate: new Date("2026-08-01"),
+        endDate: new Date("2027-01-31"),
+        isActive: true,
+      }
+    });
+    console.log(`Created Academic Term: ${termName}`);
+  } else {
+    console.log(`Academic Term already exists: ${termName}`);
   }
 }
 
 async function seedBetterAuthUsers(): Promise<void> {
   const users = [
-    { email: 'admin@sia.com', password: 'admin123', role: 'admin', name: 'Admin' },
-    { email: 'manager@sia.com', password: 'manager123', role: 'manager', name: 'Manager' },
-    { email: 'student@sia.com', password: 'student123', role: 'student', name: 'Student' },
-    { email: 'lecturer@sia.com', password: 'lecturer123', role: 'lecturer', name: 'Lecturer' },
-    { email: 'guest@sia.com', password: 'guest123', role: 'guest', name: 'Guest' },
+    {
+      email: "admin@sia.com",
+      password: "admin123",
+      role: "admin",
+      name: "Admin",
+    },
+    {
+      email: "manager@sia.com",
+      password: "manager123",
+      role: "manager",
+      name: "Manager",
+    },
+    {
+      email: "student@sia.com",
+      password: "student123",
+      role: "student",
+      name: "Student",
+    },
+    {
+      email: "lecturer@sia.com",
+      password: "lecturer123",
+      role: "lecturer",
+      name: "Lecturer",
+    },
+    {
+      email: "guest@sia.com",
+      password: "guest123",
+      role: "guest",
+      name: "Guest",
+    },
+    {
+      email: "student2@sia.com",
+      password: "student123",
+      role: "student",
+      name: "Student 2",
+    },
+    {
+      email: "lecturer2@sia.com",
+      password: "lecturer123",
+      role: "lecturer",
+      name: "Lecturer 2",
+    },
+    {
+      email: "guest2@sia.com",
+      password: "guest123",
+      role: "guest",
+      name: "Guest 2",
+    },
+    {
+      email: "student3@sia.com",
+      password: "student123",
+      role: "student",
+      name: "Student 3",
+    },
+    {
+      email: "student4@sia.com",
+      password: "student123",
+      role: "student",
+      name: "Student 4",
+    },
+    {
+      email: "student5@sia.com",
+      password: "student123",
+      role: "student",
+      name: "Student 5",
+    },
   ];
 
   // Get BetterAuth's real password hasher (scrypt-based) from context
   const ctx = await auth.$context;
 
   for (const u of users) {
-    const existing = await prisma.authUser.findUnique({ where: { email: u.email } });
+    const existing = await prisma.authUser.findUnique({
+      where: { email: u.email },
+    });
     if (existing) {
       console.log(`  BetterAuth user already exists: ${u.email}`);
       continue;
@@ -146,7 +290,7 @@ async function seedBetterAuthUsers(): Promise<void> {
         id: `${id}-credential`,
         userId: id,
         accountId: u.email,
-        providerId: 'credential',
+        providerId: "credential",
         password: hashedPassword,
         createdAt: now,
         updatedAt: now,
@@ -156,95 +300,223 @@ async function seedBetterAuthUsers(): Promise<void> {
     console.log(`  Created BetterAuth user: ${u.email}`);
   }
 
-  console.log('BetterAuth users seeded successfully');
+  console.log("BetterAuth users seeded successfully");
 }
 
 async function seedRegistrationFormStructure(): Promise<void> {
   const sections: SectionConfig[] = [
     {
-      name: 'Pendaftaran',
+      name: "Pendaftaran",
       subsections: [
         {
-          name: 'pendaftaran',
+          name: "pendaftaran",
           fields: [
-            { fieldName: 'fullName', displayLabel: 'Nama Panjang', isRequired: true },
-            { fieldName: 'nik', displayLabel: 'Nomor Kartu Identitas', isRequired: true },
-            { fieldName: 'birthPlace', displayLabel: 'Tempat Lahir', isRequired: true },
-            { fieldName: 'dateOfBirth', displayLabel: 'Tanggal Lahir', isRequired: true },
-            { fieldName: 'gender', displayLabel: 'Jenis Kelamin', isRequired: true },
-            { fieldName: 'address', displayLabel: 'Alamat', isRequired: true },
-            { fieldName: 'province', displayLabel: 'Provinsi', isRequired: true },
-            { fieldName: 'postalCode', displayLabel: 'Kode Pos', isRequired: false },
-            { fieldName: 'phoneNumber', displayLabel: 'Nomor HP', isRequired: true },
-            { fieldName: 'fatherName', displayLabel: 'Nama Ayah', isRequired: false },
-            { fieldName: 'motherName', displayLabel: 'Nama Ibu', isRequired: true },
+            {
+              fieldName: "fullName",
+              displayLabel: "Nama Panjang",
+              isRequired: true,
+            },
+            {
+              fieldName: "nik",
+              displayLabel: "Nomor Kartu Identitas",
+              isRequired: true,
+            },
+            {
+              fieldName: "birthPlace",
+              displayLabel: "Tempat Lahir",
+              isRequired: true,
+            },
+            {
+              fieldName: "dateOfBirth",
+              displayLabel: "Tanggal Lahir",
+              isRequired: true,
+            },
+            {
+              fieldName: "gender",
+              displayLabel: "Jenis Kelamin",
+              isRequired: true,
+            },
+            { fieldName: "address", displayLabel: "Alamat", isRequired: true },
+            {
+              fieldName: "province",
+              displayLabel: "Provinsi",
+              isRequired: true,
+            },
+            {
+              fieldName: "postalCode",
+              displayLabel: "Kode Pos",
+              isRequired: false,
+            },
+            {
+              fieldName: "phoneNumber",
+              displayLabel: "Nomor HP",
+              isRequired: true,
+            },
+            {
+              fieldName: "fatherName",
+              displayLabel: "Nama Ayah",
+              isRequired: false,
+            },
+            {
+              fieldName: "motherName",
+              displayLabel: "Nama Ibu",
+              isRequired: true,
+            },
           ],
         },
       ],
       fields: [],
     },
     {
-      name: 'Pemilihan Program',
+      name: "Pemilihan Program",
       subsections: [
         {
-          name: 'pemilihan-program',
+          name: "pemilihan-program",
           fields: [
-            { fieldName: 'programChoice1Faculty', displayLabel: 'Fakultas 1', isRequired: true },
-            { fieldName: 'programChoice1Major', displayLabel: 'Program Studi 1', isRequired: true },
-            { fieldName: 'programChoice2Faculty', displayLabel: 'Fakultas 2', isRequired: false },
-            { fieldName: 'programChoice2Major', displayLabel: 'Program Studi 2', isRequired: false },
+            {
+              fieldName: "programChoice1Faculty",
+              displayLabel: "Fakultas 1",
+              isRequired: true,
+            },
+            {
+              fieldName: "programChoice1Major",
+              displayLabel: "Program Studi 1",
+              isRequired: true,
+            },
+            {
+              fieldName: "programChoice2Faculty",
+              displayLabel: "Fakultas 2",
+              isRequired: false,
+            },
+            {
+              fieldName: "programChoice2Major",
+              displayLabel: "Program Studi 2",
+              isRequired: false,
+            },
           ],
         },
       ],
       fields: [],
     },
     {
-      name: 'Dokumen',
+      name: "Dokumen",
       subsections: [
         {
-          name: 'dokumen',
+          name: "dokumen",
           fields: [
-            { fieldName: 'ktpFileId', displayLabel: 'File KTP', isRequired: true },
-            { fieldName: 'photoFileId', displayLabel: 'File KK (Kartu Keluarga)', isRequired: true },
-            { fieldName: 'diplomaFileId', displayLabel: 'File Ijazah', isRequired: true },
+            {
+              fieldName: "ktpFileId",
+              displayLabel: "File KTP",
+              isRequired: true,
+            },
+            {
+              fieldName: "photoFileId",
+              displayLabel: "File KK (Kartu Keluarga)",
+              isRequired: true,
+            },
+            {
+              fieldName: "diplomaFileId",
+              displayLabel: "File Ijazah",
+              isRequired: true,
+            },
           ],
         },
       ],
       fields: [],
     },
     {
-      name: 'Pendidikan Sebelumnya',
+      name: "Pendidikan Sebelumnya",
       subsections: [],
       fields: [
-        { fieldName: 'highSchoolName', displayLabel: 'Nama SMA/SMK/MA', isRequired: true },
-        { fieldName: 'highSchoolCity', displayLabel: 'Kota SMA/SMK/MA', isRequired: true },
-        { fieldName: 'highSchoolProvince', displayLabel: 'Provinsi SMA/SMK/MA', isRequired: true },
-        { fieldName: 'graduationYear', displayLabel: 'Tahun Lulus', isRequired: true },
-        { fieldName: 'schoolMajor', displayLabel: 'Jurusan SMA/SMK/MA', isRequired: true },
-        { fieldName: 'schoolYearStart', displayLabel: 'Tahun Masuk', isRequired: false },
-        { fieldName: 'schoolYearEnd', displayLabel: 'Tahun Keluar', isRequired: false },
-        { fieldName: 'gpa', displayLabel: 'Rata-rata Nilai', isRequired: false },
+        {
+          fieldName: "highSchoolName",
+          displayLabel: "Nama SMA/SMK/MA",
+          isRequired: true,
+        },
+        {
+          fieldName: "highSchoolCity",
+          displayLabel: "Kota SMA/SMK/MA",
+          isRequired: true,
+        },
+        {
+          fieldName: "highSchoolProvince",
+          displayLabel: "Provinsi SMA/SMK/MA",
+          isRequired: true,
+        },
+        {
+          fieldName: "graduationYear",
+          displayLabel: "Tahun Lulus",
+          isRequired: true,
+        },
+        {
+          fieldName: "schoolMajor",
+          displayLabel: "Jurusan SMA/SMK/MA",
+          isRequired: true,
+        },
+        {
+          fieldName: "schoolYearStart",
+          displayLabel: "Tahun Masuk",
+          isRequired: false,
+        },
+        {
+          fieldName: "schoolYearEnd",
+          displayLabel: "Tahun Keluar",
+          isRequired: false,
+        },
+        {
+          fieldName: "gpa",
+          displayLabel: "Rata-rata Nilai",
+          isRequired: false,
+        },
       ],
     },
     {
-      name: 'Informasi Tambahan',
+      name: "Informasi Tambahan",
       subsections: [],
       fields: [
-        { fieldName: 'religion', displayLabel: 'Agama', isRequired: false },
-        { fieldName: 'citizenship', displayLabel: 'Kewarganegaraan', isRequired: false },
-        { fieldName: 'maritalStatus', displayLabel: 'Status Pernikahan', isRequired: false },
-        { fieldName: 'emergencyContactName', displayLabel: 'Nama Kontak Darurat', isRequired: false },
-        { fieldName: 'emergencyContactPhone', displayLabel: 'Nomor Kontak Darurat', isRequired: false },
-        { fieldName: 'utbkNumber', displayLabel: 'Nomor UTBK', isRequired: false },
-        { fieldName: 'nisn', displayLabel: 'Nomor NISN', isRequired: false },
-        { fieldName: 'isDisabled', displayLabel: 'Berkebutuhan Khusus', isRequired: false },
-        { fieldName: 'disabilityDetail', displayLabel: 'Detail Kebutuhan Khusus', isRequired: false },
+        { fieldName: "religion", displayLabel: "Agama", isRequired: false },
+        {
+          fieldName: "citizenship",
+          displayLabel: "Kewarganegaraan",
+          isRequired: false,
+        },
+        {
+          fieldName: "maritalStatus",
+          displayLabel: "Status Pernikahan",
+          isRequired: false,
+        },
+        {
+          fieldName: "emergencyContactName",
+          displayLabel: "Nama Kontak Darurat",
+          isRequired: false,
+        },
+        {
+          fieldName: "emergencyContactPhone",
+          displayLabel: "Nomor Kontak Darurat",
+          isRequired: false,
+        },
+        {
+          fieldName: "utbkNumber",
+          displayLabel: "Nomor UTBK",
+          isRequired: false,
+        },
+        { fieldName: "nisn", displayLabel: "Nomor NISN", isRequired: false },
+        {
+          fieldName: "isDisabled",
+          displayLabel: "Berkebutuhan Khusus",
+          isRequired: false,
+        },
+        {
+          fieldName: "disabilityDetail",
+          displayLabel: "Detail Kebutuhan Khusus",
+          isRequired: false,
+        },
       ],
     },
-    { name: 'Penguncian Data', subsections: [], fields: [] },
-    { name: 'Pembayaran', subsections: [], fields: [] },
-    { name: 'Ujian', subsections: [], fields: [] },
-    { name: 'Pengumuman', subsections: [], fields: [] },
+    { name: "Penguncian Data", subsections: [], fields: [] },
+    { name: "Pembayaran", subsections: [], fields: [] },
+    { name: "Ujian", subsections: [], fields: [] },
+    { name: "Pengumuman", subsections: [], fields: [] },
   ];
 
   for (const sectionData of sections) {
@@ -311,7 +583,7 @@ async function seedRegistrationFormStructure(): Promise<void> {
     }
   }
 
-  console.log('Registration form structure seeded successfully');
+  console.log("Registration form structure seeded successfully");
 }
 
 async function seedAdmissionPaths(): Promise<void> {
@@ -320,9 +592,13 @@ async function seedAdmissionPaths(): Promise<void> {
   endDate.setDate(endDate.getDate() + 60);
 
   const paths = [
-    { name: 'REGULER', status: 'ACTIVE', description: 'Jalur reguler utama' },
-    { name: 'PRESTASI', status: 'ACTIVE', description: 'Jalur prestasi non tes' },
-    { name: 'MANDIRI', status: 'INACTIVE', description: 'Jalur mandiri' },
+    { name: "REGULER", status: "ACTIVE", description: "Jalur reguler utama" },
+    {
+      name: "PRESTASI",
+      status: "ACTIVE",
+      description: "Jalur prestasi non tes",
+    },
+    { name: "MANDIRI", status: "INACTIVE", description: "Jalur mandiri" },
   ];
 
   for (const path of paths) {
@@ -346,7 +622,9 @@ async function seedAdmissionPaths(): Promise<void> {
     });
 
     if (!config) {
-      console.warn(`  No free RegistrationFieldConfig for path ${path.name} — skipping`);
+      console.warn(
+        `  No free RegistrationFieldConfig for path ${path.name} — skipping`,
+      );
       continue;
     }
 
@@ -364,7 +642,445 @@ async function seedAdmissionPaths(): Promise<void> {
     console.log(`  Created admission path: ${path.name}`);
   }
 
-  console.log('Admission paths seeded successfully');
+  console.log("Admission paths seeded successfully");
+}
+
+async function seedFacultiesAndMajors(): Promise<void> {
+  const data = [
+    {
+      name: "Fakultas Teknik",
+      departments: [
+        {
+          name: "Departemen Teknik Elektro dan Informatika",
+          majors: ["Teknik Informatika", "Sistem Informasi", "Teknik Elektro"],
+        },
+        {
+          name: "Departemen Teknik Sipil",
+          majors: ["Teknik Sipil"],
+        },
+      ],
+    },
+    {
+      name: "Fakultas Ekonomi & Bisnis",
+      departments: [
+        {
+          name: "Departemen Manajemen",
+          majors: ["Manajemen"],
+        },
+        {
+          name: "Departemen Akuntansi",
+          majors: ["Akuntansi"],
+        },
+        {
+          name: "Departemen Ilmu Ekonomi",
+          majors: ["Ekonomi Pembangunan"],
+        },
+      ],
+    },
+    {
+      name: "Sekolah Vokasi",
+      departments: [
+        {
+          name: "Departemen TIK",
+          majors: ["Rekayasa Perangkat Lunak", "Keamanan Siber"],
+        },
+        {
+          name: "Departemen Bahasa dan Seni",
+          majors: ["Bahasa Inggris Terapan", "Pariwisata"],
+        },
+      ],
+    },
+    {
+      name: "Fakultas Ilmu Komputer",
+      departments: [
+        {
+          name: "Departemen Ilmu Komputer",
+          majors: ["Ilmu Komputer", "Kecerdasan Buatan"],
+        },
+      ],
+    },
+  ];
+
+  for (const facultyData of data) {
+    let faculty = await prisma.faculty.findFirst({
+      where: { name: facultyData.name },
+    });
+    if (!faculty) {
+      faculty = await prisma.faculty.create({
+        data: { name: facultyData.name },
+      });
+      console.log(`  Created faculty: ${facultyData.name}`);
+    } else {
+      console.log(`  Faculty already exists: ${facultyData.name}`);
+    }
+
+    for (const deptData of facultyData.departments) {
+      let department = await prisma.department.findFirst({
+        where: { name: deptData.name, facultyId: faculty.id },
+      });
+      if (!department) {
+        department = await prisma.department.create({
+          data: { name: deptData.name, facultyId: faculty.id },
+        });
+        console.log(`    Created department: ${deptData.name}`);
+      } else {
+        console.log(`    Department already exists: ${deptData.name}`);
+      }
+
+      for (const majorName of deptData.majors) {
+        const existingMajor = await prisma.major.findFirst({
+          where: { name: majorName, departmentId: department.id },
+        });
+        if (!existingMajor) {
+          await prisma.major.create({
+            data: { name: majorName, departmentId: department.id },
+          });
+          console.log(`      Created major: ${majorName}`);
+        } else {
+          console.log(`      Major already exists: ${majorName}`);
+        }
+      }
+    }
+  }
+
+  console.log("Faculties, departments, and majors seeded successfully");
+}
+
+async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: any, majorName: string, className: string): Promise<void> {
+  const major = await prisma.major.findFirst({
+    where: { name: majorName },
+    include: { department: { include: { faculty: true } } }
+  });
+
+  if (!major) {
+    console.warn(`  Major ${majorName} not found`);
+    return;
+  }
+
+  // Create or update Student
+  let student = await prisma.student.findFirst({
+    where: { createdBy: studentUser.id }
+  });
+
+  if (!student) {
+    student = await prisma.student.create({
+      data: {
+        studentDate: Math.floor(Date.now() / 1000),
+        studentDataId: studentUser.id.toString(),
+        createdBy: studentUser.id,
+        updatedBy: adminUser.id,
+        recordStatus: "active",
+        majorId: major.id,
+      }
+    });
+    console.log("  Created student data");
+  } else {
+    student = await prisma.student.update({
+      where: { id: student.id },
+      data: { majorId: major.id }
+    });
+    console.log("  Updated student data");
+  }
+
+  // Create or update Lecturer
+  let lecturer = await prisma.lecturer.findFirst({
+    where: { userId: lecturerUser.id }
+  });
+
+  if (!lecturer) {
+    lecturer = await prisma.lecturer.create({
+      data: {
+        nip: "198001012005011001",
+        nik: "3201010101800001",
+        fullName: "Dr. Budi Santoso",
+        phoneNumber: "081234567890",
+        faculty: major.department.faculty.name,
+        userId: lecturerUser.id,
+        status: "ACTIVE",
+        createdBy: adminUser.id,
+        updatedBy: adminUser.id,
+        recordStatus: "active",
+        course: "Pemrograman Web",
+        academics: "S3 Ilmu Komputer",
+        majorId: major.id,
+      }
+    });
+    console.log("  Created lecturer data");
+  } else {
+    lecturer = await prisma.lecturer.update({
+      where: { id: lecturer.id },
+      data: { majorId: major.id }
+    });
+    console.log("  Updated lecturer data");
+  }
+
+  // Create Class
+  let studentClass = await prisma.class.findFirst({
+    where: { name: className }
+  });
+
+  if (!studentClass) {
+    studentClass = await prisma.class.create({
+      data: {
+        name: className,
+        createdBy: adminUser.id,
+        updatedBy: adminUser.id,
+        recordStatus: "active",
+      }
+    });
+    console.log("  Created class data");
+  }
+
+  // Assign Student to Class
+  const classStudent = await prisma.classStudent.findFirst({
+    where: { classId: studentClass.id, studentId: student.id }
+  });
+
+  if (!classStudent) {
+    await prisma.classStudent.create({
+      data: {
+        classId: studentClass.id,
+        studentId: student.id,
+      }
+    });
+    console.log("  Assigned student to class");
+  }
+
+  // Assign Lecturer to Class
+  const classLecturer = await prisma.classLecturer.findFirst({
+    where: { classId: studentClass.id, lecturerId: lecturer.id }
+  });
+
+  if (!classLecturer) {
+    await prisma.classLecturer.create({
+      data: {
+        classId: studentClass.id,
+        lecturerId: lecturer.id,
+      }
+    });
+    console.log("  Assigned lecturer to class");
+  }
+
+  // Create Courses
+  const courseData = majorName === "Teknik Informatika" ? [
+    {
+      title: "Pemrograman Web",
+      description: "Mata kuliah ini membahas tentang konsep dasar pemrograman web, mulai dari HTML, CSS, JavaScript, hingga pengembangan backend dan frontend menggunakan framework modern.",
+      credits: 3,
+    },
+    {
+      title: "Struktur Data dan Algoritma",
+      description: "Mempelajari konsep struktur data (array, linked list, stack, queue, tree, graph) dan algoritma dasar untuk memecahkan masalah komputasi secara efisien.",
+      credits: 3,
+    },
+    {
+      title: "Basis Data Relasional",
+      description: "Membahas konsep dan perancangan basis data relasional, normalisasi, serta penggunaan bahasa SQL untuk mengelola dan memanipulasi data.",
+      credits: 3,
+    }
+  ] : [
+    {
+      title: "Sistem Informasi Manajemen",
+      description: "Mempelajari peran sistem informasi dalam organisasi, pengolahan data menjadi informasi, serta dukungan sistem informasi terhadap pengambilan keputusan manajemen.",
+      credits: 3,
+    },
+    {
+      title: "Analisis dan Perancangan Sistem",
+      description: "Membahas metodologi pengembangan sistem informasi, mulai dari pengumpulan kebutuhan, analisis, perancangan antarmuka, hingga pemodelan sistem menggunakan UML.",
+      credits: 4,
+    },
+    {
+      title: "Manajemen Proyek TI",
+      description: "Mempelajari prinsip-prinsip manajemen proyek dalam konteks teknologi informasi, mencakup penjadwalan, estimasi biaya, manajemen risiko, dan pengendalian kualitas.",
+      credits: 3,
+    }
+  ];
+
+  for (const data of courseData) {
+    let course = await prisma.course.findFirst({
+      where: { title: data.title, classId: studentClass.id }
+    });
+
+    if (!course) {
+      course = await prisma.course.create({
+        data: {
+          title: data.title,
+          description: data.description,
+          credits: data.credits,
+          classId: studentClass.id,
+          majorId: major.id,
+          createdBy: adminUser.id,
+          updatedBy: adminUser.id,
+          recordStatus: "active",
+        }
+      });
+      console.log(`  Created course: ${data.title}`);
+    } else {
+      course = await prisma.course.update({
+        where: { id: course.id },
+        data: { 
+          description: data.description,
+          credits: data.credits
+        }
+      });
+      console.log(`  Updated course: ${data.title}`);
+    }
+
+    // Create an assignment for each course so it shows up in "tugas" tab
+    const assignmentTitle = `Tugas Besar 1: ${data.title}`;
+    let assignment = await prisma.assignment.findFirst({
+      where: { title: assignmentTitle, courseId: course.id }
+    });
+    
+    if (!assignment) {
+      const dueDate = new Date();
+      dueDate.setDate(dueDate.getDate() + 14); // Due in 14 days
+      await prisma.assignment.create({
+        data: {
+          title: assignmentTitle,
+          description: `Kerjakan tugas praktik mengenai materi ${data.title} dan kumpulkan dalam format PDF sesuai dengan format yang telah ditentukan di silabus.`,
+          courseId: course.id,
+          dueDate: dueDate,
+          maxScore: 100,
+          createdBy: adminUser.id,
+          updatedBy: adminUser.id,
+          recordStatus: "active",
+        }
+      });
+      console.log(`    Created assignment: ${assignmentTitle}`);
+    }
+  }
+
+  // Create KRS for student
+  const academicTerm = await prisma.academicTerm.findFirst({
+    where: { isActive: true }
+  });
+
+  if (academicTerm && student) {
+    let krs = await prisma.krs.findFirst({
+      where: { studentId: student.id, academicTermId: academicTerm.id }
+    });
+
+    if (!krs) {
+      krs = await prisma.krs.create({
+        data: {
+          studentId: student.id,
+          academicTermId: academicTerm.id,
+          status: "APPROVED",
+          totalCredits: 0,
+        }
+      });
+      console.log(`  Created KRS for student ${student.id}`);
+    }
+
+    // Add KRS Items
+    let totalCredits = 0;
+    const courses = await prisma.course.findMany({
+      where: { classId: studentClass.id }
+    });
+
+    for (const c of courses) {
+      let krsItem = await prisma.krsItem.findFirst({
+        where: { krsId: krs.id, courseId: c.id }
+      });
+      if (!krsItem) {
+        await prisma.krsItem.create({
+          data: {
+            krsId: krs.id,
+            courseId: c.id,
+          }
+        });
+      }
+      totalCredits += c.credits;
+    }
+    
+    await prisma.krs.update({
+      where: { id: krs.id },
+      data: { totalCredits }
+    });
+    console.log(`  Updated KRS total credits to ${totalCredits}`);
+  }
+}
+
+async function seedRegistrationsAndPayments(adminUser: any, users: any[]) {
+  console.log("Seeding registrations and payments...");
+  for (let i = 0; i < users.length; i++) {
+    const user = users[i];
+    
+    // Seed Registration
+    const registration = await prisma.registration.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: {
+        userId: user.id,
+        status: i % 2 === 0 ? "VERIFIED" : "SUBMITTED",
+        isLocked: true,
+        isPersonalDataLocked: true,
+        isValidated: i % 2 === 0,
+      }
+    });
+
+    // Seed RegistrationData
+    await prisma.registrationData.upsert({
+      where: { userId: user.id },
+      update: {},
+      create: {
+        userId: user.id,
+        registrationId: registration.id,
+        fullName: `Siswa Dummy ${i + 1}`,
+        nik: `320101010180000${i}`,
+        birthPlace: "Jakarta",
+        dateOfBirth: new Date("2005-01-01"),
+        gender: i % 2 === 0 ? "Laki-laki" : "Perempuan",
+        motherName: `Ibu Siswa ${i + 1}`,
+        address: `Jl. Dummy No. ${i + 1}, Jakarta`,
+        province: "DKI Jakarta",
+        phoneNumber: `08123456789${i}`,
+        createdBy: user.id,
+        updatedBy: adminUser.id,
+        recordStatus: "active",
+      }
+    });
+
+    // Seed Bill
+    const bill = await prisma.bill.findFirst({
+      where: { userId: user.id, name: "Biaya Pendaftaran Mahasiswa Baru" }
+    });
+    
+    let currentBill = bill;
+    if (!currentBill) {
+      currentBill = await prisma.bill.create({
+        data: {
+          name: "Biaya Pendaftaran Mahasiswa Baru",
+          userId: user.id,
+          status: i % 2 === 0 ? "PAID" : "UNPAID",
+          createdBy: adminUser.id,
+          updatedBy: adminUser.id,
+          recordStatus: "active",
+        }
+      });
+    }
+
+    // Seed Payment if PAID
+    if (currentBill.status === "PAID") {
+      const payment = await prisma.payment.findFirst({
+        where: { billId: currentBill.id }
+      });
+      if (!payment) {
+        await prisma.payment.create({
+          data: {
+            billId: currentBill.id,
+            paymentProofFilePath: "/uploads/dummy-receipt.pdf",
+            paymentDate: new Date(),
+            createdBy: user.id,
+            updatedBy: adminUser.id,
+            recordStatus: "active",
+          }
+        });
+      }
+    }
+  }
+  console.log("Registrations and payments seeded successfully");
 }
 
 main()

@@ -2,10 +2,48 @@ import express, { Response, Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT, requireRole } from '../middleware/auth.js';
 import courseService from '../services/courseService.js';
+import upload from '../middleware/upload.js';
+import fs from 'fs';
 
 const router: Router = express.Router();
 
 const requireAdminOrLecturer = requireRole('admin', 'lecturer');
+
+// ---------------------------------------------------------------------------
+// POST /courses/import-pdf
+// Import courses from PDF (admin / lecturer)
+// Body: classId (number), file (PDF)
+// ---------------------------------------------------------------------------
+const importCoursesFromPdf = asyncHandler(async (req: any, res: Response) => {
+  const classId = parseInt(req.body.classId, 10);
+  
+  if (isNaN(classId) || classId <= 0) {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    return res.status(400).json({
+      success: false,
+      message: 'Valid classId is required',
+    });
+  }
+
+  if (!req.file || req.file.mimetype !== 'application/pdf') {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    return res.status(400).json({
+      success: false,
+      message: 'A PDF file is required',
+    });
+  }
+
+  const result = await courseService.importCoursesFromPdf(
+    classId,
+    req.file.path,
+    req.user.id
+  );
+  return res.status(201).json({ success: true, ...result });
+});
 
 // ---------------------------------------------------------------------------
 // POST /courses
@@ -139,6 +177,7 @@ router.get(
 );
 
 // Admin / Lecturer routes
+router.post('/import-pdf', authenticateJWT, requireAdminOrLecturer, upload.single('file'), importCoursesFromPdf);
 router.post('/', authenticateJWT, requireAdminOrLecturer, createCourse);
 router.get('/', authenticateJWT, requireAdminOrLecturer, getCourses);
 router.get('/:id', authenticateJWT, getCourseById);

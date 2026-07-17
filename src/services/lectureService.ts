@@ -58,7 +58,6 @@ export class LectureService {
     if (filters.search) {
       where.OR = [{ name: { contains: filters.search, mode: 'insensitive' } }];
     }
-
     if (filters.recordStatus) {
       where.recordStatus = filters.recordStatus;
     }

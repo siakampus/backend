@@ -132,6 +132,61 @@ class AdmissionPathRepository {
 
     return { paths: paths as unknown as AdmissionPathData[], total };
   }
+
+  async createAdmissionPath(data: {
+    name: string;
+    description?: string;
+    startDate: Date;
+    endDate: Date;
+    status: string;
+    registrationFieldsConfigId: number;
+  }): Promise<AdmissionPathData> {
+    return await prisma.admissionPath.create({
+      data,
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+      },
+    }) as unknown as AdmissionPathData;
+  }
+
+  async updateAdmissionPath(
+    id: number,
+    data: {
+      name?: string;
+      description?: string;
+      startDate?: Date;
+      endDate?: Date;
+      status?: string;
+    },
+  ): Promise<AdmissionPathData> {
+    return await prisma.admissionPath.update({
+      where: { id },
+      data,
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+      },
+    }) as unknown as AdmissionPathData;
+  }
+
+  async deleteAdmissionPath(id: number): Promise<void> {
+    await prisma.admissionPath.delete({ where: { id } });
+  }
+
+  async countEnrollments(id: number): Promise<number> {
+    return await prisma.userAdmissionHistory.count({
+      where: { admissionPathId: id },
+    });
+  }
 }
 
 export default new AdmissionPathRepository();

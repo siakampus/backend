@@ -20,6 +20,9 @@ const getUsers = asyncHandler(async (req: any, res: Response) => {
     role: req.query.role as string | undefined,
     recordStatus: req.query.recordStatus as string | undefined,
     search: req.query.search as string | undefined,
+    facultyId: req.query.facultyId as string | undefined,
+    majorId: req.query.majorId as string | undefined,
+    classId: req.query.classId as string | undefined,
   };
 
   const result = await userManagementService.getUsers(filters, skip, take);

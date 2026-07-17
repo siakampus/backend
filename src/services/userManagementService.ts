@@ -19,6 +19,9 @@ export interface UserFilters {
   role?: string;
   recordStatus?: string;
   search?: string; // email or name
+  facultyId?: string;
+  majorId?: string;
+  classId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -52,6 +55,39 @@ export class UserManagementService {
       where.email = { contains: filters.search, mode: 'insensitive' };
     }
 
+    if (filters.facultyId || filters.majorId || filters.classId) {
+      const studentWhere: any = {};
+      
+      if (filters.facultyId) {
+        studentWhere.major = {
+          department: {
+            facultyId: Number(filters.facultyId)
+          }
+        };
+      }
+      if (filters.majorId) {
+        studentWhere.majorId = Number(filters.majorId);
+      }
+      if (filters.classId) {
+        studentWhere.classStudents = {
+          some: {
+            classId: Number(filters.classId)
+          }
+        };
+      }
+
+      const matchingStudents = await prisma.student.findMany({
+        where: studentWhere,
+        select: { studentDataId: true }
+      });
+      
+      const matchingUserIds = matchingStudents
+        .map(s => Number(s.studentDataId))
+        .filter(id => !isNaN(id));
+        
+      where.id = { in: matchingUserIds };
+    }
+
     const [total, users] = await prisma.$transaction([
       prisma.user.count({ where }),
       prisma.user.findMany({
@@ -73,21 +109,99 @@ export class UserManagementService {
               id: true,
               status: true,
               isValidated: true,
+              registrationData: {
+                select: {
+                  faculty: true,
+                  programChoice1Faculty: true,
+                  fullName: true,
+                }
+              }
             },
           },
           lecturer: {
-            select: {
-              id: true,
-              fullName: true,
-              faculty: true,
-              status: true,
+            include: {
+              classLecturers: {
+                include: {
+                  class: {
+                    include: {
+                      courses: true,
+                    },
+                  },
+                },
+              },
             },
+          },
+          students: {
+            include: {
+              major: {
+                include: {
+                  department: {
+                    include: {
+                      faculty: true
+                    }
+                  }
+                }
+              }
+            }
           },
         },
       }),
     ]);
 
-    return { total, skip, take, data: users };
+    // Fetch actual student records linked by studentDataId (since user.students is just records *created* by them)
+    const studentDataIds = users.filter((u: any) => u.role === 'student').map((u: any) => u.id.toString());
+    const studentRecords = await prisma.student.findMany({
+      where: { studentDataId: { in: studentDataIds } },
+      include: {
+        major: {
+          include: { department: { include: { faculty: true } } }
+        }
+      }
+    });
+
+    const formattedData = users.map((user: any) => {
+      if (user.role === 'lecturer' && user.lecturer) {
+        // Aggregate courses from class assignments
+        const taughtCourses = user.lecturer.classLecturers?.flatMap((cl: any) => 
+          cl.class?.courses?.map((c: any) => c.title) || []
+        ) || [];
+        
+        // Remove duplicates and join, or fallback to profile course
+        const displayCourses = taughtCourses.length > 0 
+          ? Array.from(new Set(taughtCourses)).join(', ') 
+          : user.lecturer.course;
+
+        return {
+          ...user,
+          fullName: user.lecturer.fullName,
+          nip: user.lecturer.nip,
+          nik: user.lecturer.nik,
+          phoneNumber: user.lecturer.phoneNumber,
+          faculty: user.lecturer.faculty,
+          course: displayCourses,
+          academics: user.lecturer.academics,
+          status: user.lecturer.status,
+        };
+      } else if (user.role === 'student') {
+        const regData = user.registration?.registrationData?.[0];
+        
+        // Find faculty from student record linked by studentDataId
+        const studentRecord = studentRecords.find((s: any) => s.studentDataId === user.id.toString());
+        const studentFaculty = studentRecord?.major?.department?.faculty?.name;
+        
+        // Fallback to registration data if not found
+        const faculty = studentFaculty || regData?.faculty || regData?.programChoice1Faculty;
+        
+        return {
+          ...user,
+          faculty,
+          name: regData?.fullName || user.email,
+        };
+      }
+      return user;
+    });
+
+    return { total, skip, take, data: formattedData };
   }
 
   // -------------------------------------------------------------------------

@@ -45,9 +45,11 @@ interface RegistrationData {
 
 interface Registration {
   id: number;
+  userId: number;
   registrationData: RegistrationData;
   status: string;
   isLocked: boolean;
+  isValidated: boolean;
 }
 
 interface PaginationData {
@@ -58,6 +60,7 @@ interface PaginationData {
 
 interface ListDTO {
   id: number;
+  userId: number;
   fullName: string;
   nik: string;
   dateOfBirth: Date;
@@ -69,6 +72,7 @@ interface ListDTO {
   status: string;
   isLocked: boolean;
   isPersonalDataLocked: boolean;
+  isValidated: boolean;
 }
 
 interface ListResponse {
@@ -142,6 +146,7 @@ class RegistrationMapper {
 
     return {
       id: registration.id,
+      userId: registration.userId,
       fullName: latestData.fullName,
       nik: latestData.nik,
       dateOfBirth: latestData.dateOfBirth,
@@ -153,6 +158,7 @@ class RegistrationMapper {
       status: registration.status,
       isLocked: registration.isLocked,
       isPersonalDataLocked: registration.isLocked,
+      isValidated: registration.isValidated,
     };
   }
 

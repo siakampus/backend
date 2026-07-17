@@ -46,6 +46,9 @@ const getLectures = asyncHandler(async (req: any, res: Response) => {
       ? parseInt(req.query.semester as string)
       : undefined,
     recordStatus: req.query.recordStatus as string | undefined,
+    majorId: req.query.majorId
+      ? parseInt(req.query.majorId as string)
+      : undefined,
   };
 
   const result = await lectureService.getLectures(filters, skip, take);

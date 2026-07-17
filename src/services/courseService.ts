@@ -1,5 +1,8 @@
 import prisma from '../utils/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
+import fs from 'fs';
+import * as pdfParseModule from 'pdf-parse';
+const pdfParse = (pdfParseModule as any).default || pdfParseModule;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -97,7 +100,21 @@ export class CourseService {
     const course = await prisma.course.findUnique({
       where: { id: courseId },
       include: {
-        class: { select: { id: true, name: true } },
+        class: { 
+          select: { 
+            id: true, 
+            name: true,
+            classStudents: {
+              include: {
+                student: {
+                  include: {
+                    creator: { select: { id: true, email: true } }
+                  }
+                }
+              }
+            }
+          } 
+        },
         creator: { select: { id: true, email: true } },
         updater: { select: { id: true, email: true } },
         assignments: {
@@ -117,6 +134,24 @@ export class CourseService {
 
     if (!course || course.recordStatus !== 'active') {
       throw new AppError('Course not found', 404);
+    }
+
+    // Map classStudents to students for the frontend
+    if (course.class && (course.class as any).classStudents) {
+      (course.class as any).students = (course.class as any).classStudents.map((cs: any) => ({
+        ...cs,
+        student: {
+          ...cs.student,
+          nim: cs.student.studentDataId, // use studentDataId as NIM
+          user: {
+            id: cs.student.creator?.id,
+            email: cs.student.creator?.email,
+            // Fallback to email as name since User doesn't have a name field directly
+            fullName: cs.student.creator?.email ? cs.student.creator.email.split('@')[0] : 'Tanpa Nama'
+          }
+        }
+      }));
+      delete (course.class as any).classStudents;
     }
 
     return { data: course };
@@ -201,6 +236,68 @@ export class CourseService {
     });
 
     return { data: courses };
+  }
+
+  // -------------------------------------------------------------------------
+  // Import courses from PDF
+  // -------------------------------------------------------------------------
+  async importCoursesFromPdf(classId: number, filePath: string, userId: number) {
+    const cls = await prisma.class.findUnique({
+      where: { id: classId },
+    });
+
+    if (!cls || cls.recordStatus !== 'active') {
+      throw new AppError('Class not found or inactive', 404);
+    }
+
+    try {
+      const dataBuffer = fs.readFileSync(filePath);
+      const pdfData = await pdfParse(dataBuffer);
+
+      const lines = pdfData.text
+        .split('\n')
+        .map((line: string) => line.trim())
+        .filter((line: string) => line.length > 0);
+
+      const coursesToCreate = [];
+      for (const line of lines) {
+        if (line.length < 5) continue;
+
+        let title = line;
+        let description = '';
+        const dashIndex = line.indexOf('-');
+        if (dashIndex !== -1) {
+          title = line.substring(0, dashIndex).trim();
+          description = line.substring(dashIndex + 1).trim();
+        }
+
+        coursesToCreate.push({
+          title: title.substring(0, 255),
+          description: description || null,
+          classId,
+          recordStatus: 'active',
+          createdBy: userId,
+          updatedBy: userId,
+        });
+      }
+
+      if (coursesToCreate.length === 0) {
+        throw new AppError('No valid courses found in the PDF', 400);
+      }
+
+      const created = await prisma.course.createMany({
+        data: coursesToCreate,
+      });
+
+      return { message: 'Courses imported successfully', count: created.count };
+    } catch (error: any) {
+      throw new AppError(error.message || 'Failed to parse PDF file', 500);
+    } finally {
+      // Clean up the uploaded file
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    }
   }
 }
 

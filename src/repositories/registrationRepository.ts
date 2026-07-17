@@ -24,7 +24,9 @@ interface RegistrationDataSelect {
 
 interface Registration {
   id: number;
+  userId: number;
   isLocked: boolean;
+  isValidated: boolean;
   status: string;
   registrationData?: RegistrationDataSelect[];
 }

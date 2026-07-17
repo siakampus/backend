@@ -91,13 +91,16 @@ model Student {
   recordStatus  String   @map("record_status")
   studentDate   Int      @map("student_date")
   studentDataId String   @map("student_data_id")
+  majorId       Int?     @map("major_id")
 
   creator       User                   @relation("StudentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   updater       User                   @relation("StudentUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
+  major         Major?                 @relation(fields: [majorId], references: [id], onDelete: SetNull)
   attendances   Attendance[]
   classStudents ClassStudent[]
   grades        Grade[]
   submissions   AssignmentSubmission[]
+  krs           Krs[]
 
   @@map("students")
 }
@@ -118,12 +121,14 @@ model Lecturer {
   recordStatus String   @map("record_status")
   course       String
   academics    String
+  majorId      Int?     @map("major_id")
 
   user           User            @relation("LecturerUser", fields: [userId], references: [id], onDelete: Cascade)
   creator        User            @relation("LecturerCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   updater        User            @relation("LecturerUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
   classLecturers ClassLecturer[]
   grades         Grade[]
+  major          Major?          @relation(fields: [majorId], references: [id], onDelete: SetNull)
 
   @@map("lecturers")
 }
@@ -482,18 +487,31 @@ model RegistrationFieldConfig {
 // =========== campus majors ===========
 
 model Faculty {
-  id     Int     @id @default(autoincrement())
-  name   String
-  Majors Major[]
+  id          Int          @id @default(autoincrement())
+  name        String
+  departments Department[]
 
-  @@map("faculties")
+  @@map("faculty")
+}
+
+model Department {
+  id        Int     @id @default(autoincrement())
+  name      String
+  facultyId Int     @map("faculty_id")
+  faculty   Faculty @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  majors    Major[]
+
+  @@map("departments")
 }
 
 model Major {
-  id        Int     @id @default(autoincrement())
-  name      String
-  facultyId Int
-  Faculty   Faculty @relation(fields: [facultyId], references: [id])
+  id           Int        @id @default(autoincrement())
+  name         String
+  departmentId Int        @map("department_id")
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  lecturers    Lecturer[]
+  courses      Course[]
+  students     Student[]
 
   @@map("majors")
 }
@@ -535,7 +553,9 @@ model Course {
   id           Int      @id @default(autoincrement())
   title        String
   description  String?
+  credits      Int      @default(3)
   classId      Int      @map("class_id")
+  majorId      Int?     @map("major_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
   createdBy    Int      @map("created_by")
@@ -543,9 +563,11 @@ model Course {
   recordStatus String   @map("record_status")
 
   class       Class        @relation(fields: [classId], references: [id])
+  major       Major?       @relation(fields: [majorId], references: [id], onDelete: SetNull)
   creator     User         @relation("CourseCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   updater     User         @relation("CourseUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
   assignments Assignment[]
+  krsItems    KrsItem[]
 
   @@map("courses")
 }
@@ -622,8 +644,8 @@ model AuthSession {
 
   user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("auth_sessions")
   @@index([userId])
+  @@map("auth_sessions")
 }
 
 model AuthAccount {
@@ -643,8 +665,8 @@ model AuthAccount {
 
   user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("auth_accounts")
   @@index([userId])
+  @@map("auth_accounts")
 }
 
 model AuthVerification {
@@ -655,8 +677,8 @@ model AuthVerification {
   createdAt  DateTime? @map("created_at")
   updatedAt  DateTime? @map("updated_at")
 
-  @@map("auth_verifications")
   @@index([identifier])
+  @@map("auth_verifications")
 }
 
 // Required by BetterAuth jwt() plugin — stores the JWKS key pair
@@ -694,4 +716,48 @@ model ChatMessage {
   session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@map("chat_messages")
+}
+
+// =========== krs ===========
+
+model AcademicTerm {
+  id        Int      @id @default(autoincrement())
+  name      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  krs Krs[]
+
+  @@map("academic_terms")
+}
+
+model Krs {
+  id             Int      @id @default(autoincrement())
+  studentId      Int      @map("student_id")
+  academicTermId Int      @map("academic_term_id")
+  status         String
+  totalCredits   Int      @default(0) @map("total_credits")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicTerm AcademicTerm @relation(fields: [academicTermId], references: [id], onDelete: Restrict)
+  krsItems     KrsItem[]
+
+  @@map("krs")
+}
+
+model KrsItem {
+  id       Int @id @default(autoincrement())
+  krsId    Int @map("krs_id")
+  courseId Int @map("course_id")
+
+  krs    Krs    @relation(fields: [krsId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([krsId, courseId])
+  @@map("krs_items")
 }

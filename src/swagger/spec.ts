@@ -86,6 +86,16 @@ export const swaggerSpec = {
       name: 'System',
       description: 'System health and monitoring',
     },
+    {
+      name: 'Admission Paths',
+      description:
+        'Jalur Pendaftaran: public listing, student selection, and admin CRUD (create, update, delete, toggle status)',
+    },
+    {
+      name: 'Jurusan (Faculty & Major)',
+      description:
+        'Faculty and Major management: public dropdown endpoints (no auth) and admin CRUD for faculties and majors. Majors are connected to Class, Lecturer, and Course.',
+    },
   ],
   paths: {
     // ── System ─────────────────────────────────────────────────────────────
@@ -1480,6 +1490,626 @@ export const swaggerSpec = {
         responses: {
           200: { description: 'Submission data (or null if not submitted)' },
           404: { description: 'Student not found' },
+        },
+      },
+    },
+
+    // ── Admission Paths (Jalur Pendaftaran) ───────────────────────────────────
+
+    '/admission-paths/active': {
+      get: {
+        summary: 'Get all active admission paths (public)',
+        tags: ['Admission Paths'],
+        responses: {
+          200: {
+            description: 'List of active admission paths',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'integer' },
+                      name: { type: 'string', example: 'REGULER' },
+                      description: { type: 'string', nullable: true },
+                      startDate: { type: 'string', format: 'date-time' },
+                      endDate: { type: 'string', format: 'date-time' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    '/admission-paths/select': {
+      post: {
+        summary: 'Student selects an admission path',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['admissionPathId'],
+                properties: {
+                  admissionPathId: { type: 'integer', description: 'ID of the admission path to select' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Admission path selected successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    message: { type: 'string' },
+                    admissionPathId: { type: 'integer' },
+                    name: { type: 'string' },
+                    registrationId: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Path not active, out of date range, or already selected' },
+          404: { description: 'Admission path not found' },
+        },
+      },
+    },
+
+    '/admission-paths/selected': {
+      get: {
+        summary: 'Get the admission path selected by the current student',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: {
+            description: 'Selected admission path',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    admissionPathId: { type: 'integer' },
+                    name: { type: 'string' },
+                    description: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+          404: { description: 'No admission path selected' },
+        },
+      },
+    },
+
+    '/admission-paths/': {
+      get: {
+        summary: 'Admin: list all admission paths (paginated)',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 10 } },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated list of admission paths',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          name: { type: 'string' },
+                          description: { type: 'string', nullable: true },
+                          status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+                          startDate: { type: 'string', format: 'date-time' },
+                          endDate: { type: 'string', format: 'date-time' },
+                        },
+                      },
+                    },
+                    pagination: {
+                      type: 'object',
+                      properties: {
+                        skip: { type: 'integer' },
+                        take: { type: 'integer' },
+                        total: { type: 'integer' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        summary: 'Admin: create a new admission path',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'startDate', 'endDate'],
+                properties: {
+                  name: { type: 'string', example: 'REGULER' },
+                  description: { type: 'string' },
+                  startDate: { type: 'string', format: 'date-time', example: '2025-07-01T00:00:00Z' },
+                  endDate: { type: 'string', format: 'date-time', example: '2025-08-15T00:00:00Z' },
+                  status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'], default: 'INACTIVE' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Admission path created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    message: { type: 'string' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        description: { type: 'string', nullable: true },
+                        status: { type: 'string' },
+                        startDate: { type: 'string', format: 'date-time' },
+                        endDate: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Missing required fields or invalid dates' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+
+    '/admission-paths/{id}': {
+      put: {
+        summary: 'Admin: update an admission path',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  description: { type: 'string' },
+                  startDate: { type: 'string', format: 'date-time' },
+                  endDate: { type: 'string', format: 'date-time' },
+                  status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Admission path updated successfully' },
+          400: { description: 'Invalid dates or status value' },
+          404: { description: 'Admission path not found' },
+        },
+      },
+      delete: {
+        summary: 'Admin: delete an admission path',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Admission path deleted' },
+          404: { description: 'Admission path not found' },
+          409: { description: 'Cannot delete — students are enrolled in this path' },
+        },
+      },
+    },
+
+    '/admission-paths/{id}/status': {
+      patch: {
+        summary: 'Admin: toggle admission path status (ACTIVE / INACTIVE)',
+        tags: ['Admission Paths'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'] },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Status updated successfully' },
+          400: { description: 'Invalid status value' },
+          404: { description: 'Admission path not found' },
+        },
+      },
+    },
+
+    // ── Jurusan: Public Dropdowns ─────────────────────────────────────────────
+
+    '/jurusan/public/faculties': {
+      get: {
+        summary: 'List all faculties with their majors (public — no auth required)',
+        tags: ['Jurusan (Faculty & Major)'],
+        responses: {
+          200: {
+            description: 'List of faculties with nested majors',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          name: { type: 'string', example: 'Fakultas Teknik' },
+                          majors: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              properties: {
+                                id: { type: 'integer' },
+                                name: { type: 'string', example: 'Teknik Informatika' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    total: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    '/jurusan/public/majors': {
+      get: {
+        summary: 'List all majors, optionally filtered by faculty (public — no auth required)',
+        tags: ['Jurusan (Faculty & Major)'],
+        parameters: [
+          { name: 'facultyId', in: 'query', schema: { type: 'integer' }, description: 'Filter by faculty ID' },
+        ],
+        responses: {
+          200: {
+            description: 'List of majors with faculty info',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'integer' },
+                          name: { type: 'string', example: 'Teknik Informatika' },
+                          facultyId: { type: 'integer' },
+                          faculty: {
+                            type: 'object',
+                            properties: {
+                              id: { type: 'integer' },
+                              name: { type: 'string' },
+                            },
+                          },
+                        },
+                      },
+                    },
+                    total: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    // ── Jurusan: Admin — Faculty CRUD ─────────────────────────────────────────
+
+    '/jurusan/faculties': {
+      get: {
+        summary: 'Admin: list all faculties with their majors',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'List of faculties' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        summary: 'Admin: create a new faculty',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name'],
+                properties: {
+                  name: { type: 'string', example: 'Fakultas Teknik' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Faculty created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    message: { type: 'string' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        majors: { type: 'array', items: { type: 'object' } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'name is required' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
+
+    '/jurusan/faculties/{id}': {
+      get: {
+        summary: 'Admin: get faculty details with majors',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Faculty details' },
+          404: { description: 'Faculty not found' },
+        },
+      },
+      put: {
+        summary: 'Admin: update faculty name',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Faculty updated' },
+          400: { description: 'Name cannot be empty' },
+          404: { description: 'Faculty not found' },
+        },
+      },
+      delete: {
+        summary: 'Admin: delete faculty (only if it has no majors)',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Faculty deleted' },
+          404: { description: 'Faculty not found' },
+          409: { description: 'Cannot delete — faculty has majors' },
+        },
+      },
+    },
+
+    // ── Jurusan: Admin — Major CRUD ───────────────────────────────────────────
+
+    '/jurusan/majors': {
+      get: {
+        summary: 'Admin: list all majors (optionally filtered by facultyId)',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'facultyId', in: 'query', schema: { type: 'integer' }, description: 'Filter by faculty' },
+        ],
+        responses: {
+          200: { description: 'List of majors with faculty info' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+      post: {
+        summary: 'Admin: create a new major (jurusan)',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'facultyId'],
+                properties: {
+                  name: { type: 'string', example: 'Teknik Informatika' },
+                  facultyId: { type: 'integer', description: 'ID of the faculty this major belongs to' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Major created',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    message: { type: 'string' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        name: { type: 'string' },
+                        facultyId: { type: 'integer' },
+                        faculty: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'integer' },
+                            name: { type: 'string' },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'name and facultyId are required' },
+          404: { description: 'Faculty not found' },
+        },
+      },
+    },
+
+    '/jurusan/majors/{id}': {
+      get: {
+        summary: 'Admin: get major details with linked lecturers and classes',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: {
+            description: 'Major details',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'integer' },
+                    name: { type: 'string' },
+                    facultyId: { type: 'integer' },
+                    faculty: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' } } },
+                    lecturers: {
+                      type: 'array',
+                      items: { type: 'object', properties: { id: { type: 'integer' }, fullName: { type: 'string' }, nip: { type: 'string' }, status: { type: 'string' } } },
+                    },
+                    classes: {
+                      type: 'array',
+                      items: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, recordStatus: { type: 'string' } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          404: { description: 'Major not found' },
+        },
+      },
+      put: {
+        summary: 'Admin: update major name or faculty',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  facultyId: { type: 'integer' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Major updated' },
+          400: { description: 'Name cannot be empty' },
+          404: { description: 'Major or faculty not found' },
+        },
+      },
+      delete: {
+        summary: 'Admin: delete major (nullifies FK refs on lecturers and classes first)',
+        tags: ['Jurusan (Faculty & Major)'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Major deleted' },
+          404: { description: 'Major not found' },
         },
       },
     },

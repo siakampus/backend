@@ -67,6 +67,7 @@ import paymentController from './controller/paymentController.js';
 import courseController from './controller/courseController.js';
 import assignmentController from './controller/assignmentController.js';
 import chatbotController from './controller/chatbotController.js';
+import jurusanController from './controller/jurusanController.js';
 
 const router: Router = express.Router();
 
@@ -220,6 +221,9 @@ router.use('/courses', courseController);
 
 // Assignment management (admin/lecturer CRUD + student submission)
 router.use('/assignments', assignmentController);
+
+// Jurusan management (Faculty + Major CRUD + public dropdowns)
+router.use('/jurusan', jurusanController);
 
 // Chatbot routing (Customer Service, Scheduling, Course summaries)
 router.use('/chat', chatbotController);

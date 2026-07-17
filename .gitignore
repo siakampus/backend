@@ -32,6 +32,10 @@ dist
 .vscode
 sitasi
 test
-src/__tests__/
+src/__tests__
 docs
-
+LAPORAN_TUGAS_AKHIR.md
+test_chatbot.ts
+test_rag.ts
+test-db.js
+update_passwords.ts
