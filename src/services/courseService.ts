@@ -112,6 +112,15 @@ export class CourseService {
                   }
                 }
               }
+            },
+            classLecturers: {
+              include: {
+                lecturer: {
+                  include: {
+                    user: { select: { id: true, email: true } }
+                  }
+                }
+              }
             }
           } 
         },
@@ -136,22 +145,67 @@ export class CourseService {
       throw new AppError('Course not found', 404);
     }
 
-    // Map classStudents to students for the frontend
+    // Batch-fetch real names from AuthUser (keyed by email) for students & lecturers
+    const classStudents: any[] = (course.class as any)?.classStudents ?? [];
+    const classLecturers: any[] = (course.class as any)?.classLecturers ?? [];
+
+    const studentEmails = classStudents
+      .map((cs: any) => cs.student?.creator?.email)
+      .filter(Boolean) as string[];
+
+    const lecturerEmails = classLecturers
+      .map((cl: any) => cl.lecturer?.user?.email)
+      .filter(Boolean) as string[];
+
+    const allEmails = [...new Set([...studentEmails, ...lecturerEmails])];
+
+    // Single batch query for real names stored in BetterAuth's auth_users table
+    const authUsers = await prisma.authUser.findMany({
+      where: { email: { in: allEmails } },
+      select: { email: true, name: true },
+    });
+    const authNameMap: Record<string, string> = Object.fromEntries(
+      authUsers.map((u) => [u.email, u.name]),
+    );
+
+    // Map classStudents → students
     if (course.class && (course.class as any).classStudents) {
-      (course.class as any).students = (course.class as any).classStudents.map((cs: any) => ({
-        ...cs,
-        student: {
-          ...cs.student,
-          nim: cs.student.studentDataId, // use studentDataId as NIM
-          user: {
-            id: cs.student.creator?.id,
-            email: cs.student.creator?.email,
-            // Fallback to email as name since User doesn't have a name field directly
-            fullName: cs.student.creator?.email ? cs.student.creator.email.split('@')[0] : 'Tanpa Nama'
-          }
-        }
-      }));
+      (course.class as any).students = classStudents.map((cs: any) => {
+        const email: string = cs.student?.creator?.email ?? '';
+        const realName = authNameMap[email] || (email ? email.split('@')[0] : 'Tanpa Nama');
+        return {
+          ...cs,
+          student: {
+            ...cs.student,
+            nim: cs.student.studentDataId,
+            user: {
+              id: cs.student.creator?.id,
+              email,
+              fullName: realName,
+            },
+          },
+        };
+      });
       delete (course.class as any).classStudents;
+    }
+
+    // Map classLecturers → lecturers
+    if (course.class && (course.class as any).classLecturers) {
+      (course.class as any).lecturers = classLecturers.map((cl: any) => {
+        const email: string = cl.lecturer?.user?.email ?? '';
+        return {
+          ...cl,
+          lecturer: {
+            ...cl.lecturer,
+            user: {
+              id: cl.lecturer.user?.id,
+              email,
+              fullName: cl.lecturer.fullName || authNameMap[email] || 'Tanpa Nama',
+            },
+          },
+        };
+      });
+      delete (course.class as any).classLecturers;
     }
 
     return { data: course };

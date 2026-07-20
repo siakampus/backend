@@ -144,6 +144,7 @@ async function main(): Promise<void> {
     await seedAcademicTerms();
     await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A");
     await seedAcademicData(adminUser, student2User, lecturer2User, "Sistem Informasi", "SI-2026-A");
+    await seedAdditionalStudentsToClass(adminUser, additionalStudents, "TI-2026-A");
     await seedBetterAuthUsers();
     await seedRegistrationsAndPayments(adminUser, [studentUser, student2User, ...additionalStudents]);
 
@@ -762,27 +763,48 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     where: { createdBy: studentUser.id }
   });
 
+  // Generate proper NIM: 2026 + zero-padded userId
+  const nim = `2026${String(studentUser.id).padStart(4, "0")}`;
+
   if (!student) {
     student = await prisma.student.create({
       data: {
         studentDate: Math.floor(Date.now() / 1000),
-        studentDataId: studentUser.id.toString(),
+        studentDataId: nim,
         createdBy: studentUser.id,
         updatedBy: adminUser.id,
         recordStatus: "active",
         majorId: major.id,
       }
     });
-    console.log("  Created student data");
+    console.log(`  Created student data (NIM: ${nim})`);
   } else {
     student = await prisma.student.update({
       where: { id: student.id },
-      data: { majorId: major.id }
+      data: { majorId: major.id, studentDataId: nim }
     });
-    console.log("  Updated student data");
+    console.log(`  Updated student data (NIM: ${nim})`);
   }
 
-  // Create or update Lecturer
+  // Create or update Lecturer — details differ per major
+  const lecturerDetails = majorName === "Teknik Informatika"
+    ? {
+        fullName: "Dr. Budi Santoso, M.T.",
+        nip: "198001012005011001",
+        nik: "3201010101800001",
+        phoneNumber: "081234567890",
+        course: "Pemrograman Web",
+        academics: "S3 Ilmu Komputer",
+      }
+    : {
+        fullName: "Dr. Sari Dewi, M.Kom.",
+        nip: "197505152003122002",
+        nik: "3274015505750001",
+        phoneNumber: "081298765432",
+        course: "Sistem Informasi Manajemen",
+        academics: "S3 Sistem Informasi",
+      };
+
   let lecturer = await prisma.lecturer.findFirst({
     where: { userId: lecturerUser.id }
   });
@@ -790,28 +812,33 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
   if (!lecturer) {
     lecturer = await prisma.lecturer.create({
       data: {
-        nip: "198001012005011001",
-        nik: "3201010101800001",
-        fullName: "Dr. Budi Santoso",
-        phoneNumber: "081234567890",
+        nip: lecturerDetails.nip,
+        nik: lecturerDetails.nik,
+        fullName: lecturerDetails.fullName,
+        phoneNumber: lecturerDetails.phoneNumber,
         faculty: major.department.faculty.name,
         userId: lecturerUser.id,
         status: "ACTIVE",
         createdBy: adminUser.id,
         updatedBy: adminUser.id,
         recordStatus: "active",
-        course: "Pemrograman Web",
-        academics: "S3 Ilmu Komputer",
+        course: lecturerDetails.course,
+        academics: lecturerDetails.academics,
         majorId: major.id,
       }
     });
-    console.log("  Created lecturer data");
+    console.log(`  Created lecturer data: ${lecturerDetails.fullName}`);
   } else {
     lecturer = await prisma.lecturer.update({
       where: { id: lecturer.id },
-      data: { majorId: major.id }
+      data: {
+        majorId: major.id,
+        fullName: lecturerDetails.fullName,
+        nip: lecturerDetails.nip,
+        nik: lecturerDetails.nik,
+      }
     });
-    console.log("  Updated lecturer data");
+    console.log(`  Updated lecturer data: ${lecturerDetails.fullName}`);
   }
 
   // Create Class
@@ -1000,6 +1027,117 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     });
     console.log(`  Updated KRS total credits to ${totalCredits}`);
   }
+}
+
+/**
+ * Enroll additional student users into an existing class so they appear
+ * in the "Peserta Kuliah" list on the course detail page.
+ * Creates a Student record and a ClassStudent entry for each user.
+ */
+async function seedAdditionalStudentsToClass(
+  adminUser: any,
+  additionalStudentUsers: any[],
+  className: string,
+): Promise<void> {
+  const studentClass = await prisma.class.findFirst({
+    where: { name: className },
+  });
+
+  if (!studentClass) {
+    console.warn(`  Class '${className}' not found — skipping additional students`);
+    return;
+  }
+
+  const major = await prisma.major.findFirst({
+    where: { name: "Teknik Informatika" },
+  });
+
+  const academicTerm = await prisma.academicTerm.findFirst({
+    where: { isActive: true },
+  });
+
+  const classCoursesForKrs = await prisma.course.findMany({
+    where: { classId: studentClass.id, recordStatus: "active" },
+  });
+
+  let studentSeq = 2; // start from 2 since student1 is already 0001
+  for (const studentUser of additionalStudentUsers) {
+    studentSeq++;
+    const nim = `2026${String(studentUser.id).padStart(4, "0")}`;
+
+    // Upsert Student record
+    let student = await prisma.student.findFirst({
+      where: { createdBy: studentUser.id },
+    });
+
+    if (!student) {
+      student = await prisma.student.create({
+        data: {
+          studentDate: Math.floor(Date.now() / 1000),
+          studentDataId: nim,
+          createdBy: studentUser.id,
+          updatedBy: adminUser.id,
+          recordStatus: "active",
+          majorId: major?.id ?? null,
+        },
+      });
+      console.log(`  Created additional student: ${studentUser.email} (NIM: ${nim})`);
+    } else {
+      student = await prisma.student.update({
+        where: { id: student.id },
+        data: { studentDataId: nim, majorId: major?.id ?? null },
+      });
+      console.log(`  Updated additional student: ${studentUser.email} (NIM: ${nim})`);
+    }
+
+    // Enroll in class
+    const existing = await prisma.classStudent.findFirst({
+      where: { classId: studentClass.id, studentId: student.id },
+    });
+    if (!existing) {
+      await prisma.classStudent.create({
+        data: { classId: studentClass.id, studentId: student.id },
+      });
+      console.log(`  Enrolled ${studentUser.email} in class ${className}`);
+    }
+
+    // Create KRS + KrsItems so they appear in course lists
+    if (academicTerm) {
+      let krs = await prisma.krs.findFirst({
+        where: { studentId: student.id, academicTermId: academicTerm.id },
+      });
+      if (!krs) {
+        krs = await prisma.krs.create({
+          data: {
+            studentId: student.id,
+            academicTermId: academicTerm.id,
+            status: "APPROVED",
+            totalCredits: 0,
+          },
+        });
+      }
+
+      let totalCredits = 0;
+      for (const c of classCoursesForKrs) {
+        const krsItem = await prisma.krsItem.findFirst({
+          where: { krsId: krs.id, courseId: c.id },
+        });
+        if (!krsItem) {
+          await prisma.krsItem.create({
+            data: { krsId: krs.id, courseId: c.id },
+          });
+        }
+        totalCredits += c.credits;
+      }
+
+      await prisma.krs.update({
+        where: { id: krs.id },
+        data: { totalCredits },
+      });
+    }
+  }
+
+  console.log(`Additional students enrolled into '${className}' successfully`);
 }
 
 async function seedRegistrationsAndPayments(adminUser: any, users: any[]) {
