@@ -100,29 +100,27 @@ export class CourseService {
     const course = await prisma.course.findUnique({
       where: { id: courseId },
       include: {
-        class: { 
-          select: { 
-            id: true, 
-            name: true,
+        class: {
+          include: {
             classStudents: {
               include: {
                 student: {
                   include: {
-                    creator: { select: { id: true, email: true } }
-                  }
-                }
-              }
+                    creator: { select: { id: true, email: true } },
+                  },
+                },
+              },
             },
             classLecturers: {
               include: {
                 lecturer: {
                   include: {
-                    user: { select: { id: true, email: true } }
-                  }
-                }
-              }
-            }
-          } 
+                    user: { select: { id: true, email: true } },
+                  },
+                },
+              },
+            },
+          },
         },
         creator: { select: { id: true, email: true } },
         updater: { select: { id: true, email: true } },
@@ -145,70 +143,93 @@ export class CourseService {
       throw new AppError('Course not found', 404);
     }
 
-    // Batch-fetch real names from AuthUser (keyed by email) for students & lecturers
-    const classStudents: any[] = (course.class as any)?.classStudents ?? [];
-    const classLecturers: any[] = (course.class as any)?.classLecturers ?? [];
+    const classStudents = course.class?.classStudents ?? [];
+    const classLecturers = course.class?.classLecturers ?? [];
 
     const studentEmails = classStudents
-      .map((cs: any) => cs.student?.creator?.email)
+      .map((cs) => cs.student?.creator?.email)
       .filter(Boolean) as string[];
 
     const lecturerEmails = classLecturers
-      .map((cl: any) => cl.lecturer?.user?.email)
+      .map((cl) => cl.lecturer?.user?.email)
       .filter(Boolean) as string[];
 
     const allEmails = [...new Set([...studentEmails, ...lecturerEmails])];
 
-    // Single batch query for real names stored in BetterAuth's auth_users table
-    const authUsers = await prisma.authUser.findMany({
-      where: { email: { in: allEmails } },
-      select: { email: true, name: true },
-    });
+    const authUsers = allEmails.length
+      ? await prisma.authUser.findMany({
+          where: { email: { in: allEmails } },
+          select: { email: true, name: true },
+        })
+      : [];
+
     const authNameMap: Record<string, string> = Object.fromEntries(
       authUsers.map((u) => [u.email, u.name]),
     );
 
-    // Map classStudents → students
-    if (course.class && (course.class as any).classStudents) {
-      (course.class as any).students = classStudents.map((cs: any) => {
-        const email: string = cs.student?.creator?.email ?? '';
-        const realName = authNameMap[email] || (email ? email.split('@')[0] : 'Tanpa Nama');
-        return {
-          ...cs,
-          student: {
-            ...cs.student,
-            nim: cs.student.studentDataId,
-            user: {
-              id: cs.student.creator?.id,
-              email,
-              fullName: realName,
-            },
-          },
-        };
-      });
-      delete (course.class as any).classStudents;
-    }
+    const students = classStudents.map((cs) => {
+      const email = cs.student?.creator?.email ?? '';
+      const realName =
+        authNameMap[email] ||
+        (email ? email.split('@')[0] : 'Tanpa Nama');
 
-    // Map classLecturers → lecturers
-    if (course.class && (course.class as any).classLecturers) {
-      (course.class as any).lecturers = classLecturers.map((cl: any) => {
-        const email: string = cl.lecturer?.user?.email ?? '';
-        return {
-          ...cl,
-          lecturer: {
-            ...cl.lecturer,
-            user: {
-              id: cl.lecturer.user?.id,
-              email,
-              fullName: cl.lecturer.fullName || authNameMap[email] || 'Tanpa Nama',
-            },
+      return {
+        id: cs.id,
+        classId: cs.classId,
+        studentId: cs.studentId,
+        student: {
+          id: cs.student.id,
+          nim: cs.student.studentDataId,
+          studentDataId: cs.student.studentDataId,
+          user: {
+            id: cs.student.creator?.id,
+            email,
+            fullName: realName,
           },
-        };
-      });
-      delete (course.class as any).classLecturers;
-    }
+        },
+      };
+    });
 
-    return { data: course };
+    const lecturers = classLecturers.map((cl) => {
+      const email = cl.lecturer?.user?.email ?? '';
+      return {
+        id: cl.id,
+        classId: cl.classId,
+        lecturerId: cl.lecturerId,
+        lecturer: {
+          id: cl.lecturer.id,
+          fullName:
+            cl.lecturer.fullName ||
+            authNameMap[email] ||
+            'Tanpa Nama',
+          user: {
+            id: cl.lecturer.user?.id,
+            email,
+            fullName:
+              cl.lecturer.fullName ||
+              authNameMap[email] ||
+              'Tanpa Nama',
+          },
+        },
+      };
+    });
+
+    const {
+      class: classRecord,
+      ...courseFields
+    } = course;
+
+    return {
+      data: {
+        ...courseFields,
+        class: {
+          id: classRecord.id,
+          name: classRecord.name,
+          students,
+          lecturers,
+        },
+      },
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -265,21 +286,57 @@ export class CourseService {
   // Get courses for a student (based on class enrollment)
   // -------------------------------------------------------------------------
   async getStudentCourses(studentId: number) {
-    // Find all classes the student is enrolled in
+    const activeTerm = await prisma.academicTerm.findFirst({
+      where: { isActive: true },
+      select: { id: true },
+    });
+
+    const courseIds = new Set<number>();
+
+    // Courses from approved KRS (primary — reflects courses the student has taken)
+    if (activeTerm) {
+      const krsItems = await prisma.krsItem.findMany({
+        where: {
+          krs: {
+            studentId,
+            academicTermId: activeTerm.id,
+            status: 'APPROVED',
+          },
+          course: { recordStatus: 'active' },
+        },
+        select: { courseId: true },
+      });
+      for (const item of krsItems) {
+        courseIds.add(item.courseId);
+      }
+    }
+
+    // Courses from class enrollment (fallback for legacy data)
     const enrollments = await prisma.classStudent.findMany({
       where: { studentId },
       select: { classId: true },
     });
 
-    if (enrollments.length === 0) {
-      return { data: [], message: 'Student is not enrolled in any class' };
+    if (enrollments.length > 0) {
+      const classCourses = await prisma.course.findMany({
+        where: {
+          classId: { in: enrollments.map((e) => e.classId) },
+          recordStatus: 'active',
+        },
+        select: { id: true },
+      });
+      for (const course of classCourses) {
+        courseIds.add(course.id);
+      }
     }
 
-    const classIds = enrollments.map((e) => e.classId);
+    if (courseIds.size === 0) {
+      return { data: [], message: 'Student is not enrolled in any course' };
+    }
 
     const courses = await prisma.course.findMany({
       where: {
-        classId: { in: classIds },
+        id: { in: [...courseIds] },
         recordStatus: 'active',
       },
       orderBy: { createdAt: 'desc' },

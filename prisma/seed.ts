@@ -5,6 +5,176 @@ import { auth } from "../src/lib/auth.js";
 
 const prisma = new PrismaClient();
 
+// Deterministic RNG for reproducible but varied seed data
+function createRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle<T>(items: T[], rng: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+interface CourseTemplate {
+  title: string;
+  description: string;
+  credits: number;
+}
+
+const COURSE_CATALOG: Record<string, CourseTemplate[]> = {
+  "Teknik Informatika": [
+    {
+      title: "Pemrograman Web",
+      description:
+        "Konsep dasar pemrograman web: HTML, CSS, JavaScript, serta pengembangan backend dan frontend dengan framework modern.",
+      credits: 3,
+    },
+    {
+      title: "Struktur Data dan Algoritma",
+      description:
+        "Struktur data (array, linked list, stack, queue, tree, graph) dan algoritma dasar untuk pemecahan masalah komputasi.",
+      credits: 3,
+    },
+    {
+      title: "Basis Data Relasional",
+      description:
+        "Perancangan basis data relasional, normalisasi, dan penggunaan SQL untuk mengelola serta memanipulasi data.",
+      credits: 3,
+    },
+    {
+      title: "Jaringan Komputer",
+      description:
+        "Model OSI/TCP-IP, protokol jaringan, routing, switching, dan keamanan jaringan dasar.",
+      credits: 3,
+    },
+    {
+      title: "Pemrograman Berorientasi Objek",
+      description:
+        "Konsep OOP: enkapsulasi, inheritance, polymorphism, serta desain kelas dan pola sederhana.",
+      credits: 3,
+    },
+    {
+      title: "Sistem Operasi",
+      description:
+        "Proses, thread, manajemen memori, sistem berkas, dan scheduling pada sistem operasi modern.",
+      credits: 3,
+    },
+    {
+      title: "Rekayasa Perangkat Lunak",
+      description:
+        "Siklus pengembangan perangkat lunak, requirement, desain, pengujian, dan manajemen konfigurasi.",
+      credits: 4,
+    },
+  ],
+  "Sistem Informasi": [
+    {
+      title: "Sistem Informasi Manajemen",
+      description:
+        "Peran sistem informasi dalam organisasi dan dukungannya terhadap pengambilan keputusan manajemen.",
+      credits: 3,
+    },
+    {
+      title: "Analisis dan Perancangan Sistem",
+      description:
+        "Metodologi pengembangan sistem informasi, analisis kebutuhan, dan pemodelan UML.",
+      credits: 4,
+    },
+    {
+      title: "Manajemen Proyek TI",
+      description:
+        "Penjadwalan, estimasi biaya, manajemen risiko, dan pengendalian kualitas proyek teknologi informasi.",
+      credits: 3,
+    },
+    {
+      title: "E-Business",
+      description:
+        "Model bisnis digital, e-commerce, payment gateway, dan strategi transformasi digital.",
+      credits: 3,
+    },
+    {
+      title: "Audit Sistem Informasi",
+      description:
+        "Prinsip audit TI, kontrol internal, keamanan informasi, dan kepatuhan regulasi.",
+      credits: 3,
+    },
+    {
+      title: "Data Mining",
+      description:
+        "Teknik eksplorasi data, klasifikasi, clustering, dan evaluasi model untuk pengambilan keputusan.",
+      credits: 3,
+    },
+  ],
+};
+
+function pickRandomCourses(
+  majorName: string,
+  count: number,
+  rng: () => number,
+): CourseTemplate[] {
+  const catalog = COURSE_CATALOG[majorName] ?? [];
+  const shuffled = shuffle(catalog, rng);
+  return shuffled.slice(0, Math.min(count, shuffled.length));
+}
+
+async function enrollStudentInClassCourses(
+  studentId: number,
+  classId: number,
+  academicTermId: number,
+): Promise<void> {
+  const existingEnrollment = await prisma.classStudent.findFirst({
+    where: { classId, studentId },
+  });
+  if (!existingEnrollment) {
+    await prisma.classStudent.create({ data: { classId, studentId } });
+  }
+
+  let krs = await prisma.krs.findFirst({
+    where: { studentId, academicTermId },
+  });
+  if (!krs) {
+    krs = await prisma.krs.create({
+      data: {
+        studentId,
+        academicTermId,
+        status: "APPROVED",
+        totalCredits: 0,
+      },
+    });
+  }
+
+  const courses = await prisma.course.findMany({
+    where: { classId, recordStatus: "active" },
+  });
+
+  let totalCredits = 0;
+  for (const course of courses) {
+    const krsItem = await prisma.krsItem.findFirst({
+      where: { krsId: krs.id, courseId: course.id },
+    });
+    if (!krsItem) {
+      await prisma.krsItem.create({
+        data: { krsId: krs.id, courseId: course.id },
+      });
+    }
+    totalCredits += course.credits;
+  }
+
+  await prisma.krs.update({
+    where: { id: krs.id },
+    data: { totalCredits, status: "APPROVED" },
+  });
+}
+
 interface FieldConfig {
   fieldName: string;
   displayLabel: string;
@@ -142,11 +312,13 @@ async function main(): Promise<void> {
     await seedAdmissionPaths();
     await seedFacultiesAndMajors();
     await seedAcademicTerms();
-    await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A");
-    await seedAcademicData(adminUser, student2User, lecturer2User, "Sistem Informasi", "SI-2026-A");
-    await seedAdditionalStudentsToClass(adminUser, additionalStudents, "TI-2026-A");
     await seedBetterAuthUsers();
     await seedRegistrationsAndPayments(adminUser, [studentUser, student2User, ...additionalStudents]);
+
+    const courseRng = createRng(20260720);
+    await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A", courseRng);
+    await seedAcademicData(adminUser, student2User, lecturer2User, "Sistem Informasi", "SI-2026-A", courseRng);
+    await seedAdditionalStudentsToClass(adminUser, additionalStudents, "TI-2026-A");
 
     console.log("Seed data created successfully!");
     console.log("Sample accounts:");
@@ -747,7 +919,7 @@ async function seedFacultiesAndMajors(): Promise<void> {
   console.log("Faculties, departments, and majors seeded successfully");
 }
 
-async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: any, majorName: string, className: string): Promise<void> {
+async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: any, majorName: string, className: string, rng: () => number): Promise<void> {
   const major = await prisma.major.findFirst({
     where: { name: majorName },
     include: { department: { include: { faculty: true } } }
@@ -888,40 +1060,8 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     console.log("  Assigned lecturer to class");
   }
 
-  // Create Courses
-  const courseData = majorName === "Teknik Informatika" ? [
-    {
-      title: "Pemrograman Web",
-      description: "Mata kuliah ini membahas tentang konsep dasar pemrograman web, mulai dari HTML, CSS, JavaScript, hingga pengembangan backend dan frontend menggunakan framework modern.",
-      credits: 3,
-    },
-    {
-      title: "Struktur Data dan Algoritma",
-      description: "Mempelajari konsep struktur data (array, linked list, stack, queue, tree, graph) dan algoritma dasar untuk memecahkan masalah komputasi secara efisien.",
-      credits: 3,
-    },
-    {
-      title: "Basis Data Relasional",
-      description: "Membahas konsep dan perancangan basis data relasional, normalisasi, serta penggunaan bahasa SQL untuk mengelola dan memanipulasi data.",
-      credits: 3,
-    }
-  ] : [
-    {
-      title: "Sistem Informasi Manajemen",
-      description: "Mempelajari peran sistem informasi dalam organisasi, pengolahan data menjadi informasi, serta dukungan sistem informasi terhadap pengambilan keputusan manajemen.",
-      credits: 3,
-    },
-    {
-      title: "Analisis dan Perancangan Sistem",
-      description: "Membahas metodologi pengembangan sistem informasi, mulai dari pengumpulan kebutuhan, analisis, perancangan antarmuka, hingga pemodelan sistem menggunakan UML.",
-      credits: 4,
-    },
-    {
-      title: "Manajemen Proyek TI",
-      description: "Mempelajari prinsip-prinsip manajemen proyek dalam konteks teknologi informasi, mencakup penjadwalan, estimasi biaya, manajemen risiko, dan pengendalian kualitas.",
-      credits: 3,
-    }
-  ];
+  // Create Courses — randomly pick from catalog (3 per class, deterministic per seed)
+  const courseData = pickRandomCourses(majorName, 3, rng);
 
   for (const data of courseData) {
     let course = await prisma.course.findFirst({
@@ -936,8 +1076,8 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
           credits: data.credits,
           classId: studentClass.id,
           majorId: major.id,
-          createdBy: adminUser.id,
-          updatedBy: adminUser.id,
+          createdBy: lecturerUser.id,
+          updatedBy: lecturerUser.id,
           recordStatus: "active",
         }
       });
@@ -947,7 +1087,9 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
         where: { id: course.id },
         data: { 
           description: data.description,
-          credits: data.credits
+          credits: data.credits,
+          createdBy: lecturerUser.id,
+          updatedBy: lecturerUser.id,
         }
       });
       console.log(`  Updated course: ${data.title}`);
@@ -961,7 +1103,7 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     
     if (!assignment) {
       const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 14); // Due in 14 days
+      dueDate.setDate(dueDate.getDate() + 7 + Math.floor(rng() * 21)); // Due in 7–28 days
       await prisma.assignment.create({
         data: {
           title: assignmentTitle,
@@ -969,8 +1111,8 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
           courseId: course.id,
           dueDate: dueDate,
           maxScore: 100,
-          createdBy: adminUser.id,
-          updatedBy: adminUser.id,
+          createdBy: lecturerUser.id,
+          updatedBy: lecturerUser.id,
           recordStatus: "active",
         }
       });
@@ -978,54 +1120,14 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     }
   }
 
-  // Create KRS for student
+  // Enroll student in all class courses via class_students + KRS
   const academicTerm = await prisma.academicTerm.findFirst({
     where: { isActive: true }
   });
 
   if (academicTerm && student) {
-    let krs = await prisma.krs.findFirst({
-      where: { studentId: student.id, academicTermId: academicTerm.id }
-    });
-
-    if (!krs) {
-      krs = await prisma.krs.create({
-        data: {
-          studentId: student.id,
-          academicTermId: academicTerm.id,
-          status: "APPROVED",
-          totalCredits: 0,
-        }
-      });
-      console.log(`  Created KRS for student ${student.id}`);
-    }
-
-    // Add KRS Items
-    let totalCredits = 0;
-    const courses = await prisma.course.findMany({
-      where: { classId: studentClass.id }
-    });
-
-    for (const c of courses) {
-      let krsItem = await prisma.krsItem.findFirst({
-        where: { krsId: krs.id, courseId: c.id }
-      });
-      if (!krsItem) {
-        await prisma.krsItem.create({
-          data: {
-            krsId: krs.id,
-            courseId: c.id,
-          }
-        });
-      }
-      totalCredits += c.credits;
-    }
-    
-    await prisma.krs.update({
-      where: { id: krs.id },
-      data: { totalCredits }
-    });
-    console.log(`  Updated KRS total credits to ${totalCredits}`);
+    await enrollStudentInClassCourses(student.id, studentClass.id, academicTerm.id);
+    console.log(`  Enrolled student in ${className} courses (class + KRS)`);
   }
 }
 
@@ -1056,13 +1158,12 @@ async function seedAdditionalStudentsToClass(
     where: { isActive: true },
   });
 
-  const classCoursesForKrs = await prisma.course.findMany({
-    where: { classId: studentClass.id, recordStatus: "active" },
-  });
+  if (!academicTerm) {
+    console.warn("  No active academic term — skipping additional student enrollments");
+    return;
+  }
 
-  let studentSeq = 2; // start from 2 since student1 is already 0001
   for (const studentUser of additionalStudentUsers) {
-    studentSeq++;
     const nim = `2026${String(studentUser.id).padStart(4, "0")}`;
 
     // Upsert Student record
@@ -1090,51 +1191,8 @@ async function seedAdditionalStudentsToClass(
       console.log(`  Updated additional student: ${studentUser.email} (NIM: ${nim})`);
     }
 
-    // Enroll in class
-    const existing = await prisma.classStudent.findFirst({
-      where: { classId: studentClass.id, studentId: student.id },
-    });
-    if (!existing) {
-      await prisma.classStudent.create({
-        data: { classId: studentClass.id, studentId: student.id },
-      });
-      console.log(`  Enrolled ${studentUser.email} in class ${className}`);
-    }
-
-    // Create KRS + KrsItems so they appear in course lists
-    if (academicTerm) {
-      let krs = await prisma.krs.findFirst({
-        where: { studentId: student.id, academicTermId: academicTerm.id },
-      });
-      if (!krs) {
-        krs = await prisma.krs.create({
-          data: {
-            studentId: student.id,
-            academicTermId: academicTerm.id,
-            status: "APPROVED",
-            totalCredits: 0,
-          },
-        });
-      }
-
-      let totalCredits = 0;
-      for (const c of classCoursesForKrs) {
-        const krsItem = await prisma.krsItem.findFirst({
-          where: { krsId: krs.id, courseId: c.id },
-        });
-        if (!krsItem) {
-          await prisma.krsItem.create({
-            data: { krsId: krs.id, courseId: c.id },
-          });
-        }
-        totalCredits += c.credits;
-      }
-
-      await prisma.krs.update({
-        where: { id: krs.id },
-        data: { totalCredits },
-      });
-    }
+    await enrollStudentInClassCourses(student.id, studentClass.id, academicTerm.id);
+    console.log(`  Enrolled ${studentUser.email} in class ${className} (class + KRS)`);
   }
 
   console.log(`Additional students enrolled into '${className}' successfully`);

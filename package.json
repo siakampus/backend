@@ -16,6 +16,7 @@
     "db:start": "echo 'This command should be run from the host machine (outside container):' && echo 'docker-compose up -d db'",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
+    "db:fix-courses": "tsx prisma/fix-course-enrollments.ts",
     "db:serve": "prisma studio",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
