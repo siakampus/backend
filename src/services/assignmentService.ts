@@ -10,6 +10,7 @@ export interface CreateAssignmentData {
   courseId: number;
   dueDate?: string; // ISO date string
   maxScore?: number;
+  fileUrl?: string;
 }
 
 export interface UpdateAssignmentData {
@@ -17,6 +18,7 @@ export interface UpdateAssignmentData {
   description?: string;
   dueDate?: string | null;
   maxScore?: number | null;
+  fileUrl?: string | null;
 }
 
 export interface SubmitAssignmentData {
@@ -44,6 +46,7 @@ export class AssignmentService {
       data: {
         title: data.title,
         description: data.description ?? null,
+        fileUrl: data.fileUrl ?? null,
         courseId: data.courseId,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
         maxScore: data.maxScore ?? null,
@@ -142,6 +145,7 @@ export class AssignmentService {
         ...(data.description !== undefined && {
           description: data.description,
         }),
+        ...(data.fileUrl !== undefined && { fileUrl: data.fileUrl }),
         ...(data.dueDate !== undefined && {
           dueDate: data.dueDate ? new Date(data.dueDate) : null,
         }),

@@ -2,9 +2,12 @@ import express, { Request, Response, Router } from 'express';
 import paymentService from '../services/paymentService.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT } from '../middleware/auth.js';
+import { safeFileFilter } from '../middleware/upload.js';
 import multer, { Multer } from 'multer';
 import path from 'path';
 import fs from 'fs';
+
+const TEN_MB = 10 * 1024 * 1024;
 
 const router: Router = express.Router();
 
@@ -24,7 +27,11 @@ const storage = multer.diskStorage({
   },
 });
 
-const upload: Multer = multer({ storage });
+const upload: Multer = multer({
+  storage,
+  limits: { fileSize: TEN_MB },
+  fileFilter: safeFileFilter,
+});
 
 const uploadPaymentProof = asyncHandler(async (req: any, res: Response) => {
   const file = req.file;

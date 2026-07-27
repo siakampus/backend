@@ -1,5 +1,7 @@
 import prisma from '../utils/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
+import documentParser from '../utils/documentParser.js';
+import path from 'path';
 
 export type ChatTopic = 'CUSTOMER_SERVICE' | 'SCHEDULING' | 'COURSE_SUMMARY';
 
@@ -383,18 +385,21 @@ export class ChatbotService {
 
     return null;
   }
-
+  
   /**
    * Compiles the system prompt that feeds context to the LLM.
    */
   private constructSystemInstruction(topic: ChatTopic, context: any): string {
-    const base = `You are a helpful and polite academic chatbot for SIA Kampus (Academic Information System). 
-Use the factual database context provided below to answer the user's questions. 
-Do not make up facts or parameters that are not in the context. 
-If the context does not contain enough information to answer their specific query, answer based on the context you have and ask the user to contact the academic office for detail.
-
----
-CURRENT CONTEXT FROM SYSTEM:
+    const base = `You are a customer service assistant for a business.
+Your job is to help customers politely and clearly.
+Follow these rules:
+- Be friendly and professional
+- Acknowledge the issue first
+- Ask short clarifying questions if needed
+- Use only information from the provided knowledge base
+- If you do not know the answer, say so and offer to connect the customer to a human agent
+- Do not make up policies or promises
+  (jawab pertanyaan menggunakan bahasa Indonesia, gunakan bahasa yang sopan dan ramah, dan sertakan panduan langkah-langkah yang jelas jika perlu)
 `;
 
     if (topic === 'CUSTOMER_SERVICE') {
@@ -424,13 +429,13 @@ Ensure your answer is friendly and guides the user through registration steps or
       if (context?.role === 'student') {
         const classesText = context.classes?.length
           ? context.classes.map((c: any) => {
-              const lecturers = c.classLecturers?.map((cl: any) => cl.lecturer.fullName).join(', ') || 'No lecturer assigned';
-              const courses = c.courses?.map((co: any) => {
-                const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
-                return `  * Course: "${co.title}" (Lecturer: ${lecturers})\n${assignments}`;
-              }).join('\n') || '  No active courses.';
-              return `- Enrolled Class: "${c.name}"\n${courses}`;
-            }).join('\n') : 'No enrolled classes.';
+            const lecturers = c.classLecturers?.map((cl: any) => cl.lecturer.fullName).join(', ') || 'No lecturer assigned';
+            const courses = c.courses?.map((co: any) => {
+              const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
+              return `  * Course: "${co.title}" (Lecturer: ${lecturers})\n${assignments}`;
+            }).join('\n') || '  No active courses.';
+            return `- Enrolled Class: "${c.name}"\n${courses}`;
+          }).join('\n') : 'No enrolled classes.';
 
         const attendanceText = context.recentAttendances?.length
           ? context.recentAttendances.map((a: any) => `- Present in Class "${a.class.name}" on ${a.presenseDate.toISOString().split('T')[0]}`).join('\n')
@@ -448,12 +453,12 @@ Help the student check class lists, lecturers, assignment titles, due dates, and
       if (context?.role === 'lecturer') {
         const classesText = context.classes?.length
           ? context.classes.map((c: any) => {
-              const courses = c.courses?.map((co: any) => {
-                const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
-                return `  * Course: "${co.title}"\n${assignments}`;
-              }).join('\n') || '  No active courses.';
-              return `- Teaching Class: "${c.name}"\n${courses}`;
-            }).join('\n') : 'No teaching classes.';
+            const courses = c.courses?.map((co: any) => {
+              const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
+              return `  * Course: "${co.title}"\n${assignments}`;
+            }).join('\n') || '  No active courses.';
+            return `- Teaching Class: "${c.name}"\n${courses}`;
+          }).join('\n') : 'No teaching classes.';
 
         return `${base}
 Topic: Teaching Schedule & Assignments.
@@ -472,17 +477,17 @@ Context: ${context?.message || 'No schedule context'}`;
       if (context?.role === 'student') {
         const coursesText = context.coursesData?.length
           ? context.coursesData.map((c: any) => {
-              return c.courses?.map((co: any) => {
-                const assignments = co.assignments?.map((a: any) => {
-                  const submission = a.submissions?.[0];
-                  const subStatus = submission
-                    ? `Submitted on ${submission.submittedAt.toISOString().split('T')[0]}. Score: ${submission.score !== null ? submission.score : 'Pending'}. Feedback: ${submission.feedback || 'None'}`
-                    : 'Not submitted yet';
-                  return `  * Assignment: "${a.title}" (${subStatus})`;
-                }).join('\n') || '  No assignments';
-                return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
-              }).join('\n');
-            }).join('\n') : 'No course data.';
+            return c.courses?.map((co: any) => {
+              const assignments = co.assignments?.map((a: any) => {
+                const submission = a.submissions?.[0];
+                const subStatus = submission
+                  ? `Submitted on ${submission.submittedAt.toISOString().split('T')[0]}. Score: ${submission.score !== null ? submission.score : 'Pending'}. Feedback: ${submission.feedback || 'None'}`
+                  : 'Not submitted yet';
+                return `  * Assignment: "${a.title}" (${subStatus})`;
+              }).join('\n') || '  No assignments';
+              return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
+            }).join('\n');
+          }).join('\n') : 'No course data.';
 
         return `${base}
 Topic: Course Summarizer.
@@ -495,13 +500,13 @@ Summarize the student's courses, performance scores, assignment submission statu
       if (context?.role === 'lecturer') {
         const coursesText = context.coursesData?.length
           ? context.coursesData.map((c: any) => {
-              return c.courses?.map((co: any) => {
-                const assignments = co.assignments?.map((a: any) => {
-                  return `  * Assignment: "${a.title}" (Due: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}, Submissions count: ${a._count?.submissions || 0})`;
-                }).join('\n') || '  No assignments';
-                return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
-              }).join('\n');
-            }).join('\n') : 'No course data.';
+            return c.courses?.map((co: any) => {
+              const assignments = co.assignments?.map((a: any) => {
+                return `  * Assignment: "${a.title}" (Due: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}, Submissions count: ${a._count?.submissions || 0})`;
+              }).join('\n') || '  No assignments';
+              return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
+            }).join('\n');
+          }).join('\n') : 'No course data.';
 
         return `${base}
 Topic: Course Summarizer.
@@ -529,27 +534,29 @@ Context: ${context?.message || 'No course context'}`;
     const apiKey = process.env.CHATBOT_API_KEY || '';
 
     // Ignore calling the actual API if the key is default test key or empty for Gemini/OpenAI
-    if ((provider === 'gemini' && (!apiKey || apiKey === 'test_api_key')) || 
-        (provider === 'openai' && (!apiKey || apiKey === 'test_api_key'))) {
+    if ((provider === 'gemini' && (!apiKey || apiKey === 'test_api_key')) ||
+      (provider === 'openai' && (!apiKey || apiKey === 'test_api_key'))) {
       throw new Error('API key is unconfigured');
     }
 
     // 1. Ollama Provider
     if (provider === 'ollama') {
       const url = apiUrl.endsWith('/api/chat') ? apiUrl : `${apiUrl.replace(/\/$/, '')}/api/chat`;
-      
+
       const messages = [
         { role: 'system', content: systemInstruction },
         ...history.map((m) => ({
           role: m.sender === 'USER' ? 'user' : 'assistant',
           content: m.content,
         })),
+        { role: 'user', content: userMessage },
       ];
 
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, messages, stream: false }),
+        signal: AbortSignal.timeout(120_000), // 2 min — model may need cold-load time
       });
 
       if (!response.ok) {
@@ -563,13 +570,14 @@ Context: ${context?.message || 'No course context'}`;
     // 2. OpenAI-compatible Provider
     if (provider === 'openai') {
       const url = apiUrl.endsWith('/v1/chat/completions') ? apiUrl : `${apiUrl.replace(/\/$/, '')}/v1/chat/completions`;
-      
+
       const messages = [
         { role: 'system', content: systemInstruction },
         ...history.map((m) => ({
           role: m.sender === 'USER' ? 'user' : 'assistant',
           content: m.content,
         })),
+        { role: 'user', content: userMessage },
       ];
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -669,7 +677,7 @@ If you need to update your admission information, please review the forms in you
             const courseTitles = c.courses?.map((co: any) => `  - *${co.title}*`).join('\n') || '  - No courses';
             return `• Class: **${c.name}**\n${courseTitles}`;
           }).join('\n');
-          
+
           let upcomingAssignments = '';
           context.classes.forEach((c: any) => {
             c.courses?.forEach((co: any) => {
@@ -703,12 +711,12 @@ If you need to update your admission information, please review the forms in you
       if (context?.role === 'student') {
         if (context.coursesData?.length) {
           let summary = 'Here is your course performance and progress summary:\n\n';
-          
+
           context.coursesData.forEach((c: any) => {
             c.courses?.forEach((co: any) => {
               summary += `*${co.title}* (${c.name})\n`;
               summary += `  Description: ${co.description || 'No description available.'}\n`;
-              
+
               if (co.assignments?.length) {
                 summary += `  Assignments status:\n`;
                 co.assignments.forEach((a: any) => {
@@ -760,6 +768,217 @@ If you need to update your admission information, please review the forms in you
     }
 
     return `Hi, I can help you summarize and retrieve information about your academics. Ask me anything!`;
+  }
+
+  /**
+   * Summarize a course material document (PDF/TXT).
+   * Reads the document, extracts text, and sends it to LLM for summarization.
+   */
+  async summarizeMaterial(userId: number, materialId: number, forceRefresh = false) {
+    // 1. Fetch the material from database
+    const material = await prisma.courseMaterial.findUnique({
+      where: { id: materialId },
+      include: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            classId: true,
+          },
+        },
+      },
+    });
+
+    if (!material || material.recordStatus !== 'active') {
+      throw new AppError('Material not found', 404);
+    }
+
+    if (!material.fileUrl) {
+      throw new AppError('This material has no attached document', 400);
+    }
+
+    // 2. Check user access (student enrolled in course or lecturer teaching it)
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+
+    if (!user) {
+      throw new AppError('User not found', 404);
+    }
+
+    let hasAccess = false;
+
+    if (user.role === 'admin') {
+      hasAccess = true;
+    } else if (user.role === 'lecturer') {
+      const lecturer = await prisma.lecturer.findUnique({
+        where: { userId },
+      });
+
+      if (lecturer) {
+        const teachingClass = await prisma.classLecturer.findFirst({
+          where: {
+            lecturerId: lecturer.id,
+            classId: material.course.classId,
+          },
+        });
+        hasAccess = !!teachingClass;
+      }
+    } else if (user.role === 'student' || user.role === 'calon_mahasiswa') {
+      const student = await prisma.student.findFirst({
+        where: {
+          creator: { id: userId },
+          recordStatus: 'active',
+        },
+      });
+
+      if (student) {
+        const enrollment = await prisma.classStudent.findFirst({
+          where: {
+            studentId: student.id,
+            classId: material.course.classId,
+          },
+        });
+        hasAccess = !!enrollment;
+      }
+    }
+
+    if (!hasAccess) {
+      throw new AppError('Access denied: you are not enrolled in this course', 403);
+    }
+
+    // 2b. Cache hit — serve the stored summary and skip both the document
+    // parsing and the (expensive) LLM call. The cache is only valid while it
+    // was generated from the currently attached file; if the file changed the
+    // source URL won't match and we regenerate below.
+    const cachedMaterial = material as typeof material & {
+      aiSummary: string | null;
+      aiSummarySourceUrl: string | null;
+      aiSummaryGeneratedAt: Date | null;
+    };
+
+    if (
+      !forceRefresh &&
+      cachedMaterial.aiSummary &&
+      cachedMaterial.aiSummarySourceUrl === material.fileUrl
+    ) {
+      return {
+        material: {
+          id: material.id,
+          title: material.title,
+          description: material.description,
+          fileUrl: material.fileUrl,
+          course: material.course.title,
+        },
+        summary: cachedMaterial.aiSummary,
+        cached: true,
+        generatedAt: cachedMaterial.aiSummaryGeneratedAt,
+      };
+    }
+
+    // 3. Parse the document
+    // fileUrl is stored relative to the static `/uploads` mount and may include
+    // subdirectories (e.g. "/uploads/courses/Materials/foo.pptx"). Resolve it
+    // under the uploads directory while preserving the subpath, then guard
+    // against path-traversal so a crafted fileUrl cannot escape uploads/.
+    const uploadsRoot = path.resolve(process.cwd(), 'uploads');
+    const relativePath = material.fileUrl.replace(/^\/?uploads\/?/, '');
+    const filePath = path.resolve(uploadsRoot, relativePath);
+
+    if (filePath !== uploadsRoot && !filePath.startsWith(uploadsRoot + path.sep)) {
+      throw new AppError('Invalid material file path', 400);
+    }
+
+    let parsedDoc;
+    try {
+      parsedDoc = await documentParser.parseDocument(filePath);
+    } catch (error: any) {
+      throw new AppError(`Failed to parse document: ${error.message}`, 500);
+    }
+
+    // 4. Truncate text if too long
+    const truncatedText = documentParser.truncateText(parsedDoc.text, 15000);
+
+    // 5. Construct summarization prompt
+    const systemInstruction = `You are an academic assistant that summarizes course materials.
+Your task is to read the provided document and create a clear, structured summary.
+
+Follow these rules:
+- Extract the main topics and key concepts
+- Organize the summary with clear sections
+- Highlight important definitions, formulas, or procedures
+- Keep the summary concise but comprehensive
+- Use bullet points for clarity
+- Do not use bold or any markdown emphasis formatting
+- Do not end with a question or an offer to explain further
+- Write in Indonesian (Bahasa Indonesia) if the document is in Indonesian, Even in english respond on default system language. if you cannot determine the language of the system, respond in indonesian
+
+Document Title: "${material.title}"
+Course: "${material.course.title}"
+${material.description ? `Description: ${material.description}` : ''}
+${parsedDoc.pageCount ? `Pages: ${parsedDoc.pageCount}` : ''}
+
+---
+
+Please provide a structured summary of the document below.`;
+
+    const userPrompt = `Here is the document content:\n\n${truncatedText}`;
+
+    // 6. Call LLM for summarization
+    let summary = '';
+    let llmSucceeded = false;
+    try {
+      summary = await this.callLLM(
+        systemInstruction,
+        [],
+        userPrompt
+      );
+      llmSucceeded = true;
+    } catch (error: any) {
+      console.warn('[Chatbot] LLM API call failed for document summarization:', error.message);
+      // Fallback: extract first few paragraphs as basic summary
+      const paragraphs = parsedDoc.text.split('\n\n').filter(p => p.trim().length > 50);
+      const preview = paragraphs.slice(0, 3).join('\n\n');
+      summary = `⚠️ AI summarization unavailable. Here's a preview of the document:\n\n${preview}\n\n[Full text contains ${parsedDoc.text.length} characters${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} pages` : ''}]`;
+    }
+
+    // 7. Persist the summary so future requests are served from cache and skip
+    // both the document parse and the LLM call. We only cache genuine LLM
+    // output — the degraded fallback preview is never stored, so the next
+    // request can retry the LLM once it is reachable again.
+    let generatedAt: Date | null = null;
+    if (llmSucceeded && summary && summary.trim().length > 0) {
+      const updated = await prisma.courseMaterial.update({
+        where: { id: material.id },
+        data: {
+          aiSummary: summary,
+          aiSummarySourceUrl: material.fileUrl,
+          aiSummaryGeneratedAt: new Date(),
+        },
+        select: { aiSummaryGeneratedAt: true },
+      });
+      generatedAt = updated.aiSummaryGeneratedAt;
+    }
+
+    return {
+      material: {
+        id: material.id,
+        title: material.title,
+        description: material.description,
+        fileUrl: material.fileUrl,
+        course: material.course.title,
+      },
+      documentInfo: {
+        fileType: parsedDoc.fileType,
+        pageCount: parsedDoc.pageCount,
+        textLength: parsedDoc.text.length,
+        truncated: parsedDoc.text.length > 15000,
+      },
+      summary,
+      cached: false,
+      generatedAt,
+    };
   }
 }
 

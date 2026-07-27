@@ -105,6 +105,38 @@ const deleteSession = asyncHandler(async (req: any, res: Response) => {
   return res.status(200).json(result);
 });
 
+/**
+ * POST /summarize-material/:materialId
+ * Summarize a course material document using AI.
+ * Returns a cached summary when available; pass ?refresh=true (or
+ * { "refresh": true } in the body) to force regeneration.
+ */
+const summarizeMaterial = asyncHandler(async (req: any, res: Response) => {
+  const materialId = parseInt(req.params.materialId, 10);
+  
+  if (isNaN(materialId) || materialId <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid material ID',
+    });
+  }
+
+  const forceRefresh =
+    req.query.refresh === 'true' ||
+    req.query.refresh === '1' ||
+    req.body?.refresh === true;
+
+  const result = await chatbotService.summarizeMaterial(
+    req.user.id,
+    materialId,
+    forceRefresh,
+  );
+  return res.status(200).json({
+    success: true,
+    data: result,
+  });
+});
+
 // All endpoints require JWT authentication
 router.use(authenticateJWT);
 
@@ -113,5 +145,6 @@ router.get('/sessions', getSessions);
 router.get('/sessions/:sessionId/messages', getSessionMessages);
 router.post('/sessions/:sessionId/messages', sendMessage);
 router.delete('/sessions/:sessionId', deleteSession);
+router.post('/summarize-material/:materialId', summarizeMaterial);
 
 export default router;

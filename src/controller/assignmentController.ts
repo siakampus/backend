@@ -1,7 +1,7 @@
 import express, { Response, Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT, requireRole } from '../middleware/auth.js';
-import upload from '../middleware/upload.js';
+import upload, { uploadAssignment } from '../middleware/upload.js';
 import assignmentService from '../services/assignmentService.js';
 import prisma from '../utils/prisma.js';
 
@@ -201,7 +201,7 @@ const submitAssignment = asyncHandler(async (req: any, res: Response) => {
 
   // If a file was uploaded via multer
   if (req.file) {
-    data.fileUrl = `/uploads/${req.file.filename}`;
+    data.fileUrl = `/uploads/courses/Assignments/${req.file.filename}`;
   } else if (req.body.fileUrl) {
     data.fileUrl = req.body.fileUrl;
   }
@@ -280,7 +280,7 @@ router.post(
   '/:id/submit',
   authenticateJWT,
   requireRole('student', 'calon_mahasiswa'),
-  upload.single('file'),
+  uploadAssignment.single('file'),
   submitAssignment,
 );
 router.get(

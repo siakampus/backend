@@ -306,7 +306,7 @@ router.get('/session', getSession);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 
-// ── Named exports for routes.ts ─────────────────────────────────
+// ── Named exports for routes.js ─────────────────────────────────
 export {
   requestVerification,
   verifyCode,

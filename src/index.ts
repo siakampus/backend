@@ -11,7 +11,7 @@
  *  7. Start the server (skipped when running tests)
  *
  * Business logic lives in: src/controller/, src/services/, src/repositories/
- * Route definitions live in: src/routes.ts
+ * Route definitions live in: src/routes.js
  * Auth config lives in:      src/lib/auth.ts
  * Swagger spec lives in:     src/swagger/spec.ts
  */

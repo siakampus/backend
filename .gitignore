@@ -2,7 +2,7 @@ node_modules
 # Keep environment variables out of version control
 .env
 
-/upload
+uploads
 /generated/prisma
 .npm
 generated
@@ -40,3 +40,4 @@ test_rag.ts
 test-db.js
 update_passwords.ts
 uploads
+scripts

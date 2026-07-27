@@ -66,6 +66,7 @@ import assistantLecturerController from './controller/assistantLecturerControlle
 import paymentController from './controller/paymentController.js';
 import courseController from './controller/courseController.js';
 import assignmentController from './controller/assignmentController.js';
+import materialController from './controller/materialController.js';
 import chatbotController from './controller/chatbotController.js';
 import jurusanController from './controller/jurusanController.js';
 
@@ -73,7 +74,7 @@ const router: Router = express.Router();
 
 // ── Authentication ───────────────────────────────────────────────
 // Sign-up, sign-in, sign-out, and session are handled by BetterAuth
-// at /api/auth/*  (mounted in index.ts).
+// at /api/auth/*  (mounted in index.js).
 // OTP Verification (Pre-Signup)
 router.post('/auth/request-verification', requestVerification);
 router.post('/auth/verify-code', verifyCode);
@@ -221,6 +222,9 @@ router.use('/courses', courseController);
 
 // Assignment management (admin/lecturer CRUD + student submission)
 router.use('/assignments', assignmentController);
+
+// Course material management (admin/lecturer CRUD + student viewing)
+router.use('/materials', materialController);
 
 // Jurusan management (Faculty + Major CRUD + public dropdowns)
 router.use('/jurusan', jurusanController);

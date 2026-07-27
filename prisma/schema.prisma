@@ -70,11 +70,13 @@ model User {
   // File upload relations
   uploadedFiles FileMetadata[] @relation("FileUploader")
 
-  // Course & Assignment relations
-  coursesCreated     Course[]     @relation("CourseCreator")
-  coursesUpdated     Course[]     @relation("CourseUpdater")
-  assignmentsCreated Assignment[] @relation("AssignmentCreator")
-  assignmentsUpdated Assignment[] @relation("AssignmentUpdater")
+  // Course & Assignment & Material relations
+  coursesCreated     Course[]         @relation("CourseCreator")
+  coursesUpdated     Course[]         @relation("CourseUpdater")
+  assignmentsCreated Assignment[]     @relation("AssignmentCreator")
+  assignmentsUpdated Assignment[]     @relation("AssignmentUpdater")
+  materialsCreated   CourseMaterial[] @relation("MaterialCreator")
+  materialsUpdated   CourseMaterial[] @relation("MaterialUpdater")
 
   // Chatbot relations
   chatSessions ChatSession[]
@@ -564,9 +566,10 @@ model Course {
 
   class       Class        @relation(fields: [classId], references: [id])
   major       Major?       @relation(fields: [majorId], references: [id], onDelete: SetNull)
-  creator     User         @relation("CourseCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater     User         @relation("CourseUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
+  creator     User             @relation("CourseCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater     User             @relation("CourseUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
   assignments Assignment[]
+  materials   CourseMaterial[]
   krsItems    KrsItem[]
 
   @@map("courses")
@@ -576,6 +579,7 @@ model Assignment {
   id           Int       @id @default(autoincrement())
   title        String
   description  String?
+  fileUrl      String?   @map("file_url")
   courseId     Int       @map("course_id")
   dueDate      DateTime? @map("due_date")
   maxScore     Int?      @map("max_score")
@@ -591,6 +595,32 @@ model Assignment {
   submissions AssignmentSubmission[]
 
   @@map("assignments")
+}
+
+model CourseMaterial {
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?
+  fileUrl      String?  @map("file_url")
+  courseId     Int      @map("course_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdBy    Int      @map("created_by")
+  updatedBy    Int      @map("updated_by")
+  recordStatus String   @map("record_status")
+
+  // Cached AI summary — avoids re-parsing the file and re-calling the LLM on
+  // every request. Regenerated only when the attached file changes or a
+  // refresh is explicitly requested.
+  aiSummary            String?   @map("ai_summary")
+  aiSummarySourceUrl   String?   @map("ai_summary_source_url")
+  aiSummaryGeneratedAt DateTime? @map("ai_summary_generated_at")
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator User   @relation("MaterialCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  updater User   @relation("MaterialUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@map("course_materials")
 }
 
 model AssignmentSubmission {

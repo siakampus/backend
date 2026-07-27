@@ -25,6 +25,26 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
   return copy;
 }
 
+// Realistic Indonesian names, keyed by account email so the BetterAuth user
+// record and the RegistrationData record stay consistent for every person.
+const PERSON_NAMES: Record<string, string> = {
+  "admin@sia.com": "Rina Wijaya",
+  "manager@sia.com": "Hendra Kusuma",
+  "student@sia.com": "Ahmad Fauzi Rahman",
+  "student2@sia.com": "Siti Nurhaliza Putri",
+  "student3@sia.com": "Budi Prasetyo Wibowo",
+  "student4@sia.com": "Dewi Anggraini Lestari",
+  "student5@sia.com": "Rizky Maulana Saputra",
+  "lecturer@sia.com": "Dr. Budi Santoso, M.T.",
+  "lecturer2@sia.com": "Dr. Sari Dewi, M.Kom.",
+  "guest@sia.com": "Putri Ayu Ramadhani",
+  "guest2@sia.com": "Fajar Nugroho",
+};
+
+function nameFor(email: string): string {
+  return PERSON_NAMES[email] ?? email.split("@")[0];
+}
+
 interface CourseTemplate {
   title: string;
   description: string;
@@ -315,22 +335,24 @@ async function main(): Promise<void> {
     await seedBetterAuthUsers();
     await seedRegistrationsAndPayments(adminUser, [studentUser, student2User, ...additionalStudents]);
 
-    const courseRng = createRng(20260720);
-    await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A", courseRng);
-    await seedAcademicData(adminUser, student2User, lecturer2User, "Sistem Informasi", "SI-2026-A", courseRng);
-    await seedAdditionalStudentsToClass(adminUser, additionalStudents, "TI-2026-A");
+    // Single class, single course, single material, single assignment.
+    // The primary student + lecturer anchor the class; every other student
+    // (student2 + student3-5) is then enrolled into the same class so the
+    // "Peserta Kuliah" list is populated.
+    await seedAcademicData(adminUser, studentUser, lecturerUser, "Teknik Informatika", "TI-2026-A");
+    await seedAdditionalStudentsToClass(adminUser, [student2User, ...additionalStudents], "TI-2026-A");
 
     console.log("Seed data created successfully!");
     console.log("Sample accounts:");
-    console.log("   Admin: admin@sia.com / admin123");
-    console.log("   Manager: manager@sia.com / manager123");
-    console.log("   Student: student@sia.com / student123");
-    console.log("   Student 2: student2@sia.com / student123");
-    console.log("   Student 3-5: student3@sia.com, student4@sia.com, student5@sia.com / student123");
-    console.log("   Lecturer: lecturer@sia.com / lecturer123");
-    console.log("   Lecturer 2: lecturer2@sia.com / lecturer123");
-    console.log("   Guest: guest@sia.com / guest123");
-    console.log("   Guest 2: guest2@sia.com / guest123");
+    console.log(`   Admin: admin@sia.com / admin123 (${nameFor("admin@sia.com")})`);
+    console.log(`   Manager: manager@sia.com / manager123 (${nameFor("manager@sia.com")})`);
+    console.log(`   Student: student@sia.com / student123 (${nameFor("student@sia.com")})`);
+    console.log(`   Student 2: student2@sia.com / student123 (${nameFor("student2@sia.com")})`);
+    console.log(`   Student 3-5: student3@sia.com, student4@sia.com, student5@sia.com / student123`);
+    console.log(`   Lecturer: lecturer@sia.com / lecturer123 (${nameFor("lecturer@sia.com")})`);
+    console.log(`   Lecturer 2: lecturer2@sia.com / lecturer123 (${nameFor("lecturer2@sia.com")})`);
+    console.log(`   Guest: guest@sia.com / guest123 (${nameFor("guest@sia.com")})`);
+    console.log(`   Guest 2: guest2@sia.com / guest123 (${nameFor("guest2@sia.com")})`);
   } catch (error) {
     console.error("Error seeding database:", error);
     throw error;
@@ -359,73 +381,18 @@ async function seedAcademicTerms(): Promise<void> {
 
 async function seedBetterAuthUsers(): Promise<void> {
   const users = [
-    {
-      email: "admin@sia.com",
-      password: "admin123",
-      role: "admin",
-      name: "Admin",
-    },
-    {
-      email: "manager@sia.com",
-      password: "manager123",
-      role: "manager",
-      name: "Manager",
-    },
-    {
-      email: "student@sia.com",
-      password: "student123",
-      role: "student",
-      name: "Student",
-    },
-    {
-      email: "lecturer@sia.com",
-      password: "lecturer123",
-      role: "lecturer",
-      name: "Lecturer",
-    },
-    {
-      email: "guest@sia.com",
-      password: "guest123",
-      role: "guest",
-      name: "Guest",
-    },
-    {
-      email: "student2@sia.com",
-      password: "student123",
-      role: "student",
-      name: "Student 2",
-    },
-    {
-      email: "lecturer2@sia.com",
-      password: "lecturer123",
-      role: "lecturer",
-      name: "Lecturer 2",
-    },
-    {
-      email: "guest2@sia.com",
-      password: "guest123",
-      role: "guest",
-      name: "Guest 2",
-    },
-    {
-      email: "student3@sia.com",
-      password: "student123",
-      role: "student",
-      name: "Student 3",
-    },
-    {
-      email: "student4@sia.com",
-      password: "student123",
-      role: "student",
-      name: "Student 4",
-    },
-    {
-      email: "student5@sia.com",
-      password: "student123",
-      role: "student",
-      name: "Student 5",
-    },
-  ];
+    { email: "admin@sia.com", password: "admin123", role: "admin" },
+    { email: "manager@sia.com", password: "manager123", role: "manager" },
+    { email: "student@sia.com", password: "student123", role: "student" },
+    { email: "lecturer@sia.com", password: "lecturer123", role: "lecturer" },
+    { email: "guest@sia.com", password: "guest123", role: "guest" },
+    { email: "student2@sia.com", password: "student123", role: "student" },
+    { email: "lecturer2@sia.com", password: "lecturer123", role: "lecturer" },
+    { email: "guest2@sia.com", password: "guest123", role: "guest" },
+    { email: "student3@sia.com", password: "student123", role: "student" },
+    { email: "student4@sia.com", password: "student123", role: "student" },
+    { email: "student5@sia.com", password: "student123", role: "student" },
+  ].map((u) => ({ ...u, name: nameFor(u.email) }));
 
   // Get BetterAuth's real password hasher (scrypt-based) from context
   const ctx = await auth.$context;
@@ -919,7 +886,7 @@ async function seedFacultiesAndMajors(): Promise<void> {
   console.log("Faculties, departments, and majors seeded successfully");
 }
 
-async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: any, majorName: string, className: string, rng: () => number): Promise<void> {
+async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: any, majorName: string, className: string): Promise<void> {
   const major = await prisma.major.findFirst({
     where: { name: majorName },
     include: { department: { include: { faculty: true } } }
@@ -961,21 +928,21 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
   // Create or update Lecturer — details differ per major
   const lecturerDetails = majorName === "Teknik Informatika"
     ? {
-        fullName: "Dr. Budi Santoso, M.T.",
-        nip: "198001012005011001",
-        nik: "3201010101800001",
-        phoneNumber: "081234567890",
-        course: "Pemrograman Web",
-        academics: "S3 Ilmu Komputer",
-      }
+      fullName: "Dr. Budi Santoso, M.T.",
+      nip: "198001012005011001",
+      nik: "3201010101800001",
+      phoneNumber: "081234567890",
+      course: "Pemrograman Web",
+      academics: "S3 Ilmu Komputer",
+    }
     : {
-        fullName: "Dr. Sari Dewi, M.Kom.",
-        nip: "197505152003122002",
-        nik: "3274015505750001",
-        phoneNumber: "081298765432",
-        course: "Sistem Informasi Manajemen",
-        academics: "S3 Sistem Informasi",
-      };
+      fullName: "Dr. Sari Dewi, M.Kom.",
+      nip: "197505152003122002",
+      nik: "3274015505750001",
+      phoneNumber: "081298765432",
+      course: "Sistem Informasi Manajemen",
+      academics: "S3 Sistem Informasi",
+    };
 
   let lecturer = await prisma.lecturer.findFirst({
     where: { userId: lecturerUser.id }
@@ -1060,64 +1027,124 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     console.log("  Assigned lecturer to class");
   }
 
-  // Create Courses — randomly pick from catalog (3 per class, deterministic per seed)
-  const courseData = pickRandomCourses(majorName, 3, rng);
+  // ── ONE course ──────────────────────────────────────────────────
+  // Single course tied to the real course material that lives on disk at
+  // uploads/courses/Materials. The material is a PowerPoint on OOP Inheritance,
+  // so the course is the OOP course to keep everything consistent.
+  const courseData: CourseTemplate = {
+    title: "Pemrograman Berorientasi Objek",
+    description:
+      "Konsep OOP: enkapsulasi, inheritance, polymorphism, serta desain kelas dan pola sederhana menggunakan bahasa Java.",
+    credits: 3,
+  };
 
-  for (const data of courseData) {
-    let course = await prisma.course.findFirst({
-      where: { title: data.title, classId: studentClass.id }
+  let course = await prisma.course.findFirst({
+    where: { title: courseData.title, classId: studentClass.id },
+  });
+
+  if (!course) {
+    course = await prisma.course.create({
+      data: {
+        title: courseData.title,
+        description: courseData.description,
+        credits: courseData.credits,
+        classId: studentClass.id,
+        majorId: major.id,
+        createdBy: lecturerUser.id,
+        updatedBy: lecturerUser.id,
+        recordStatus: "active",
+      },
     });
-
-    if (!course) {
-      course = await prisma.course.create({
-        data: {
-          title: data.title,
-          description: data.description,
-          credits: data.credits,
-          classId: studentClass.id,
-          majorId: major.id,
-          createdBy: lecturerUser.id,
-          updatedBy: lecturerUser.id,
-          recordStatus: "active",
-        }
-      });
-      console.log(`  Created course: ${data.title}`);
-    } else {
-      course = await prisma.course.update({
-        where: { id: course.id },
-        data: { 
-          description: data.description,
-          credits: data.credits,
-          createdBy: lecturerUser.id,
-          updatedBy: lecturerUser.id,
-        }
-      });
-      console.log(`  Updated course: ${data.title}`);
-    }
-
-    // Create an assignment for each course so it shows up in "tugas" tab
-    const assignmentTitle = `Tugas Besar 1: ${data.title}`;
-    let assignment = await prisma.assignment.findFirst({
-      where: { title: assignmentTitle, courseId: course.id }
+    console.log(`  Created course: ${courseData.title}`);
+  } else {
+    course = await prisma.course.update({
+      where: { id: course.id },
+      data: {
+        description: courseData.description,
+        credits: courseData.credits,
+        createdBy: lecturerUser.id,
+        updatedBy: lecturerUser.id,
+      },
     });
-    
-    if (!assignment) {
-      const dueDate = new Date();
-      dueDate.setDate(dueDate.getDate() + 7 + Math.floor(rng() * 21)); // Due in 7–28 days
-      await prisma.assignment.create({
-        data: {
-          title: assignmentTitle,
-          description: `Kerjakan tugas praktik mengenai materi ${data.title} dan kumpulkan dalam format PDF sesuai dengan format yang telah ditentukan di silabus.`,
-          courseId: course.id,
-          dueDate: dueDate,
-          maxScore: 100,
-          createdBy: lecturerUser.id,
-          updatedBy: lecturerUser.id,
-          recordStatus: "active",
-        }
-      });
-      console.log(`    Created assignment: ${assignmentTitle}`);
-    }
+    console.log(`  Updated course: ${courseData.title}`);
+  }
+
+  // ── ONE material ────────────────────────────────────────────────
+  // Points at a real .pptx file already present under uploads/courses/Materials
+  // so the AI summarizer can actually parse and summarize the document.
+  const materialTitle = "Materi 4: Inheritance (Pewarisan)";
+  const materialFileUrl = "/uploads/courses/Materials/4. Inheritance.pptx";
+  let material = await prisma.courseMaterial.findFirst({
+    where: { courseId: course.id },
+  });
+
+  if (!material) {
+    material = await prisma.courseMaterial.create({
+      data: {
+        title: materialTitle,
+        description:
+          "Slide perkuliahan mengenai konsep pewarisan (inheritance) pada Pemrograman Berorientasi Objek, termasuk superclass/subclass, override method, dan contoh implementasi dalam Java.",
+        courseId: course.id,
+        fileUrl: materialFileUrl,
+        createdBy: lecturerUser.id,
+        updatedBy: lecturerUser.id,
+        recordStatus: "active",
+      },
+    });
+    console.log(`    Created material: ${materialTitle} (${materialFileUrl})`);
+  } else {
+    material = await prisma.courseMaterial.update({
+      where: { id: material.id },
+      data: {
+        title: materialTitle,
+        fileUrl: materialFileUrl,
+        // Clear any stale cached summary so it regenerates from this file.
+        aiSummary: null,
+        aiSummarySourceUrl: null,
+        aiSummaryGeneratedAt: null,
+        updatedBy: lecturerUser.id,
+      },
+    });
+    console.log(`    Updated material: ${materialTitle} (${materialFileUrl})`);
+  }
+
+  // ── ONE assignment ──────────────────────────────────────────────
+  // Points at a real .pdf brief under uploads/courses/Assignment.
+  const assignmentTitle = "Tugas Besar: Inheritance & Polymorphism";
+  const assignmentFileUrl =
+    "/uploads/courses/Assignment/Tugas-OOP-Inheritance.pdf";
+  let assignment = await prisma.assignment.findFirst({
+    where: { courseId: course.id },
+  });
+
+  if (!assignment) {
+    const dueDate = new Date();
+    dueDate.setDate(dueDate.getDate() + 14); // due in two weeks
+    assignment = await prisma.assignment.create({
+      data: {
+        title: assignmentTitle,
+        description:
+          "Rancang dan implementasikan program Java yang menerapkan inheritance dan polymorphism (studi kasus manajemen kendaraan). Kumpulkan source code beserta laporan sesuai brief pada berkas tugas.",
+        courseId: course.id,
+        fileUrl: assignmentFileUrl,
+        dueDate: dueDate,
+        maxScore: 100,
+        createdBy: lecturerUser.id,
+        updatedBy: lecturerUser.id,
+        recordStatus: "active",
+      },
+    });
+    console.log(`    Created assignment: ${assignmentTitle} (${assignmentFileUrl})`);
+  } else {
+    assignment = await prisma.assignment.update({
+      where: { id: assignment.id },
+      data: {
+        title: assignmentTitle,
+        fileUrl: assignmentFileUrl,
+        updatedBy: lecturerUser.id,
+      },
+    });
+    console.log(`    Updated assignment: ${assignmentTitle} (${assignmentFileUrl})`);
   }
 
   // Enroll student in all class courses via class_students + KRS
@@ -1202,7 +1229,7 @@ async function seedRegistrationsAndPayments(adminUser: any, users: any[]) {
   console.log("Seeding registrations and payments...");
   for (let i = 0; i < users.length; i++) {
     const user = users[i];
-    
+
     // Seed Registration
     const registration = await prisma.registration.upsert({
       where: { userId: user.id },
@@ -1216,20 +1243,30 @@ async function seedRegistrationsAndPayments(adminUser: any, users: any[]) {
       }
     });
 
-    // Seed RegistrationData
+    // Seed RegistrationData — use the realistic name tied to this account.
+    const fullName = nameFor(user.email);
+    const motherNames = [
+      "Sri Wahyuni",
+      "Endang Suryani",
+      "Ratna Kusumawati",
+      "Yuliana Sari",
+      "Nurul Hidayah",
+    ];
     await prisma.registrationData.upsert({
       where: { userId: user.id },
-      update: {},
+      update: {
+        fullName,
+      },
       create: {
         userId: user.id,
         registrationId: registration.id,
-        fullName: `Siswa Dummy ${i + 1}`,
+        fullName,
         nik: `320101010180000${i}`,
         birthPlace: "Jakarta",
         dateOfBirth: new Date("2005-01-01"),
         gender: i % 2 === 0 ? "Laki-laki" : "Perempuan",
-        motherName: `Ibu Siswa ${i + 1}`,
-        address: `Jl. Dummy No. ${i + 1}, Jakarta`,
+        motherName: motherNames[i % motherNames.length],
+        address: `Jl. Merdeka No. ${i + 12}, Jakarta`,
         province: "DKI Jakarta",
         phoneNumber: `08123456789${i}`,
         createdBy: user.id,
@@ -1242,7 +1279,7 @@ async function seedRegistrationsAndPayments(adminUser: any, users: any[]) {
     const bill = await prisma.bill.findFirst({
       where: { userId: user.id, name: "Biaya Pendaftaran Mahasiswa Baru" }
     });
-    
+
     let currentBill = bill;
     if (!currentBill) {
       currentBill = await prisma.bill.create({

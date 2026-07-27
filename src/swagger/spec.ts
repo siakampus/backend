@@ -2,7 +2,7 @@
  * OpenAPI 3.0 specification for the SIA Kampus backend.
  *
  * This object is consumed by swagger-jsdoc and mounted via swagger-ui-express
- * in src/index.ts. Keep route documentation here rather than as inline JSDoc
+ * in src/index.js. Keep route documentation here rather than as inline JSDoc
  * in controller files so the spec stays centrally visible.
  */
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -81,6 +81,11 @@ export const swaggerSpec = {
       name: 'Assignment Management',
       description:
         'Assignment CRUD for admin/lecturer, student submission, and grading',
+    },
+    {
+      name: 'Course Materials',
+      description:
+        'Course material CRUD for admin/lecturer (with file upload) and material viewing for students',
     },
     {
       name: 'System',
@@ -247,7 +252,7 @@ export const swaggerSpec = {
                   type: 'object',
                   properties: {
                     token: { type: 'string', description: 'Session token for BearerAuth' },
-                    user: { 
+                    user: {
                       type: 'object',
                       properties: {
                         id: { type: 'string' },
@@ -1288,6 +1293,136 @@ export const swaggerSpec = {
         responses: {
           200: { description: 'List of enrolled courses' },
           404: { description: 'Student record not found' },
+        },
+      },
+    },
+
+    // ── Course Materials ─────────────────────────────────────────────────────
+    '/materials': {
+      post: {
+        summary: 'Create a new material',
+        description:
+          'Creates a course material for the given course. Admin/lecturer only. Accepts an optional file upload (multipart/form-data) or an external fileUrl.',
+        tags: ['Course Materials'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  courseId: { type: 'integer', description: 'ID of the course this material belongs to' },
+                  description: { type: 'string' },
+                  file: { type: 'string', format: 'binary', description: 'Optional material file to upload' },
+                },
+                required: ['title', 'courseId'],
+              },
+            },
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  courseId: { type: 'integer', description: 'ID of the course this material belongs to' },
+                  description: { type: 'string' },
+                  fileUrl: { type: 'string', description: 'Optional external URL to the material file' },
+                },
+                required: ['title', 'courseId'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Material created successfully' },
+          400: { description: 'Bad request (missing title or courseId)' },
+          404: { description: 'Course not found or inactive' },
+        },
+      },
+    },
+    '/materials/course/{courseId}': {
+      get: {
+        summary: 'List materials for a course',
+        tags: ['Course Materials'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'courseId', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'skip', in: 'query', schema: { type: 'integer', default: 0 } },
+          { name: 'take', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: {
+          200: { description: 'List of materials with pagination' },
+          400: { description: 'Invalid course ID' },
+          404: { description: 'Course not found' },
+        },
+      },
+    },
+    '/materials/{id}': {
+      get: {
+        summary: 'Get a single material',
+        tags: ['Course Materials'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Material details' },
+          400: { description: 'Invalid material ID' },
+          404: { description: 'Material not found' },
+        },
+      },
+      put: {
+        summary: 'Update material details',
+        description:
+          'Updates a material. Admin/lecturer only. Accepts an optional replacement file upload (multipart/form-data).',
+        tags: ['Course Materials'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  file: { type: 'string', format: 'binary', description: 'Optional replacement file to upload' },
+                },
+              },
+            },
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  fileUrl: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Material updated successfully' },
+          400: { description: 'Invalid material ID' },
+          404: { description: 'Material not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete a material (soft delete)',
+        tags: ['Course Materials'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'Material deleted successfully' },
+          400: { description: 'Invalid material ID' },
+          404: { description: 'Material not found' },
         },
       },
     },
