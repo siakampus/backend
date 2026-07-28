@@ -1,6 +1,7 @@
 import prisma from '../utils/prisma.js';
 import { AppError } from '../middleware/errorHandler.js';
 import documentParser from '../utils/documentParser.js';
+import { sanitizeMarkdown } from '../utils/textSanitizer.js';
 import path from 'path';
 
 export type ChatTopic = 'CUSTOMER_SERVICE' | 'SCHEDULING' | 'COURSE_SUMMARY';
@@ -385,7 +386,7 @@ export class ChatbotService {
 
     return null;
   }
-  
+
   /**
    * Compiles the system prompt that feeds context to the LLM.
    */
@@ -849,9 +850,7 @@ If you need to update your admission information, please review the forms in you
     }
 
     // 2b. Cache hit — serve the stored summary and skip both the document
-    // parsing and the (expensive) LLM call. The cache is only valid while it
-    // was generated from the currently attached file; if the file changed the
-    // source URL won't match and we regenerate below.
+    // parsing and the (expensive) LLM call. Sanitize cache before returning.
     const cachedMaterial = material as typeof material & {
       aiSummary: string | null;
       aiSummarySourceUrl: string | null;
@@ -871,17 +870,13 @@ If you need to update your admission information, please review the forms in you
           fileUrl: material.fileUrl,
           course: material.course.title,
         },
-        summary: cachedMaterial.aiSummary,
+        summary: sanitizeMarkdown(cachedMaterial.aiSummary), // Sanitasi cache
         cached: true,
         generatedAt: cachedMaterial.aiSummaryGeneratedAt,
       };
     }
 
     // 3. Parse the document
-    // fileUrl is stored relative to the static `/uploads` mount and may include
-    // subdirectories (e.g. "/uploads/courses/Materials/foo.pptx"). Resolve it
-    // under the uploads directory while preserving the subpath, then guard
-    // against path-traversal so a crafted fileUrl cannot escape uploads/.
     const uploadsRoot = path.resolve(process.cwd(), 'uploads');
     const relativePath = material.fileUrl.replace(/^\/?uploads\/?/, '');
     const filePath = path.resolve(uploadsRoot, relativePath);
@@ -901,52 +896,48 @@ If you need to update your admission information, please review the forms in you
     const truncatedText = documentParser.truncateText(parsedDoc.text, 15000);
 
     // 5. Construct summarization prompt
-    const systemInstruction = `You are an academic assistant that summarizes course materials.
-Your task is to read the provided document and create a clear, structured summary.
+    const systemInstruction = `Anda adalah mesin pembuat ringkasan akademik profesional.
 
-Follow these rules:
-- Extract the main topics and key concepts
-- Organize the summary with clear sections
-- Highlight important definitions, formulas, or procedures
-- Keep the summary concise but comprehensive
-- Use bullet points for clarity
-- Do not use bold or any markdown emphasis formatting
-- Do not end with a question or an offer to explain further
-- Write in Indonesian (Bahasa Indonesia) if the document is in Indonesian, Even in english respond on default system language. if you cannot determine the language of the system, respond in indonesian
+ATURAN FORMAT MUTLAK (HARUS DIPATUHI):
+1. HASILKAN HANYA PARAGRAF TEKS BIASA (Plain text).
+2. DILARANG KERAS menggunakan cetak tebal (**teks**), cetak miring (*teks*), atau simbol pemformatan markdown apa pun.
+3. DILARANG KERAS menggunakan daftar berbutir (bullet points), strip (-), atau daftar bernomor. Susun seluruh informasi menjadi paragraf naratif yang mengalir.
+4. DILARANG menyertakan kalimat sapaan, kata pengantar, atau judul.
+5. DILARANG menyertakan kalimat penutup atau pertanyaan.
+6. Selalu gunakan Bahasa Indonesia yang baku dan formal.`;
 
-Document Title: "${material.title}"
-Course: "${material.course.title}"
-${material.description ? `Description: ${material.description}` : ''}
-${parsedDoc.pageCount ? `Pages: ${parsedDoc.pageCount}` : ''}
+    const userPrompt = `Informasi Dokumen:
+Judul: "${material.title}"
+Mata Kuliah: "${material.course.title}"
+${material.description ? `Deskripsi: ${material.description}` : ''}
 
----
+Teks yang harus diringkas:
+${truncatedText}
 
-Please provide a structured summary of the document below.`;
+TULISKAN RINGKASAN DI BAWAH INI (Tanpa judul, tanpa sapaan, tanpa markdown, langsung kata pertama dari kalimat pertama materi):
+`;
 
-    const userPrompt = `Here is the document content:\n\n${truncatedText}`;
-
-    // 6. Call LLM for summarization
+    // 6. Deklarasikan variabel kontrol sekali saja
     let summary = '';
     let llmSucceeded = false;
+
+    // 7. Panggil LLM dan lakukan sanitasi
     try {
-      summary = await this.callLLM(
-        systemInstruction,
-        [],
-        userPrompt
-      );
+      const rawSummary = await this.callLLM(systemInstruction, [], userPrompt);
+
+      // Pembersihan markdown dari output LLM
+      summary = sanitizeMarkdown(rawSummary);
       llmSucceeded = true;
     } catch (error: any) {
       console.warn('[Chatbot] LLM API call failed for document summarization:', error.message);
-      // Fallback: extract first few paragraphs as basic summary
-      const paragraphs = parsedDoc.text.split('\n\n').filter(p => p.trim().length > 50);
+
+      // Fallback jika LLM gagal
+      const paragraphs = parsedDoc.text.split('\n\n').filter((p: string) => p.trim().length > 50);
       const preview = paragraphs.slice(0, 3).join('\n\n');
-      summary = `⚠️ AI summarization unavailable. Here's a preview of the document:\n\n${preview}\n\n[Full text contains ${parsedDoc.text.length} characters${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} pages` : ''}]`;
+      summary = sanitizeMarkdown(preview);
     }
 
-    // 7. Persist the summary so future requests are served from cache and skip
-    // both the document parse and the LLM call. We only cache genuine LLM
-    // output — the degraded fallback preview is never stored, so the next
-    // request can retry the LLM once it is reachable again.
+    // 8. Persist summary ke database
     let generatedAt: Date | null = null;
     if (llmSucceeded && summary && summary.trim().length > 0) {
       const updated = await prisma.courseMaterial.update({
