@@ -5,8 +5,6 @@
  * in src/index.js. Keep route documentation here rather than as inline JSDoc
  * in controller files so the spec stays centrally visible.
  */
-const PORT = parseInt(process.env.PORT || '3000', 10);
-
 export const swaggerSpec = {
   openapi: '3.0.0',
   info: {
@@ -17,8 +15,8 @@ export const swaggerSpec = {
   },
   servers: [
     {
-      url: `http://localhost:${PORT}`,
-      description: 'Development server',
+      url: '/',
+      description: 'Current server',
     },
   ],
   components: {

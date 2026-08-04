@@ -24,6 +24,10 @@ export const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost:5173',
   'http://127.0.0.1:3000',
   'http://127.0.0.1:5173',
+  // Production Vercel frontend
+  'https://frontend-steel-theta-56.vercel.app',
+  // Public API via ngrok tunnel
+  'https://freezing-shaft-synthetic.ngrok-free.dev',
 ];
 
 const toOrigin = (urlValue: string | undefined): string | null => {
@@ -49,11 +53,23 @@ export function parseCorsOrigins(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+// Regex patterns for dynamic tunnel/preview origins (checked at request time,
+// not stored in the trustedOrigins array — see createCorsOptions).
+export const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
+  /^https:\/\/frontend-steel-theta-56(?:-[a-z0-9]+)?\.vercel\.app$/,
+  // Cloudflare quick-tunnels (trycloudflare.com) — rotate on every restart
+  /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/,
+  // ngrok tunnels
+  /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,
+  /^https:\/\/[a-z0-9-]+\.ngrok\.io$/,
+];
+
 export function getAllowedCorsOrigins(): string[] {
   const configuredOrigins = parseCorsOrigins(process.env.CORS_ORIGIN);
   const derivedOrigins = [
     toOrigin(process.env.BASE_URL),
     toOrigin(process.env.BETTER_AUTH_URL),
+    toOrigin(process.env.VERCEL_URL),
   ].filter((origin): origin is string => Boolean(origin));
 
   const defaultsWithDerived = [
@@ -81,7 +97,12 @@ export function createCorsOptions(): CorsOptionsDelegate {
       return;
     }
 
-    if (allowedOrigins.includes(requestOrigin)) {
+    const isExactMatch = allowedOrigins.includes(requestOrigin);
+    const isPatternMatch = ALLOWED_ORIGIN_PATTERNS.some((re) =>
+      re.test(requestOrigin),
+    );
+
+    if (isExactMatch || isPatternMatch) {
       callback(null, { origin: requestOrigin, credentials: true });
       return;
     }

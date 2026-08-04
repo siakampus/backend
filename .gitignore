@@ -1,7 +1,7 @@
 node_modules
 # Keep environment variables out of version control
 .env
-
+.cloudflared
 uploads
 /generated/prisma
 .npm
@@ -16,6 +16,9 @@ README_OLD.md
 README.Docker.md
 .pnpm-store
 prisma/migrations
+# Cloudflare tunnel credentials — never commit these
+.cloudflared/*.json
+.cloudflared/*.pem
 /.idea/.gitignore
 /.idea/backend.iml
 /.idea/copilot.data.migration.agent.xml
@@ -41,3 +44,5 @@ test-db.js
 update_passwords.ts
 uploads
 scripts
+test_dir
+cloudflared

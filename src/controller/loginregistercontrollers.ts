@@ -153,7 +153,7 @@ const forgotPassword = asyncHandler(async (req: any, res: Response) => {
     (process.env.FRONTEND_URL ?? process.env.BETTER_AUTH_URL ?? 'http://localhost:3000') +
     '/reset-password';
 
-  await auth.api.forgetPassword({
+  await auth.api.requestPasswordReset({
     body: {
       email,
       redirectTo: redirectTo ?? defaultRedirect,

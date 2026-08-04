@@ -21,8 +21,8 @@ export function sanitizeMarkdown(text: string): string {
         // 4. Hapus Strikethrough (~~teks~~)
         .replace(/~~(.*?)~~/g, '$1')
 
-        // 5. Hapus Bullet Points (- , * , + ) di awal baris
-        .replace(/^[\s]*[-*+]\s+/gm, '')
+        // 5. Hapus Bullet Points (- , * , + , •, ·, ‣, ▪, ●, ○) di awal baris
+        .replace(/^[\s]*[-*+•·‣▪●○◦]\s+/gm, '')
 
         // 6. Hapus Daftar Angka (1. , 2. ) di awal baris
         .replace(/^[\s]*\d+\.\s+/gm, '')

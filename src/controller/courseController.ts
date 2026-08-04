@@ -179,7 +179,7 @@ router.get(
 // Admin / Lecturer routes
 router.post('/import-pdf', authenticateJWT, requireAdminOrLecturer, upload.single('file'), importCoursesFromPdf);
 router.post('/', authenticateJWT, requireAdminOrLecturer, createCourse);
-router.get('/', authenticateJWT, requireAdminOrLecturer, getCourses);
+router.get('/', authenticateJWT, getCourses);
 router.get('/:id', authenticateJWT, getCourseById);
 router.put('/:id', authenticateJWT, requireAdminOrLecturer, updateCourse);
 router.delete('/:id', authenticateJWT, requireAdminOrLecturer, deleteCourse);

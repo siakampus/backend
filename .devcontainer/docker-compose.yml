@@ -1,51 +1,64 @@
-services:
-  app:
-    build:
-      context: ..
-      dockerfile: .devcontainer/Dockerfile
-    working_dir: /workspace
-    dns:
-      - 8.8.8.8
-      - 8.8.4.4
-    volumes:
-      - ..:/workspace:cached
-      - /app/node_modules
-      - node_modules:/workspace/node_modules
-      - pnpm_store:/home/node/.local/share/pnpm
-    environment:
-      - NODE_ENV=development
-      - DATABASE_URL=postgresql://postgres:password@db:5432/backend_sia?schema=public
-      - PORT=8000
-      - CHOKIDAR_USEPOLLING=true
-      - PNPM_HOME=/home/node/.local/share/pnpm
-      - PATH=/home/node/.local/share/pnpm:/workspace/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-    restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
-    ports:
-      - "8000:8000"
-    user: node
-    command: npm run dev
+  services:
+    app:
+      build:
+        context: ..
+        dockerfile: .devcontainer/Dockerfile
+      image: backend_sia_devcontainer-app
+      working_dir: /workspace
+      volumes:
+        - ..:/workspace:cached
+        - /app/node_modules
+        - node_modules:/workspace/node_modules
+        - pnpm_store:/home/node/.local/share/pnpm
+        # Cloudflare tunnel credentials + config from the project's own .cloudflared/
+        - "../.cloudflared:/home/node/.cloudflared:ro"
+      environment:
+        - NODE_ENV=development
+        - DATABASE_URL=postgresql://postgres:pass123@db:5432/backend_sia?schema=public
+        - PORT=8000
+        - CHOKIDAR_USEPOLLING=true
+        - PNPM_HOME=/home/node/.local/share/pnpm
+        - PATH=/home/node/.local/share/pnpm:/workspace/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      restart: unless-stopped
+      depends_on:
+        db:
+          condition: service_healthy
+      ports:
+        - "8001:8000"
+      user: node
+      # Keep container running - VS Code devcontainer will run postCreateCommand
+      command: sleep infinity
 
-  db:
-    image: postgres:15-alpine
-    restart: unless-stopped
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: backend_sia
-    ports:
-      - "5433:5432"
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+    cloudflared:
+      image: backend_sia_devcontainer-app
+      restart: unless-stopped
+      network_mode: "service:app"
+      volumes:
+        - "../.cloudflared:/home/node/.cloudflared:ro"
+      user: node
+      # Override node's inherited ENTRYPOINT (docker-entrypoint.sh) so the binary runs directly.
+      # Use a login shell so PATH resolves the cloudflared binary reliably.
+      entrypoint: [ "/bin/sh", "-c" ]
+      command: [ "cloudflared tunnel --config /home/node/.cloudflared/config.yml run sia-tunnel" ]
 
-volumes:
-  postgres-data:
-  node_modules:
-  pnpm_store:
+    db:
+      image: postgres:15-alpine
+      restart: unless-stopped
+      volumes:
+        - postgres-data:/var/lib/postgresql/data
+      environment:
+        POSTGRES_USER: postgres
+        POSTGRES_PASSWORD: pass123
+        POSTGRES_DB: backend_sia
+      ports:
+        - "5434:5432"
+      healthcheck:
+        test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+        interval: 5s
+        timeout: 5s
+        retries: 5
+
+  volumes:
+    postgres-data:
+    node_modules:
+    pnpm_store:

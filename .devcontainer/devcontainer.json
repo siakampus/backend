@@ -2,6 +2,7 @@
   "name": "Backend SIA Dev Container",
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
+  "runServices": ["app", "db", "cloudflared"],
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
 
@@ -33,20 +34,20 @@
     }
   },
 
-  "forwardPorts": [8000, 5433],
+  "forwardPorts": [8000, 5434],
   "portsAttributes": {
     "8000": {
       "label": "Backend API",
       "onAutoForward": "notify"
     },
-    "5433": {
+    "5434": {
       "label": "PostgreSQL",
       "onAutoForward": "silent"
     }
   },
 
   "postCreateCommand": "[ -d node_modules/.pnpm ] && echo 'Dependencies cached, skipping install' || pnpm install && pnpm run gen:orm || true",
-  "postStartCommand": "pnpm run db:push || true",
+  "postStartCommand": "pnpm run db:push || true; (curl -sf http://127.0.0.1:8000/health >/dev/null 2>&1 || (nohup pnpm run dev > /tmp/app.log 2>&1 &)) && echo 'Backend server starting on :8000'",
   "updateContentCommand": "pnpm install",
   "remoteUser": "node",
 

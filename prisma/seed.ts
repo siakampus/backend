@@ -2,6 +2,7 @@ import { PrismaClient } from "../generated/prisma/index.js";
 import * as bcrypt from "bcrypt";
 import * as crypto from "crypto";
 import { auth } from "../src/lib/auth.js";
+import { buildNim } from "../src/utils/studentIdentifier.js";
 
 const prisma = new PrismaClient();
 

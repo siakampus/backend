@@ -69,6 +69,9 @@ import assignmentController from './controller/assignmentController.js';
 import materialController from './controller/materialController.js';
 import chatbotController from './controller/chatbotController.js';
 import jurusanController from './controller/jurusanController.js';
+import krsController from './controller/krsController.js';
+import academicTermController from './controller/academicTermController.js';
+import heregistrasiController from './controller/heregistrasiController.js';
 
 const router: Router = express.Router();
 
@@ -231,5 +234,14 @@ router.use('/jurusan', jurusanController);
 
 // Chatbot routing (Customer Service, Scheduling, Course summaries)
 router.use('/chat', chatbotController);
+
+// KRS — student course registration (GET /krs/my-krs)
+router.use('/krs', krsController);
+
+// Academic terms (GET /academic-terms/active, GET /academic-terms)
+router.use('/academic-terms', academicTermController);
+
+// Heregistrasi — student re-registration + UKT payment history (GET /heregistrasi/my-history)
+router.use('/heregistrasi', heregistrasiController);
 
 export default router;

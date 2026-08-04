@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider      = "prisma-client-js"
   output        = "../generated/prisma"
@@ -8,674 +5,93 @@ generator client {
   moduleType    = "esm"
 }
 
-// generator erd {
-//   provider = "prisma-erd-generator"
-//   output   = "../docs/erd.svg"
-// }
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-//  =========== users ===========
-
-model User {
-  messageRecipients MessageRecipient[] @relation("MessageRecipientReceiver")
-  gradesUpdated     Grade[]            @relation("GradeUpdater")
-  id                Int                @id @default(autoincrement())
-  email             String             @unique
-  password          String
-  role              String
-  createdAt         DateTime           @default(now()) @map("created_at")
-  updatedAt         DateTime           @updatedAt @map("updated_at")
-  createdBy         Int?               @map("created_by")
-  updatedBy         Int?               @map("updated_by")
-  recordStatus      String             @map("record_status")
-  emailToken        Int?               @map("email_token")
-  profilePicture    String?            @map("profile_picture")
-
-  creator      User?  @relation("UserCreator", fields: [createdBy], references: [id], onDelete: SetNull)
-  updater      User?  @relation("UserUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
-  createdUsers User[] @relation("UserCreator")
-  updatedUsers User[] @relation("UserUpdater")
-
-  students           Student[]              @relation("StudentCreator")
-  updatedStudents    Student[]              @relation("StudentUpdater")
-  attendancesCreated Attendance[]           @relation("AttendanceCreator")
-  attendancesUpdated Attendance[]           @relation("AttendanceUpdater")
-  messages           Message[]              @relation("SentMessages")
-  messagesCreated    Message[]              @relation("MessageCreator")
-  messagesUpdated    Message[]              @relation("MessageUpdater")
-  classesCreated     Class[]                @relation("ClassCreator")
-  classesUpdated     Class[]                @relation("ClassUpdater")
-  paymentsCreated    Payment[]              @relation("PaymentCreator")
-  paymentsUpdated    Payment[]              @relation("PaymentUpdater")
-  billsCreated       Bill[]                 @relation("BillCreator")
-  billsUpdated       Bill[]                 @relation("BillUpdater")
-  bills              Bill[]
-  lecturer           Lecturer?              @relation("LecturerUser")
-  lecturersCreated   Lecturer[]             @relation("LecturerCreator")
-  lecturersUpdated   Lecturer[]             @relation("LecturerUpdater")
-  registration       Registration?
-  admissionHistories UserAdmissionHistory[]
-  grades             Grade[]                @relation("GradeCreatedBy")
-
-  // Registration data relations
-  registrationData         RegistrationData?
-  registrationDataFeedback RegistrationData[] @relation("RegistrationDataFeedbackUser")
-  registrationDataCreated  RegistrationData[] @relation("RegistrationDataCreator")
-  registrationDataUpdated  RegistrationData[] @relation("RegistrationDataUpdater")
-
-  // File upload relations
-  uploadedFiles FileMetadata[] @relation("FileUploader")
-
-  // Course & Assignment & Material relations
-  coursesCreated     Course[]         @relation("CourseCreator")
-  coursesUpdated     Course[]         @relation("CourseUpdater")
-  assignmentsCreated Assignment[]     @relation("AssignmentCreator")
-  assignmentsUpdated Assignment[]     @relation("AssignmentUpdater")
-  materialsCreated   CourseMaterial[] @relation("MaterialCreator")
-  materialsUpdated   CourseMaterial[] @relation("MaterialUpdater")
-
-  // Chatbot relations
-  chatSessions ChatSession[]
-
-  @@map("users")
-}
-
-model Student {
-  id            Int      @id @default(autoincrement())
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-  createdBy     Int      @map("created_by")
-  updatedBy     Int      @map("updated_by")
-  recordStatus  String   @map("record_status")
-  studentDate   Int      @map("student_date")
-  studentDataId String   @map("student_data_id")
-  majorId       Int?     @map("major_id")
-
-  creator       User                   @relation("StudentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater       User                   @relation("StudentUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  major         Major?                 @relation(fields: [majorId], references: [id], onDelete: SetNull)
-  attendances   Attendance[]
-  classStudents ClassStudent[]
-  grades        Grade[]
-  submissions   AssignmentSubmission[]
-  krs           Krs[]
-
-  @@map("students")
-}
-
-model Lecturer {
-  id           Int      @id @default(autoincrement())
-  nip          String
-  nik          String
-  fullName     String   @map("full_name")
-  phoneNumber  String   @map("phone_number")
-  faculty      String
-  userId       Int      @unique @map("user_id")
-  status       String
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-  course       String
-  academics    String
-  majorId      Int?     @map("major_id")
-
-  user           User            @relation("LecturerUser", fields: [userId], references: [id], onDelete: Cascade)
-  creator        User            @relation("LecturerCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater        User            @relation("LecturerUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  classLecturers ClassLecturer[]
-  grades         Grade[]
-  major          Major?          @relation(fields: [majorId], references: [id], onDelete: SetNull)
-
-  @@map("lecturers")
-}
-
-// =========== class ===========
-
-model Class {
-  id           Int      @id @default(autoincrement())
-  name         String
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  creator        User            @relation("ClassCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater        User            @relation("ClassUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  attendances    Attendance[]
-  classStudents  ClassStudent[]
-  classLecturers ClassLecturer[]
-  grades         Grade[]
-  courses        Course[]
-
-  @@map("classes")
-}
-
-model ClassStudent {
-  id        Int @id @default(autoincrement())
-  classId   Int @map("class_id")
-  studentId Int @map("student_id")
-
-  class   Class   @relation(fields: [classId], references: [id])
-  student Student @relation(fields: [studentId], references: [id])
-
-  @@map("class_students")
-}
-
-model ClassLecturer {
-  id         Int @id @default(autoincrement())
-  classId    Int @map("class_id")
-  lecturerId Int @map("lecturer_id")
-
-  class    Class    @relation(fields: [classId], references: [id])
-  lecturer Lecturer @relation(fields: [lecturerId], references: [id])
-
-  @@map("class_lecturers")
-}
-
-model Attendance {
-  id           Int      @id @default(autoincrement())
-  studentId    Int      @map("student_id")
-  classId      Int      @map("class_id")
-  presenseDate DateTime @map("presense_date")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  student Student @relation(fields: [studentId], references: [id])
-  class   Class   @relation(fields: [classId], references: [id])
-  creator User    @relation("AttendanceCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater User    @relation("AttendanceUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-
-  @@map("attendance")
-}
-
-model Message {
-  id           Int      @id @default(autoincrement())
-  senderId     Int      @map("sender_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-  messageText  String   @map("message_text")
-
-  sender     User               @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
-  creator    User               @relation("MessageCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater    User               @relation("MessageUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  recipients MessageRecipient[]
-
-  @@map("messages")
-}
-
-model MessageRecipient {
-  id         Int @id @default(autoincrement())
-  messageId  Int @map("message_id")
-  receiverId Int @map("receiver_id")
-
-  message  Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
-  receiver User    @relation("MessageRecipientReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
-
-  @@map("message_recipients")
-}
-
-model Grade {
-  id           Int      @id @default(autoincrement())
-  gradeLetter  String   @map("grade_letter")
-  gradePoint   Int      @map("grade_point")
-  studentId    Int      @map("student_id")
-  lecturerId   Int      @map("lecturer_id")
-  classId      Int      @map("class_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  student  Student  @relation(fields: [studentId], references: [id])
-  lecturer Lecturer @relation(fields: [lecturerId], references: [id])
-  class    Class    @relation(fields: [classId], references: [id])
-  creator  User     @relation("GradeCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User     @relation("GradeUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-
-  @@map("grades")
-}
-
-// =========== payment ===========
-
-model Payment {
-  id                   Int      @id @default(autoincrement())
-  billId               Int      @map("bill_id")
-  paymentProofFilePath String   @map("payment_proof_file_path")
-  paymentProofFileId   Int?     @map("payment_proof_file_id")
-  paymentDate          DateTime @map("payment_date")
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @updatedAt @map("updated_at")
-  createdBy            Int      @map("created_by")
-  updatedBy            Int      @map("updated_by")
-  recordStatus         String   @map("record_status")
-
-  bill    Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
-  creator User @relation("PaymentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater User @relation("PaymentUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-
-  @@map("payments")
-}
-
-model Bill {
-  id           Int      @id @default(autoincrement())
-  name         String
-  userId       Int      @map("user_id")
-  status       String
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  creator  User      @relation("BillCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater  User      @relation("BillUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  payments Payment[]
-
-  @@map("bills")
-}
-
-// =========== registration ===========
-
-model Registration {
-  id                   Int     @id @default(autoincrement())
-  userId               Int     @unique @map("user_id")
-  status               String
-  isLocked             Boolean @default(false) @map("is_locked")
-  isPersonalDataLocked Boolean @default(false) @map("is_personal_data_locked")
-  isValidated          Boolean @default(false) @map("is_validated")
-
-  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  registrationData RegistrationData[]
-  admissionHistory UserAdmissionHistory[]
-
-  @@map("registrations")
-}
-
-model RegistrationData {
-  id             Int @id @default(autoincrement())
-  userId         Int @unique @map("user_id")
-  registrationId Int @map("registration_id")
-
-  // Personal Information Section
-  fullName      String    @map("full_name")
-  nik           String?
-  birthPlace    String?   @map("birth_place")
-  dateOfBirth   DateTime? @map("date_of_birth")
-  gender        String?
-  motherName    String?   @map("mother_name")
-  fatherName    String?   @map("father_name")
-  guardianName  String?   @map("guardian_name")
-  religion      String?   @map("religion")
-  citizenship   String?   @map("citizenship")
-  maritalStatus String?   @map("marital_status")
-  nationality   String?
-
-  academicTitle   String? @map("academic_title")
-  lastDiplomaName String? @map("last_diploma_name")
-
-  // Contact Information Section
-  phoneNumber           String? @map("phone_number")
-  email                 String? @map("email")
-  address               String? @map("address")
-  city                  String? @map("city")
-  province              String? @map("province")
-  postalCode            String? @map("postal_code")
-  country               String? @map("country")
-  emergencyContactName  String? @map("emergency_contact_name")
-  emergencyContactPhone String? @map("emergency_contact_phone")
-  whatsappNumber        String? @map("whatsapp_number")
-  telegramNumber        String? @map("telegram_number")
-  telegramUsername      String? @map("telegram_username")
-  lineNumber            String? @map("line_number")
-  lineId                String? @map("line_id")
-
-  // Educational Background Section
-  highSchoolName     String? @map("high_school_name")
-  highSchoolCity     String? @map("high_school_city")
-  highSchoolProvince String? @map("high_school_province")
-  graduationYear     Int?    @map("graduation_year")
-  major              String? @map("major")
-  gpa                Float?  @map("gpa")
-  schoolProvince     String? @map("school_province")
-  schoolCity         String? @map("school_city")
-  schoolName         String? @map("school_name")
-  schoolNameOther    String? @map("school_name_other")
-  schoolMajor        String? @map("school_major")
-  schoolDuration     String? @map("school_duration")
-  classType          String? @map("class_type")
-  schoolYearStart    Int?    @map("school_year_start")
-  schoolYearEnd      Int?    @map("school_year_end")
-
-  // University Information Section
-  studentId    String? @map("student_id")
-  faculty      String? @map("faculty")
-  program      String? @map("program")
-  semester     Int?    @map("semester")
-  academicYear String? @map("academic_year")
-
-  // Financial Information Section
-  tuitionFee        Float?  @map("tuition_fee")
-  scholarshipType   String? @map("scholarship_type")
-  scholarshipAmount Float?  @map("scholarship_amount")
-
-  // Documents Section - MongoDB File IDs
-  photoFileId       String? @map("photo_file_id")
-  ktpFileId         String? @map("ktp_file_id")
-  diplomaFileId     String? @map("diploma_file_id")
-  transcriptFileId  String? @map("transcript_file_id")
-  certificateFileId String? @map("certificate_file_id")
-
-  // Additional document files (JSON array of MongoDB file IDs)
-  filesSchemaId String? @map("files_schema_id")
-
-  utbkNumber String? @map("utbk_number")
-  nisn       String? @map("nisn")
-  npsn       String? @map("npsn")
-
-  isDisabled       Boolean? @map("is_disabled")
-  disabilityDetail String?  @map("disability_detail")
-
-  programChoice1Faculty String? @map("program_choice1_faculty")
-  programChoice1Major   String? @map("program_choice1_major")
-  programChoice2Faculty String? @map("program_choice2_faculty")
-  programChoice2Major   String? @map("program_choice2_major")
-
-  checkDisclaimer Boolean? @map("check_disclaimer")
-
-  feedback   String?
-  feedbackBy Int?    @map("feedback_by")
-
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int?     @map("created_by")
-  updatedBy    Int?     @map("updated_by")
-  recordStatus String?  @map("record_status")
-
-  // Relations
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
-  creator      User?        @relation("RegistrationDataCreator", fields: [createdBy], references: [id], onDelete: SetNull)
-  updater      User?        @relation("RegistrationDataUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
-  feedbackUser User?        @relation("RegistrationDataFeedbackUser", fields: [feedbackBy], references: [id], onDelete: SetNull)
-
-  @@map("registration_data")
+model AcademicTerm {
+  id        Int      @id @default(autoincrement())
+  name      String
+  startDate DateTime @map("start_date")
+  endDate   DateTime @map("end_date")
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  krs       Krs[]
+
+  @@map("academic_terms")
 }
 
 model AdmissionPath {
-  id                         Int      @id @default(autoincrement())
+  id                         Int                     @id @default(autoincrement())
   name                       String
-  startDate                  DateTime @map("start_date")
-  endDate                    DateTime @map("end_date")
+  startDate                  DateTime                @map("start_date")
+  endDate                    DateTime                @map("end_date")
   status                     String
   description                String?
-  registrationFieldsConfigId Int      @unique @map("registration_fields_config_id")
-
-  registrationFieldConfig RegistrationFieldConfig @relation(fields: [registrationFieldsConfigId], references: [id])
-  userAdmissionHistories  UserAdmissionHistory[]
+  registrationFieldsConfigId Int                     @unique @map("registration_fields_config_id")
+  registrationFieldConfig    RegistrationFieldConfig @relation(fields: [registrationFieldsConfigId], references: [id])
+  userAdmissionHistories     UserAdmissionHistory[]
 
   @@map("admission_paths")
 }
 
-model UserAdmissionHistory {
-  id              Int      @id @default(autoincrement())
-  admissionPathId Int      @map("admission_path_id")
-  admissionDate   DateTime @map("admission_date")
-  userId          Int      @map("user_id")
-  registrationId  Int      @map("registration_id")
-
-  admissionPath AdmissionPath @relation(fields: [admissionPathId], references: [id])
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  registration  Registration  @relation(fields: [registrationId], references: [id], onDelete: Cascade)
-
-  @@map("user_admission_histories")
-}
-
-model RegistrationSection {
-  id          Int                       @id @default(autoincrement())
-  name        String                    @unique
-  isVisible   Boolean                   @default(true) @map("is_visible")
-  subsections RegistrationSubsection[]
-  fields      RegistrationFieldConfig[]
-
-  @@map("registration_sections")
-}
-
-model RegistrationSubsection {
-  id        Int                       @id @default(autoincrement())
-  name      String
-  sectionId Int                       @map("section_id")
-  isVisible Boolean                   @default(true) @map("is_visible")
-  fields    RegistrationFieldConfig[]
-
-  section RegistrationSection @relation(fields: [sectionId], references: [id])
-
-  @@unique([sectionId, name], name: "sectionId_name")
-  @@map("registration_subsections")
-}
-
-model RegistrationFieldConfig {
-  id           Int     @id @default(autoincrement())
-  isVisible    Boolean @default(true) @map("is_visible")
-  isRequired   Boolean @default(false) @map("is_required")
-  fieldName    String  @map("field_name")
-  displayLabel String  @map("display_label")
-  subsectionId Int?    @map("subsection_id")
-  sectionId    Int     @map("section_id")
-
-  subsection    RegistrationSubsection? @relation(fields: [subsectionId], references: [id])
-  section       RegistrationSection     @relation(fields: [sectionId], references: [id])
-  admissionPath AdmissionPath?
-
-  @@unique([sectionId, fieldName], name: "sectionId_fieldName")
-  @@unique([subsectionId, fieldName], name: "subsectionId_fieldName")
-  @@map("registration_field_configs")
-}
-
-// =========== campus majors ===========
-
-model Faculty {
-  id          Int          @id @default(autoincrement())
-  name        String
-  departments Department[]
-
-  @@map("faculty")
-}
-
-model Department {
-  id        Int     @id @default(autoincrement())
-  name      String
-  facultyId Int     @map("faculty_id")
-  faculty   Faculty @relation(fields: [facultyId], references: [id], onDelete: Cascade)
-  majors    Major[]
-
-  @@map("departments")
-}
-
-model Major {
-  id           Int        @id @default(autoincrement())
-  name         String
-  departmentId Int        @map("department_id")
-  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
-  lecturers    Lecturer[]
-  courses      Course[]
-  students     Student[]
-
-  @@map("majors")
-}
-
-model PendingRegistration {
-  id               Int      @id @default(autoincrement())
-  email            String   @unique
-  verificationCode String   @map("verification_code")
-  codeExpiresAt    DateTime @map("code_expires_at")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
-  isVerified       Boolean  @default(false) @map("is_verified")
-
-  @@map("pending_registrations")
-}
-
-model FileMetadata {
-  id           Int      @id @default(autoincrement())
-  originalName String   @map("original_name")
-  filename     String   @unique
-  mimetype     String
-  size         Int
-  path         String
-  uploadedBy   Int?     @map("uploaded_by")
-  documentType String?  @map("document_type")
-  description  String?
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  // Relations
-  uploader User? @relation("FileUploader", fields: [uploadedBy], references: [id], onDelete: SetNull)
-
-  @@map("file_metadata")
-}
-
-// =========== courses & assignments ===========
-
-model Course {
-  id           Int      @id @default(autoincrement())
-  title        String
-  description  String?
-  credits      Int      @default(3)
-  classId      Int      @map("class_id")
-  majorId      Int?     @map("major_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  class       Class        @relation(fields: [classId], references: [id])
-  major       Major?       @relation(fields: [majorId], references: [id], onDelete: SetNull)
-  creator     User             @relation("CourseCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater     User             @relation("CourseUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  assignments Assignment[]
-  materials   CourseMaterial[]
-  krsItems    KrsItem[]
-
-  @@map("courses")
-}
-
-model Assignment {
-  id           Int       @id @default(autoincrement())
-  title        String
-  description  String?
-  fileUrl      String?   @map("file_url")
-  courseId     Int       @map("course_id")
-  dueDate      DateTime? @map("due_date")
-  maxScore     Int?      @map("max_score")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  createdBy    Int       @map("created_by")
-  updatedBy    Int       @map("updated_by")
-  recordStatus String    @map("record_status")
-
-  course      Course                 @relation(fields: [courseId], references: [id])
-  creator     User                   @relation("AssignmentCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater     User                   @relation("AssignmentUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-  submissions AssignmentSubmission[]
-
-  @@map("assignments")
-}
-
-model CourseMaterial {
-  id           Int      @id @default(autoincrement())
-  title        String
-  description  String?
-  fileUrl      String?  @map("file_url")
-  courseId     Int      @map("course_id")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  createdBy    Int      @map("created_by")
-  updatedBy    Int      @map("updated_by")
-  recordStatus String   @map("record_status")
-
-  // Cached AI summary — avoids re-parsing the file and re-calling the LLM on
-  // every request. Regenerated only when the attached file changes or a
-  // refresh is explicitly requested.
-  aiSummary            String?   @map("ai_summary")
-  aiSummarySourceUrl   String?   @map("ai_summary_source_url")
-  aiSummaryGeneratedAt DateTime? @map("ai_summary_generated_at")
-
-  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  creator User   @relation("MaterialCreator", fields: [createdBy], references: [id], onDelete: Restrict)
-  updater User   @relation("MaterialUpdater", fields: [updatedBy], references: [id], onDelete: Restrict)
-
-  @@map("course_materials")
-}
-
 model AssignmentSubmission {
-  id           Int      @id @default(autoincrement())
-  assignmentId Int      @map("assignment_id")
-  studentId    Int      @map("student_id")
+  id           Int        @id @default(autoincrement())
+  assignmentId Int        @map("assignment_id")
+  studentId    Int        @map("student_id")
   content      String?
-  fileUrl      String?  @map("file_url")
+  fileUrl      String?    @map("file_url")
   score        Int?
   feedback     String?
-  submittedAt  DateTime @default(now()) @map("submitted_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  recordStatus String   @map("record_status")
-
-  assignment Assignment @relation(fields: [assignmentId], references: [id])
-  student    Student    @relation(fields: [studentId], references: [id])
+  submittedAt  DateTime   @default(now()) @map("submitted_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  recordStatus String     @map("record_status")
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  student      Student    @relation(fields: [studentId], references: [id])
 
   @@unique([assignmentId, studentId])
   @@map("assignment_submissions")
 }
 
-// =========== BetterAuth tables ===========
-// These are managed by BetterAuth and are separate from the business user table.
-// The bridge between AuthUser.email ↔ User.email is used by authenticateJWT.
+model Assignment {
+  id                  Int                    @id @default(autoincrement())
+  title               String
+  description         String?
+  courseId            Int                    @map("course_id")
+  dueDate             DateTime?              @map("due_date")
+  maxScore            Int?                   @map("max_score")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  createdBy           Int                    @map("created_by")
+  updatedBy           Int                    @map("updated_by")
+  recordStatus        String                 @map("record_status")
+  fileUrl             String?                @map("file_url")
+  submissions         AssignmentSubmission[]
+  course              Course                 @relation(fields: [courseId], references: [id])
+  creator             User                   @relation("assignments_created_byTousers", fields: [createdBy], references: [id])
+  updater             User                   @relation("assignments_updated_byTousers", fields: [updatedBy], references: [id])
 
-model AuthUser {
-  id            String   @id
-  name          String
-  email         String   @unique
-  emailVerified Boolean
-  image         String?
-  createdAt     DateTime
-  updatedAt     DateTime
-  role          String   @default("guest")
-
-  sessions AuthSession[]
-  accounts AuthAccount[]
-
-  @@map("auth_users")
+  @@map("assignments")
 }
 
-model AuthSession {
-  id        String   @id
-  userId    String   @map("user_id")
-  token     String   @unique
-  expiresAt DateTime @map("expires_at")
-  ipAddress String?  @map("ip_address")
-  userAgent String?  @map("user_agent")
-  createdAt DateTime @map("created_at")
-  updatedAt DateTime @map("updated_at")
+model Attendance {
+  id             Int      @id @default(autoincrement())
+  studentId      Int      @map("student_id")
+  classId        Int      @map("class_id")
+  presenseDate   DateTime @map("presense_date")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  createdBy      Int      @map("created_by")
+  updatedBy      Int      @map("updated_by")
+  recordStatus   String   @map("record_status")
+  class          Class    @relation(fields: [classId], references: [id])
+  creator        User     @relation("attendance_created_byTousers", fields: [createdBy], references: [id])
+  student        Student  @relation(fields: [studentId], references: [id])
+  updater        User     @relation("attendance_updated_byTousers", fields: [updatedBy], references: [id])
 
-  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("auth_sessions")
+  @@map("attendance")
 }
 
 model AuthAccount {
@@ -691,12 +107,41 @@ model AuthAccount {
   scope                 String?
   password              String?
   createdAt             DateTime  @map("created_at")
-  updatedAt             DateTime  @map("updated_at")
-
-  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  user                  AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("auth_accounts")
+}
+
+model AuthSession {
+  id        String   @id
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  authUser  AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model AuthUser {
+  id            String        @id
+  name          String
+  email         String        @unique
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime      @updatedAt
+  role          String        @default("guest")
+  accounts      AuthAccount[]
+  authSessions  AuthSession[]
+
+  @@map("auth_users")
 }
 
 model AuthVerification {
@@ -705,13 +150,190 @@ model AuthVerification {
   value      String
   expiresAt  DateTime  @map("expires_at")
   createdAt  DateTime? @map("created_at")
-  updatedAt  DateTime? @map("updated_at")
+  updatedAt  DateTime? @updatedAt @map("updated_at")
 
   @@index([identifier])
   @@map("auth_verifications")
 }
 
-// Required by BetterAuth jwt() plugin — stores the JWKS key pair
+model Bill {
+  id           Int       @id @default(autoincrement())
+  status       String
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  createdBy    Int       @map("created_by")
+  updatedBy    Int       @map("updated_by")
+  recordStatus String    @map("record_status")
+  name         String
+  userId       Int       @map("user_id")
+  creator      User      @relation("bills_created_byTousers", fields: [createdBy], references: [id])
+  updater      User      @relation("bills_updated_byTousers", fields: [updatedBy], references: [id])
+  user         User      @relation("bills_user_idTousers", fields: [userId], references: [id], onDelete: Cascade)
+  payments     Payment[]
+
+  @@map("bills")
+}
+
+model ChatMessage {
+  id          String      @id @default(uuid()) // <-- Add @default(uuid())
+  sessionId   String      @map("session_id")
+  sender      String
+  content     String
+  createdAt   DateTime    @default(now()) @map("created_at")
+  chatSession ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("chat_messages")
+}
+
+model ChatSession {
+  id           String        @id @default(uuid()) // <-- Add @default(uuid())
+  userId       Int           @map("user_id")
+  topic        String
+  createdAt    DateTime      @default(now()) @map("created_at")
+  messages     ChatMessage[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("chat_sessions")
+}
+
+model ClassLecturer {
+  id         Int      @id @default(autoincrement())
+  classId    Int      @map("class_id")
+  lecturerId Int      @map("lecturer_id")
+  class      Class    @relation(fields: [classId], references: [id])
+  lecturer   Lecturer @relation(fields: [lecturerId], references: [id])
+
+  @@map("class_lecturers")
+}
+
+model ClassStudent {
+  id        Int     @id @default(autoincrement())
+  classId   Int     @map("class_id")
+  studentId Int     @map("student_id")
+  class     Class   @relation(fields: [classId], references: [id])
+  student   Student @relation(fields: [studentId], references: [id])
+
+  @@map("class_students")
+}
+
+model Class {
+  id             Int              @id @default(autoincrement())
+  name           String
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  createdBy      Int              @map("created_by")
+  updatedBy      Int              @map("updated_by")
+  recordStatus   String           @map("record_status")
+  attendances    Attendance[]
+  classLecturers ClassLecturer[]
+  classStudents  ClassStudent[]
+  creator        User             @relation("classes_created_byTousers", fields: [createdBy], references: [id])
+  updater        User             @relation("classes_updated_byTousers", fields: [updatedBy], references: [id])
+  courses        Course[]
+  grades         Grade[]
+
+  @@map("classes")
+}
+
+model CourseMaterial {
+  id                    Int       @id @default(autoincrement())
+  title                 String
+  description           String?
+  fileUrl               String?   @map("file_url")
+  courseId              Int       @map("course_id")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  createdBy             Int       @map("created_by")
+  updatedBy             Int       @map("updated_by")
+  recordStatus          String    @map("record_status")
+  aiSummary             String?   @map("ai_summary")
+  aiSummarySourceUrl    String?   @map("ai_summary_source_url")
+  aiSummaryGeneratedAt  DateTime? @map("ai_summary_generated_at")
+  course                Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator               User      @relation("course_materials_created_byTousers", fields: [createdBy], references: [id])
+  updater               User      @relation("course_materials_updated_byTousers", fields: [updatedBy], references: [id])
+
+  @@map("course_materials")
+}
+
+model Course {
+  id               Int              @id @default(autoincrement())
+  title            String
+  description      String?
+  classId          Int              @map("class_id")
+  majorId          Int?             @map("major_id")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  createdBy        Int              @map("created_by")
+  updatedBy        Int              @map("updated_by")
+  recordStatus     String           @map("record_status")
+  credits          Int              @default(3)
+  assignments      Assignment[]
+  courseMaterials  CourseMaterial[]
+  class            Class            @relation(fields: [classId], references: [id])
+  creator          User             @relation("courses_created_byTousers", fields: [createdBy], references: [id])
+  major            Major?           @relation(fields: [majorId], references: [id])
+  updater          User             @relation("courses_updated_byTousers", fields: [updatedBy], references: [id])
+  krsItems         KrsItem[]
+
+  @@map("courses")
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  name      String
+  facultyId Int      @map("faculty_id")
+  faculty   Faculty  @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+  majors    Major[]
+
+  @@map("departments")
+}
+
+model Faculty {
+  id          Int          @id @default(autoincrement())
+  name        String
+  departments Department[]
+
+  @@map("faculty")
+}
+
+model FileMetadata {
+  id           Int      @id @default(autoincrement())
+  originalName String   @map("original_name")
+  filename     String   @unique
+  mimetype     String
+  size         Int
+  path         String
+  uploadedBy   Int?     @map("uploaded_by")
+  documentType String?  @map("document_type")
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  uploader     User?    @relation(fields: [uploadedBy], references: [id])
+
+  @@map("file_metadata")
+}
+
+model Grade {
+  id           Int      @id @default(autoincrement())
+  gradeLetter  String   @map("grade_letter")
+  gradePoint   Int      @map("grade_point")
+  studentId    Int      @map("student_id")
+  lecturerId   Int      @map("lecturer_id")
+  classId      Int      @map("class_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdBy    Int      @map("created_by")
+  updatedBy    Int      @map("updated_by")
+  recordStatus String   @map("record_status")
+  class        Class    @relation(fields: [classId], references: [id])
+  creator      User     @relation("grades_created_byTousers", fields: [createdBy], references: [id])
+  lecturer     Lecturer @relation(fields: [lecturerId], references: [id])
+  student      Student  @relation(fields: [studentId], references: [id])
+  updater      User     @relation("grades_updated_byTousers", fields: [updatedBy], references: [id])
+
+  @@map("grades")
+}
 
 model Jwks {
   id         String   @id
@@ -722,72 +344,356 @@ model Jwks {
   @@map("jwks")
 }
 
-// =========== Chatbot Models ===========
-
-model ChatSession {
-  id        String        @id @default(uuid())
-  userId    Int           @map("user_id")
-  topic     String // "CUSTOMER_SERVICE" | "SCHEDULING" | "COURSE_SUMMARY"
-  createdAt DateTime      @default(now()) @map("created_at")
-  messages  ChatMessage[]
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("chat_sessions")
-}
-
-model ChatMessage {
-  id        String   @id @default(uuid())
-  sessionId String   @map("session_id")
-  sender    String // "USER" | "BOT"
-  content   String   @map("content")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@map("chat_messages")
-}
-
-// =========== krs ===========
-
-model AcademicTerm {
-  id        Int      @id @default(autoincrement())
-  name      String
-  startDate DateTime @map("start_date")
-  endDate   DateTime @map("end_date")
-  isActive  Boolean  @default(false) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  krs Krs[]
-
-  @@map("academic_terms")
-}
-
 model Krs {
-  id             Int      @id @default(autoincrement())
-  studentId      Int      @map("student_id")
-  academicTermId Int      @map("academic_term_id")
+  id             Int          @id @default(autoincrement())
+  studentId      Int          @map("student_id")
+  academicTermId Int          @map("academic_term_id")
   status         String
-  totalCredits   Int      @default(0) @map("total_credits")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  academicTerm AcademicTerm @relation(fields: [academicTermId], references: [id], onDelete: Restrict)
-  krsItems     KrsItem[]
+  totalCredits   Int          @default(0) @map("total_credits")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  academicTerm   AcademicTerm @relation(fields: [academicTermId], references: [id])
+  student        Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  krsItems       KrsItem[]
 
   @@map("krs")
 }
 
 model KrsItem {
-  id       Int @id @default(autoincrement())
-  krsId    Int @map("krs_id")
-  courseId Int @map("course_id")
-
-  krs    Krs    @relation(fields: [krsId], references: [id], onDelete: Cascade)
-  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  id       Int    @id @default(autoincrement())
+  krsId    Int    @map("krs_id")
+  courseId Int    @map("course_id")
+  course   Course @relation(fields: [courseId], references: [id])
+  krs      Krs    @relation(fields: [krsId], references: [id], onDelete: Cascade)
 
   @@unique([krsId, courseId])
   @@map("krs_items")
+}
+
+model Lecturer {
+  id             Int             @id @default(autoincrement())
+  nip            String
+  nik            String
+  fullName       String          @map("full_name")
+  phoneNumber    String          @map("phone_number")
+  faculty        String
+  userId         Int             @unique @map("user_id")
+  status         String
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  createdBy      Int             @map("created_by")
+  updatedBy      Int             @map("updated_by")
+  recordStatus   String          @map("record_status")
+  course         String
+  academics      String
+  majorId        Int?            @map("major_id")
+  classLecturers ClassLecturer[]
+  grades         Grade[]
+  creator        User            @relation("lecturers_created_byTousers", fields: [createdBy], references: [id])
+  major          Major?          @relation(fields: [majorId], references: [id])
+  updater        User            @relation("lecturers_updated_byTousers", fields: [updatedBy], references: [id])
+  user           User            @relation("lecturers_user_idTousers", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("lecturers")
+}
+
+model Major {
+  id           Int          @id @default(autoincrement())
+  name         String
+  departmentId Int          @map("department_id")
+  courses      Course[]
+  lecturers    Lecturer[]
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  students     Student[]
+
+  @@map("majors")
+}
+
+model MessageRecipient {
+  id         Int     @id @default(autoincrement())
+  messageId  Int     @map("message_id")
+  receiverId Int     @map("receiver_id")
+  message    Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  receiver   User    @relation(fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@map("message_recipients")
+}
+
+model Message {
+  id                 Int                 @id @default(autoincrement())
+  senderId           Int                 @map("sender_id")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  createdBy          Int                 @map("created_by")
+  updatedBy          Int                 @map("updated_by")
+  recordStatus       String              @map("record_status")
+  messageText        String              @map("message_text")
+  messageRecipients  MessageRecipient[]
+  creator            User                @relation("messages_created_byTousers", fields: [createdBy], references: [id])
+  sender             User                @relation("messages_sender_idTousers", fields: [senderId], references: [id], onDelete: Cascade)
+  updater            User                @relation("messages_updated_byTousers", fields: [updatedBy], references: [id])
+
+  @@map("messages")
+}
+
+model Payment {
+  id                   Int      @id @default(autoincrement())
+  billId               Int      @map("bill_id")
+  paymentProofFilePath String   @map("payment_proof_file_path")
+  paymentDate          DateTime @map("payment_date")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  createdBy            Int      @map("created_by")
+  updatedBy            Int      @map("updated_by")
+  recordStatus         String   @map("record_status")
+  paymentProofFileId   Int?     @map("payment_proof_file_id")
+  bill                 Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  creator              User     @relation("payments_created_byTousers", fields: [createdBy], references: [id])
+  updater              User     @relation("payments_updated_byTousers", fields: [updatedBy], references: [id])
+
+  @@map("payments")
+}
+
+model PendingRegistration {
+  id                Int      @id @default(autoincrement())
+  email             String   @unique
+  verificationCode  String   @map("verification_code")
+  codeExpiresAt     DateTime @map("code_expires_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  isVerified        Boolean  @default(false) @map("is_verified")
+
+  @@map("pending_registrations")
+}
+
+model RegistrationData {
+  id                       Int          @id @default(autoincrement())
+  userId                   Int          @unique @map("user_id")
+  fullName                 String       @map("full_name")
+  nik                      String?
+  birthPlace               String?      @map("birth_place")
+  dateOfBirth              DateTime?    @map("date_of_birth")
+  gender                   String?
+  motherName               String?      @map("mother_name")
+  fatherName               String?      @map("father_name")
+  guardianName             String?      @map("guardian_name")
+  religion                 String?
+  citizenship              String?
+  maritalStatus            String?      @map("marital_status")
+  nationality              String?
+  academicTitle            String?      @map("academic_title")
+  lastDiplomaName          String?      @map("last_diploma_name")
+  phoneNumber              String?      @map("phone_number")
+  email                    String?
+  address                  String?
+  city                     String?
+  province                 String?
+  postalCode               String?      @map("postal_code")
+  country                  String?
+  emergencyContactName     String?      @map("emergency_contact_name")
+  emergencyContactPhone    String?      @map("emergency_contact_phone")
+  whatsappNumber           String?      @map("whatsapp_number")
+  telegramNumber           String?      @map("telegram_number")
+  telegramUsername         String?      @map("telegram_username")
+  lineNumber               String?      @map("line_number")
+  lineId                   String?      @map("line_id")
+  highSchoolName           String?      @map("high_school_name")
+  highSchoolCity           String?      @map("high_school_city")
+  highSchoolProvince       String?      @map("high_school_province")
+  graduationYear           Int?         @map("graduation_year")
+  major                    String?
+  gpa                      Float?
+  schoolProvince           String?      @map("school_province")
+  schoolCity               String?      @map("school_city")
+  schoolName               String?      @map("school_name")
+  schoolNameOther          String?      @map("school_name_other")
+  schoolMajor              String?      @map("school_major")
+  schoolDuration           String?      @map("school_duration")
+  classType                String?      @map("class_type")
+  schoolYearStart          Int?         @map("school_year_start")
+  schoolYearEnd            Int?         @map("school_year_end")
+  studentId                String?      @map("student_id")
+  faculty                  String?
+  program                  String?
+  semester                 Int?
+  academicYear             String?      @map("academic_year")
+  tuitionFee               Float?       @map("tuition_fee")
+  scholarshipType          String?      @map("scholarship_type")
+  scholarshipAmount        Float?       @map("scholarship_amount")
+  photoFileId              String?      @map("photo_file_id")
+  ktpFileId                String?      @map("ktp_file_id")
+  diplomaFileId            String?      @map("diploma_file_id")
+  transcriptFileId         String?      @map("transcript_file_id")
+  certificateFileId        String?      @map("certificate_file_id")
+  filesSchemaId            String?      @map("files_schema_id")
+  utbkNumber               String?      @map("utbk_number")
+  nisn                     String?
+  npsn                     String?
+  isDisabled               Boolean?     @map("is_disabled")
+  disabilityDetail         String?      @map("disability_detail")
+  programChoice1Faculty    String?      @map("program_choice1_faculty")
+  programChoice1Major      String?      @map("program_choice1_major")
+  programChoice2Faculty    String?      @map("program_choice2_faculty")
+  programChoice2Major      String?      @map("program_choice2_major")
+  checkDisclaimer          Boolean?     @map("check_disclaimer")
+  feedback                 String?
+  feedbackBy               Int?         @map("feedback_by")
+  createdAt                DateTime     @default(now()) @map("created_at")
+  updatedAt                DateTime     @updatedAt @map("updated_at")
+  createdBy                Int?         @map("created_by")
+  updatedBy                Int?         @map("updated_by")
+  recordStatus             String?      @map("record_status")
+  registrationId           Int          @map("registration_id")
+  creator                  User?        @relation("registration_data_created_byTousers", fields: [createdBy], references: [id])
+  feedbackUser             User?        @relation("registration_data_feedback_byTousers", fields: [feedbackBy], references: [id])
+  registration             Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  updater                  User?        @relation("registration_data_updated_byTousers", fields: [updatedBy], references: [id])
+  user                     User         @relation("registration_data_user_idTousers", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("registration_data")
+}
+
+model RegistrationFieldConfig {
+  id            Int                       @id @default(autoincrement())
+  isVisible     Boolean                   @default(true) @map("is_visible")
+  isRequired    Boolean                   @default(false) @map("is_required")
+  fieldName     String                    @map("field_name")
+  displayLabel  String                    @map("display_label")
+  subsectionId  Int?                      @map("subsection_id")
+  sectionId     Int                       @map("section_id")
+  admissionPath AdmissionPath?
+  section       RegistrationSection       @relation(fields: [sectionId], references: [id])
+  subsection    RegistrationSubsection?   @relation(fields: [subsectionId], references: [id])
+
+  @@unique([sectionId, fieldName])
+  @@unique([subsectionId, fieldName])
+  @@map("registration_field_configs")
+}
+
+model RegistrationSection {
+  id                       Int                        @id @default(autoincrement())
+  name                     String                     @unique
+  isVisible                Boolean                    @default(true) @map("is_visible")
+  fields                   RegistrationFieldConfig[]
+  subsections              RegistrationSubsection[]
+
+  @@map("registration_sections")
+}
+
+model RegistrationSubsection {
+  id                       Int                        @id @default(autoincrement())
+  name                     String
+  sectionId                Int                        @map("section_id")
+  isVisible                Boolean                    @default(true) @map("is_visible")
+  fields                   RegistrationFieldConfig[]
+  section                  RegistrationSection        @relation(fields: [sectionId], references: [id])
+
+  @@unique([sectionId, name])
+  @@map("registration_subsections")
+}
+
+model Registration {
+  id                     Int                     @id @default(autoincrement())
+  userId                 Int                     @unique @map("user_id")
+  status                 String
+  isLocked               Boolean                 @default(false) @map("is_locked")
+  isPersonalDataLocked   Boolean                 @default(false) @map("is_personal_data_locked")
+  isValidated            Boolean                 @default(false) @map("is_validated")
+  registrationData       RegistrationData[]
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAdmissionHistories UserAdmissionHistory[]
+
+  @@map("registrations")
+}
+
+model Student {
+  id                    Int                    @id @default(autoincrement())
+  createdAt             DateTime               @default(now()) @map("created_at")
+  updatedAt             DateTime               @updatedAt @map("updated_at")
+  createdBy             Int                    @map("created_by")
+  updatedBy             Int                    @map("updated_by")
+  recordStatus          String                 @map("record_status")
+  studentDate           Int                    @map("student_date")
+  studentDataId         String                 @map("student_data_id")
+  majorId               Int?                   @map("major_id")
+  userId                Int?                   @map("user_id")
+  assignmentSubmissions AssignmentSubmission[]
+  attendance            Attendance[]
+  classStudents         ClassStudent[]
+  grades                Grade[]
+  krs                   Krs[]
+  creator               User                   @relation("students_created_byTousers", fields: [createdBy], references: [id])
+  major                 Major?                 @relation(fields: [majorId], references: [id])
+  updater               User                   @relation("students_updated_byTousers", fields: [updatedBy], references: [id])
+  user                  User?                  @relation("students_user_idTousers", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("students")
+}
+
+model UserAdmissionHistory {
+  id              Int           @id @default(autoincrement())
+  admissionPathId Int           @map("admission_path_id")
+  admissionDate   DateTime      @map("admission_date")
+  userId          Int           @map("user_id")
+  registrationId  Int           @map("registration_id")
+  admissionPath   AdmissionPath @relation(fields: [admissionPathId], references: [id])
+  registration    Registration  @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_admission_histories")
+}
+
+model User {
+  id                                  Int                     @id @default(autoincrement())
+  email                               String                  @unique
+  password                            String
+  role                                String
+  createdAt                           DateTime                @default(now()) @map("created_at")
+  updatedAt                           DateTime                @updatedAt @map("updated_at")
+  createdBy                           Int?                    @map("created_by")
+  updatedBy                           Int?                    @map("updated_by")
+  recordStatus                        String                  @map("record_status")
+  emailToken                          Int?                    @map("email_token")
+  profilePicture                      String?                 @map("profile_picture")
+  assignmentsCreated                  Assignment[]            @relation("assignments_created_byTousers")
+  assignmentsUpdated                  Assignment[]            @relation("assignments_updated_byTousers")
+  attendanceCreated                   Attendance[]            @relation("attendance_created_byTousers")
+  attendanceUpdated                   Attendance[]            @relation("attendance_updated_byTousers")
+  billsCreated                        Bill[]                  @relation("bills_created_byTousers")
+  billsUpdated                        Bill[]                  @relation("bills_updated_byTousers")
+  bills                               Bill[]                  @relation("bills_user_idTousers")
+  chatSessions                        ChatSession[]
+  classesCreated                      Class[]                 @relation("classes_created_byTousers")
+  classesUpdated                      Class[]                 @relation("classes_updated_byTousers")
+  courseMaterialsCreated              CourseMaterial[]        @relation("course_materials_created_byTousers")
+  courseMaterialsUpdated              CourseMaterial[]        @relation("course_materials_updated_byTousers")
+  coursesCreated                      Course[]                @relation("courses_created_byTousers")
+  coursesUpdated                      Course[]                @relation("courses_updated_byTousers")
+  fileMetadata                        FileMetadata[]
+  gradesCreated                       Grade[]                 @relation("grades_created_byTousers")
+  gradesUpdated                       Grade[]                 @relation("grades_updated_byTousers")
+  lecturersCreated                    Lecturer[]              @relation("lecturers_created_byTousers")
+  lecturersUpdated                    Lecturer[]              @relation("lecturers_updated_byTousers")
+  lecturer                            Lecturer?               @relation("lecturers_user_idTousers")
+  messageRecipients                   MessageRecipient[]
+  messagesCreated                     Message[]               @relation("messages_created_byTousers")
+  messagesSent                        Message[]               @relation("messages_sender_idTousers")
+  messagesUpdated                     Message[]               @relation("messages_updated_byTousers")
+  paymentsCreated                     Payment[]               @relation("payments_created_byTousers")
+  paymentsUpdated                     Payment[]               @relation("payments_updated_byTousers")
+  registrationDataCreated             RegistrationData[]      @relation("registration_data_created_byTousers")
+  registrationDataFeedback            RegistrationData[]      @relation("registration_data_feedback_byTousers")
+  registrationDataUpdated             RegistrationData[]      @relation("registration_data_updated_byTousers")
+  registrationData                    RegistrationData?       @relation("registration_data_user_idTousers")
+  registration                        Registration?
+  studentsCreated                     Student[]               @relation("students_created_byTousers")
+  studentsUpdated                     Student[]               @relation("students_updated_byTousers")
+  students                            Student[]               @relation("students_user_idTousers")
+  userAdmissionHistories              UserAdmissionHistory[]
+  creator                             User?                   @relation("users_created_byTousers", fields: [createdBy], references: [id])
+  createdUsers                        User[]                  @relation("users_created_byTousers")
+  updater                             User?                   @relation("users_updated_byTousers", fields: [updatedBy], references: [id])
+  updatedUsers                        User[]                  @relation("users_updated_byTousers")
+
+  @@map("users")
 }

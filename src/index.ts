@@ -31,6 +31,7 @@ dotenv.config();
 const require = createRequire(import.meta.url);
 const express = require('express') as any;
 const cors = require('cors') as any;
+const { timingSafeEqual } = require('crypto') as typeof import('crypto');
 
 const app = express();
 const prisma = new PrismaClient();
@@ -58,6 +59,19 @@ app.get('/health', (_req: any, res: any) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/', routes);
 
+// ── OpenAPI spec (raw JSON) ───────────────────────────────────────────────────
+// Protected by a static key (OPENAPI_KEY env). Accepts ?key= or X-API-Key header.
+app.get('/openapi.json', (req: any, res: any) => {
+  const expected = process.env.OPENAPI_KEY;
+  const provided = String(req.query.key ?? req.get('x-api-key') ?? '');
+  const ok =
+    !!expected &&
+    provided.length === expected.length &&
+    timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+  if (!ok) return res.status(401).json({ error: 'Unauthorized' });
+  res.json(swaggerSpec);
+});
+
 // ── Swagger UI ────────────────────────────────────────────────────────────────
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec as any));
 
@@ -80,7 +94,12 @@ const shouldStartServer =
 if (shouldStartServer) {
   app.listen(PORT, '0.0.0.0', () => {
     const baseUrl = process.env.BASE_URL || `http://localhost:${PORT}`;
+    const publicUrl = process.env.PUBLIC_URL || null;
     console.log(`Server running on: ${baseUrl}`);
+    if (publicUrl) {
+      console.log(`Public server:     ${publicUrl}`);
+      console.log(`API Documentation: ${publicUrl}/api-docs`);
+    }
     console.log(`API Documentation: ${baseUrl}/api-docs`);
   });
 }

@@ -21,11 +21,13 @@ import { bearer, jwt } from 'better-auth/plugins';
 import prisma from '../utils/prisma.js';
 import { BillName } from '../enums/BillName.js';
 import { PaymentStatus } from '../enums/PaymentStatus.js';
-import { getAllowedCorsOrigins } from '../utils/cors.js';
+import { getAllowedCorsOrigins, ALLOWED_ORIGIN_PATTERNS } from '../utils/cors.js';
 import authService from '../services/authService.js';
 import { sendForgotPasswordEmail } from '../services/emailService.js';
 
-export const auth: ReturnType<typeof betterAuth> = betterAuth({
+// Let TypeScript infer the full auth type — explicit ReturnType annotation
+// causes a mismatch when plugins extend the API shape (better-auth v1.6+).
+export const auth = betterAuth({
   // -------------------------------------------------------------------
   // Database — Prisma adapter (uses AuthUser, AuthSession, etc. models)
   // -------------------------------------------------------------------
@@ -35,7 +37,20 @@ export const auth: ReturnType<typeof betterAuth> = betterAuth({
 
   secret: process.env.BETTER_AUTH_SECRET!,
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
-  trustedOrigins: getAllowedCorsOrigins(),
+  trustedOrigins: (request) => {
+    const origin = request?.headers?.get('origin') ?? '';
+    
+    // In development, allow all origins (supports forwarded ports, tunnels, etc.)
+    if (process.env.NODE_ENV !== 'production') {
+      return origin ? [origin] : [];
+    }
+    
+    const allowed = getAllowedCorsOrigins();
+    if (allowed.includes(origin) || ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin))) {
+      return [origin];
+    }
+    return [];
+  },
 
   // -------------------------------------------------------------------
   // Email + password authentication

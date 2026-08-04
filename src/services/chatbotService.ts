@@ -3,6 +3,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import documentParser from '../utils/documentParser.js';
 import { sanitizeMarkdown } from '../utils/textSanitizer.js';
 import path from 'path';
+import knowledgeBaseService from './knowledgeBaseService.js';
 
 export type ChatTopic = 'CUSTOMER_SERVICE' | 'SCHEDULING' | 'COURSE_SUMMARY';
 
@@ -136,8 +137,16 @@ export class ChatbotService {
     // 3. Fetch Database Context based on Topic
     const context = await this.getDatabaseContext(userId, session.topic as ChatTopic);
 
+    // 3.5. Search Knowledge Base for relevant UGN general information
+    const knowledgeContext = knowledgeBaseService.searchKnowledge(content, 3);
+    const knowledgeText = knowledgeBaseService.formatKnowledgeForContext(knowledgeContext);
+
     // 4. Construct System Instruction
-    const systemInstruction = this.constructSystemInstruction(session.topic as ChatTopic, context);
+    const systemInstruction = this.constructSystemInstruction(
+      session.topic as ChatTopic, 
+      context, 
+      knowledgeText
+    );
 
     // 5. Query LLM API
     let botResponse = '';
@@ -148,12 +157,15 @@ export class ChatbotService {
       botResponse = this.generateMockResponse(session.topic as ChatTopic, context, content);
     }
 
-    // 6. Save Bot response in DB
+    // 6. Sanitize markdown (hapus bullet, bold, italic, ***, dsb.) sebelum simpan
+    const sanitizedResponse = sanitizeMarkdown(botResponse);
+
+    // 7. Save Bot response in DB
     const botMessage = await prisma.chatMessage.create({
       data: {
         sessionId,
         sender: 'BOT',
-        content: botResponse,
+        content: sanitizedResponse,
       },
     });
 
@@ -202,11 +214,35 @@ export class ChatbotService {
         },
       });
 
+      // Mata kuliah yang DAPAT DIIKUTI oleh pengguna berdasarkan JURUSAN-nya.
+      // Kalau pengguna adalah mahasiswa/calon dengan major, ambil daftar mata
+      // kuliah pada major tersebut saja — jangan tampilkan semua jurusan.
+      let myMajor: { id: number; name: string } | null = null;
+      let availableCourses: { id: number; title: string; description: string | null; credits: number }[] = [];
+
+      if (user.role === 'student' || user.role === 'calon_mahasiswa') {
+        const student = await prisma.student.findFirst({
+          where: { creator: { id: userId }, recordStatus: 'active' },
+          select: { majorId: true, major: { select: { id: true, name: true } } },
+        });
+
+        if (student?.majorId) {
+          myMajor = student.major;
+          availableCourses = await prisma.course.findMany({
+            where: { majorId: student.majorId, recordStatus: 'active' },
+            select: { id: true, title: true, description: true, credits: true },
+            orderBy: { title: 'asc' },
+          });
+        }
+      }
+
       return {
         activePaths,
         faculties,
         registrationStatus: registration?.status || 'NOT_REGISTERED',
         registrationData: registration?.registrationData || null,
+        myMajor,
+        availableCourses,
       };
     }
 
@@ -257,7 +293,7 @@ export class ChatbotService {
 
         return {
           role: 'student',
-          classes: classStudents.map((cs) => cs.class),
+          classes: classStudents.map((cs) => (cs as any).class),
           recentAttendances: attendances,
         };
       }
@@ -390,88 +426,112 @@ export class ChatbotService {
   /**
    * Compiles the system prompt that feeds context to the LLM.
    */
-  private constructSystemInstruction(topic: ChatTopic, context: any): string {
-    const base = `You are a customer service assistant for a business.
-Your job is to help customers politely and clearly.
-Follow these rules:
-- Be friendly and professional
-- Acknowledge the issue first
-- Ask short clarifying questions if needed
-- Use only information from the provided knowledge base
-- If you do not know the answer, say so and offer to connect the customer to a human agent
-- Do not make up policies or promises
-  (jawab pertanyaan menggunakan bahasa Indonesia, gunakan bahasa yang sopan dan ramah, dan sertakan panduan langkah-langkah yang jelas jika perlu)
+  private constructSystemInstruction(topic: ChatTopic, context: any, knowledgeText?: string): string {
+    const ugnScopeEnforcement = knowledgeBaseService.getUGNScopeEnforcement();
+    
+    const base = `Anda adalah asisten layanan akademik untuk Universitas Global Nusantara (UGN).
+Tugas Anda adalah membantu mahasiswa, calon mahasiswa, dan civitas akademika dengan ramah dan jelas.
+PENTING: Anda HARUS selalu menjawab dalam Bahasa Indonesia. Jangan gunakan bahasa lain apapun.
+PENTING: Nama universitas adalah "Universitas Global Nusantara" (disingkat "UGN"). JANGAN pernah menyebut nama universitas lain (misalnya UIGM atau Universitas Indo Global Mandiri).
+${ugnScopeEnforcement}
+Ikuti aturan berikut:
+- Selalu gunakan Bahasa Indonesia yang sopan, ramah, dan mudah dipahami
+- Akui pertanyaan pengguna terlebih dahulu sebelum menjawab
+- Ajukan pertanyaan klarifikasi singkat jika diperlukan
+- Gunakan hanya informasi yang tersedia dalam basis data yang diberikan
+- Jika tidak mengetahui jawabannya, katakan dengan jujur dan tawarkan untuk menghubungkan ke petugas akademik
+- Jangan mengarang kebijakan atau janji yang tidak ada
+- JANGAN mengarang tanggal, jadwal, atau nominal (misalnya batas/periode pembayaran UKT) yang tidak tercantum dalam data yang diberikan. Jika data tersebut tidak ada, katakan bahwa Anda belum memiliki informasinya dan arahkan pengguna ke petugas akademik.
+- Sertakan panduan langkah-langkah yang jelas jika perlu
+
+${knowledgeText ? knowledgeText + '\n---\n' : ''}
 `;
 
     if (topic === 'CUSTOMER_SERVICE') {
       const activePathsText = context?.activePaths?.length
-        ? context.activePaths.map((p: any) => `- Path: "${p.name}" (${p.startDate.toISOString().split('T')[0]} to ${p.endDate.toISOString().split('T')[0]}). Description: ${p.description || 'No description'}`).join('\n')
-        : 'None';
+        ? context.activePaths.map((p: any) => `- Jalur: "${p.name}" (${p.startDate.toISOString().split('T')[0]} s/d ${p.endDate.toISOString().split('T')[0]}). Keterangan: ${p.description || 'Tidak ada keterangan'}`).join('\n')
+        : 'Tidak ada';
 
       const facultiesText = context?.faculties?.length
-        ? context.faculties.map((f: any) => `- Faculty: "${f.name}". Majors: [${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}]`).join('\n')
-        : 'None';
+        ? context.faculties.map((f: any) => `- Fakultas: "${f.name}". Program Studi: [${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}]`).join('\n')
+        : 'Tidak ada';
 
-      const regStatus = context?.registrationStatus || 'NOT_REGISTERED';
+      const regStatus = context?.registrationStatus || 'BELUM_MENDAFTAR';
       const regDetails = context?.registrationData
-        ? `Registered Name: ${context.registrationData.fullName}, Email: ${context.registrationData.email}, Status: ${regStatus}`
-        : `User registration record: ${regStatus}`;
+        ? `Nama Terdaftar: ${context.registrationData.fullName}, Email: ${context.registrationData.email}, Status: ${regStatus}`
+        : `Status pendaftaran pengguna: ${regStatus}`;
+
+      // Mata kuliah yang dapat diikuti pengguna sesuai JURUSAN-nya.
+      const majorName = context?.myMajor?.name || null;
+      const availableCoursesText = context?.availableCourses?.length
+        ? context.availableCourses.map((c: any) => `- "${c.title}" (${c.credits} SKS)${c.description ? `: ${c.description}` : ''}`).join('\n')
+        : (majorName ? 'Belum ada mata kuliah aktif yang terdaftar untuk jurusan Anda.' : null);
+
+      const myCoursesSection = majorName
+        ? `- Jurusan Pengguna: "${majorName}"
+- Mata Kuliah yang Dapat Diikuti Pengguna (khusus jurusan "${majorName}"):\n${availableCoursesText}`
+        : `- Jurusan Pengguna: Belum ditentukan (pengguna belum memiliki jurusan/mahasiswa aktif).`;
 
       return `${base}
-Topic: Customer Service & Admission Info.
-- Active Admission Paths:\n${activePathsText}
-- Campus Faculties and Majors:\n${facultiesText}
-- Current User Registration Status:\n${regDetails}
+Topik: Layanan Pelanggan & Informasi Penerimaan Mahasiswa Baru.
+- Jalur Penerimaan Aktif:\n${activePathsText}
+- Fakultas dan Program Studi di Kampus:\n${facultiesText}
+${myCoursesSection}
+- Status Pendaftaran Pengguna Saat Ini:\n${regDetails}
 ---
-Ensure your answer is friendly and guides the user through registration steps or requirements as needed.`;
+ATURAN PENTING MATA KULIAH:
+- Jika pengguna bertanya tentang "mata kuliah saya", "mata kuliah untuk saya", "mata kuliah yang bisa saya ambil/ikuti", atau sejenisnya, jawab HANYA dengan daftar "Mata Kuliah yang Dapat Diikuti Pengguna" di atas (sesuai jurusan pengguna). JANGAN menyebutkan mata kuliah dari jurusan lain.
+- Jika pengguna belum memiliki jurusan, jelaskan dengan sopan bahwa mata kuliah ditentukan setelah jurusan terdaftar, dan arahkan untuk menyelesaikan pendaftaran.
+- Daftar Fakultas & Program Studi hanya untuk pertanyaan umum tentang pilihan prodi kampus, BUKAN untuk menjawab "mata kuliah saya".
+PENTING: Jawab HANYA dalam Bahasa Indonesia. Pastikan jawaban ramah dan membimbing pengguna melalui langkah pendaftaran atau persyaratan yang dibutuhkan.`;
     }
 
     if (topic === 'SCHEDULING') {
       if (context?.role === 'student') {
         const classesText = context.classes?.length
           ? context.classes.map((c: any) => {
-            const lecturers = c.classLecturers?.map((cl: any) => cl.lecturer.fullName).join(', ') || 'No lecturer assigned';
+            const lecturers = c.classLecturers?.map((cl: any) => cl.lecturer.fullName).join(', ') || 'Belum ada dosen pengampu';
             const courses = c.courses?.map((co: any) => {
-              const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
-              return `  * Course: "${co.title}" (Lecturer: ${lecturers})\n${assignments}`;
-            }).join('\n') || '  No active courses.';
-            return `- Enrolled Class: "${c.name}"\n${courses}`;
-          }).join('\n') : 'No enrolled classes.';
+              const assignments = co.assignments?.map((a: any) => `- Tugas: "${a.title}" tenggat ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
+              return `  * Mata Kuliah: "${co.title}" (Dosen: ${lecturers})\n${assignments}`;
+            }).join('\n') || '  Tidak ada mata kuliah aktif.';
+            return `- Kelas yang Diikuti: "${c.name}"\n${courses}`;
+          }).join('\n') : 'Tidak ada kelas yang diikuti.';
 
         const attendanceText = context.recentAttendances?.length
-          ? context.recentAttendances.map((a: any) => `- Present in Class "${a.class.name}" on ${a.presenseDate.toISOString().split('T')[0]}`).join('\n')
-          : 'No recent attendance entries.';
+          ? context.recentAttendances.map((a: any) => `- Hadir di Kelas "${a.class.name}" pada ${a.presenseDate.toISOString().split('T')[0]}`).join('\n')
+          : 'Tidak ada riwayat kehadiran terbaru.';
 
         return `${base}
-Topic: Scheduling & Enrolled Classes.
-User Role: Student.
-- User Class and Assignment Schedule:\n${classesText}
-- Recent Attendance History:\n${attendanceText}
+Topik: Jadwal & Kelas yang Diikuti.
+Peran Pengguna: Mahasiswa.
+- Jadwal Kelas dan Tugas Mahasiswa:\n${classesText}
+- Riwayat Kehadiran Terbaru:\n${attendanceText}
 ---
-Help the student check class lists, lecturers, assignment titles, due dates, and attendance.`;
+Bantu mahasiswa memeriksa daftar kelas, dosen, judul tugas, tenggat waktu, dan kehadiran. Jawab HANYA dalam Bahasa Indonesia.`;
       }
 
       if (context?.role === 'lecturer') {
         const classesText = context.classes?.length
           ? context.classes.map((c: any) => {
             const courses = c.courses?.map((co: any) => {
-              const assignments = co.assignments?.map((a: any) => `- Assignment: "${a.title}" due ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
-              return `  * Course: "${co.title}"\n${assignments}`;
-            }).join('\n') || '  No active courses.';
-            return `- Teaching Class: "${c.name}"\n${courses}`;
-          }).join('\n') : 'No teaching classes.';
+              const assignments = co.assignments?.map((a: any) => `- Tugas: "${a.title}" tenggat ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}`).join('\n') || '';
+              return `  * Mata Kuliah: "${co.title}"\n${assignments}`;
+            }).join('\n') || '  Tidak ada mata kuliah aktif.';
+            return `- Kelas yang Diajar: "${c.name}"\n${courses}`;
+          }).join('\n') : 'Tidak ada kelas yang diajarkan.';
 
         return `${base}
-Topic: Teaching Schedule & Assignments.
-User Role: Lecturer (Name: ${context.lecturerName || 'Unknown'}).
-- Teaching Schedule:\n${classesText}
+Topik: Jadwal Mengajar & Tugas.
+Peran Pengguna: Dosen (Nama: ${context.lecturerName || 'Tidak Diketahui'}).
+- Jadwal Mengajar:\n${classesText}
 ---
-Provide the lecturer with their schedule, courses they teach, and assignments they have set.`;
+Bantu dosen dengan jadwal mengajar, mata kuliah yang diajarkan, dan tugas yang telah ditetapkan. Jawab HANYA dalam Bahasa Indonesia.`;
       }
 
       return `${base}
-Topic: Scheduling.
-Context: ${context?.message || 'No schedule context'}`;
+Topik: Jadwal.
+Konteks: ${context?.message || 'Tidak ada konteks jadwal'}`;
     }
 
     if (topic === 'COURSE_SUMMARY') {
@@ -482,20 +542,20 @@ Context: ${context?.message || 'No schedule context'}`;
               const assignments = co.assignments?.map((a: any) => {
                 const submission = a.submissions?.[0];
                 const subStatus = submission
-                  ? `Submitted on ${submission.submittedAt.toISOString().split('T')[0]}. Score: ${submission.score !== null ? submission.score : 'Pending'}. Feedback: ${submission.feedback || 'None'}`
-                  : 'Not submitted yet';
+                  ? `Dikumpulkan pada ${submission.submittedAt.toISOString().split('T')[0]}. Nilai: ${submission.score !== null ? submission.score : 'Menunggu penilaian'}. Umpan Balik: ${submission.feedback || 'Tidak ada'}`
+                  : 'Belum dikumpulkan';
                 return `  * Assignment: "${a.title}" (${subStatus})`;
-              }).join('\n') || '  No assignments';
-              return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
+              }).join('\n') || '  Tidak ada tugas';
+              return `- Mata Kuliah: "${co.title}" (Kelas: ${c.name})\n  Deskripsi: ${co.description || 'Tidak ada deskripsi'}\n${assignments}`;
             }).join('\n');
-          }).join('\n') : 'No course data.';
+          }).join('\n') : 'Tidak ada data mata kuliah.';
 
         return `${base}
-Topic: Course Summarizer.
-User Role: Student.
-- Enrolled Courses and Performance:\n${coursesText}
+Topik: Ringkasan Mata Kuliah.
+Peran Pengguna: Mahasiswa.
+- Mata Kuliah yang Diikuti dan Performa:\n${coursesText}
 ---
-Summarize the student's courses, performance scores, assignment submission statuses, and feedback.`;
+Ringkas mata kuliah mahasiswa, nilai performa, status pengumpulan tugas, dan umpan balik. Jawab HANYA dalam Bahasa Indonesia.`;
       }
 
       if (context?.role === 'lecturer') {
@@ -503,23 +563,23 @@ Summarize the student's courses, performance scores, assignment submission statu
           ? context.coursesData.map((c: any) => {
             return c.courses?.map((co: any) => {
               const assignments = co.assignments?.map((a: any) => {
-                return `  * Assignment: "${a.title}" (Due: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}, Submissions count: ${a._count?.submissions || 0})`;
-              }).join('\n') || '  No assignments';
-              return `- Course: "${co.title}" (Class: ${c.name})\n  Description: ${co.description || 'No description'}\n${assignments}`;
+                return `  * Assignment: "${a.title}" (Tenggat: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}, Jumlah pengumpulan: ${a._count?.submissions || 0})`;
+              }).join('\n') || '  Tidak ada tugas';
+              return `- Mata Kuliah: "${co.title}" (Kelas: ${c.name})\n  Deskripsi: ${co.description || 'Tidak ada deskripsi'}\n${assignments}`;
             }).join('\n');
-          }).join('\n') : 'No course data.';
+          }).join('\n') : 'Tidak ada data mata kuliah.';
 
         return `${base}
-Topic: Course Summarizer.
-User Role: Lecturer.
+Topik: Ringkasan Mata Kuliah.
+Peran Pengguna: Dosen.
 - Courses and Assignment Configurations:\n${coursesText}
 ---
-Summarize the courses the lecturer teaches, along with the descriptions and assignment details (including student submission counters).`;
+Ringkas mata kuliah yang diajarkan dosen, beserta deskripsi dan detail tugas (termasuk jumlah mahasiswa yang mengumpulkan). Jawab HANYA dalam Bahasa Indonesia.`;
       }
 
       return `${base}
-Topic: Course Summarizer.
-Context: ${context?.message || 'No course context'}`;
+Topik: Ringkasan Mata Kuliah.
+Konteks: ${context?.message || 'No course context'}`;
     }
 
     return base;
@@ -531,7 +591,7 @@ Context: ${context?.message || 'No course context'}`;
   private async callLLM(systemInstruction: string, history: any[], userMessage: string): Promise<string> {
     const provider = process.env.CHATBOT_PROVIDER || 'ollama';
     const apiUrl = process.env.CHATBOT_API_URL || 'http://localhost:11434';
-    const model = process.env.CHATBOT_MODEL || 'gemma';
+    const model = process.env.CHATBOT_MODEL || 'gemma3:1b';
     const apiKey = process.env.CHATBOT_API_KEY || '';
 
     // Ignore calling the actual API if the key is default test key or empty for Gemini/OpenAI
@@ -641,41 +701,63 @@ Context: ${context?.message || 'No course context'}`;
     if (topic === 'CUSTOMER_SERVICE') {
       if (normalizedQuery.includes('path') || normalizedQuery.includes('jalur') || normalizedQuery.includes('daftar') || normalizedQuery.includes('register')) {
         if (context?.activePaths?.length) {
-          const pathList = context.activePaths.map((p: any) => `• *${p.name}* (Available until ${p.endDate.toISOString().split('T')[0]}): ${p.description || 'No description'}`).join('\n');
-          return `Here are the currently active admission paths on our campus:\n\n${pathList}\n\nYou can apply directly via the registration portal in your dashboard!`;
+          const pathList = context.activePaths.map((p: any) => `• *${p.name}* (Tersedia hingga ${p.endDate.toISOString().split('T')[0]}): ${p.description || 'Tidak ada keterangan'}`).join('\n');
+          return `Berikut adalah jalur penerimaan aktif di kampus kami:\n\n${pathList}\n\nAnda dapat mendaftar langsung melalui portal pendaftaran di dashboard Anda!`;
         }
-        return `There are currently no active admission paths open. Please check again later or contact our support team.`;
+        return `Saat ini belum ada jalur penerimaan yang aktif. Silakan cek kembali nanti atau hubungi tim dukungan kami.`;
+      }
+
+      // Pertanyaan tentang mata kuliah pengguna → jawab sesuai JURUSAN pengguna.
+      // Dicek lebih dulu agar tidak salah tertangkap cabang "jurusan"/"saya".
+      if (
+        normalizedQuery.includes('mata kuliah') ||
+        normalizedQuery.includes('matkul') ||
+        normalizedQuery.includes('mata pelajaran') ||
+        normalizedQuery.includes('materi kuliah') ||
+        normalizedQuery.includes('course')
+      ) {
+        const majorName = context?.myMajor?.name || null;
+        if (!majorName) {
+          return `Mata kuliah yang dapat Anda ikuti ditentukan berdasarkan jurusan Anda. Saat ini jurusan Anda belum ditentukan, jadi silakan selesaikan proses pendaftaran terlebih dahulu agar daftar mata kuliah dapat ditampilkan.`;
+        }
+        if (context?.availableCourses?.length) {
+          const courseList = context.availableCourses
+            .map((c: any) => `- ${c.title} (${c.credits} SKS)${c.description ? `: ${c.description}` : ''}`)
+            .join('\n');
+          return `Berikut mata kuliah yang dapat Anda ikuti sesuai jurusan Anda (${majorName}):\n\n${courseList}\n\nBeritahu saya jika ingin penjelasan salah satu mata kuliah.`;
+        }
+        return `Saat ini belum ada mata kuliah aktif yang terdaftar untuk jurusan Anda (${majorName}). Silakan cek kembali nanti atau hubungi petugas akademik.`;
       }
 
       if (normalizedQuery.includes('faculty') || normalizedQuery.includes('fakultas') || normalizedQuery.includes('major') || normalizedQuery.includes('jurusan')) {
         if (context?.faculties?.length) {
-          const facultyList = context.faculties.map((f: any) => `• *${f.name}*\n  Majors: ${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}`).join('\n\n');
-          return `SIA Kampus offers the following faculties and majors:\n\n${facultyList}\n\nLet me know if you would like to know more about a specific program choice!`;
+          const facultyList = context.faculties.map((f: any) => `• *${f.name}*\n  Program Studi: ${f.departments.flatMap((d: any) => d.majors).map((m: any) => m.name).join(', ')}`).join('\n\n');
+          return `Kampus UGN menawarkan fakultas dan program studi berikut:\n\n${facultyList}\n\nBeritahu saya jika ingin mengetahui lebih lanjut tentang program studi tertentu!`;
         }
-        return `We have a wide range of academic faculties and majors. Please refer to our official catalog or registration configuration for details.`;
+        return `Kami memiliki berbagai pilihan fakultas dan program studi. Silakan rujuk katalog resmi atau konfigurasi pendaftaran universitas untuk detailnya.`;
       }
 
       if (normalizedQuery.includes('status') || normalizedQuery.includes('registrasi') || normalizedQuery.includes('my registration') || normalizedQuery.includes('saya')) {
         const status = context?.registrationStatus || 'NOT_REGISTERED';
         if (context?.registrationData) {
-          return `Your current registration status is **${status.toUpperCase()}**.
-- Name: ${context.registrationData.fullName}
+          return `Status pendaftaran Anda saat ini adalah **${status.toUpperCase()}**.
+- Nama: ${context.registrationData.fullName}
 - Email: ${context.registrationData.email}
-- Contact Phone: ${context.registrationData.phoneNumber || 'N/A'}
+- Nomor Telepon: ${context.registrationData.phoneNumber || 'Tidak tersedia'}
 
-If you need to update your admission information, please review the forms in your profile dashboard.`;
+Jika perlu memperbarui informasi pendaftaran, silakan periksa formulir di dashboard profil Anda.`;
         }
-        return `You have not initialized a registration path yet. Please select an active admission path to begin!`;
+        return `Anda belum memulai jalur pendaftaran. Silakan pilih jalur penerimaan aktif untuk memulai!`;
       }
 
-      return `Hi! I'm your Customer Service Assistant. I can help you with:\n1. Open Admission Paths (ask: "what admission paths are active?")\n2. Faculties and Majors (ask: "what majors do you have?")\n3. Your Registration Status (ask: "check my registration status")\n\nWhat would you like to know?`;
+      return `Halo! Saya asisten layanan mahasiswa UGN. Saya dapat membantu Anda dengan:\n1. Jalur Penerimaan Aktif (tanya: "jalur penerimaan apa yang sedang buka?")\n2. Fakultas dan Program Studi (tanya: "program studi apa saja yang tersedia?")\n3. Status Pendaftaran Anda (tanya: "cek status pendaftaran saya")\n\nAda yang bisa saya bantu?`;
     }
 
     if (topic === 'SCHEDULING') {
       if (context?.role === 'student') {
         if (context.classes?.length) {
           const classList = context.classes.map((c: any) => {
-            const courseTitles = c.courses?.map((co: any) => `  - *${co.title}*`).join('\n') || '  - No courses';
+            const courseTitles = c.courses?.map((co: any) => `  - *${co.title}*`).join('\n') || '  - Tidak ada mata kuliah';
             return `• Class: **${c.name}**\n${courseTitles}`;
           }).join('\n');
 
@@ -683,53 +765,53 @@ If you need to update your admission information, please review the forms in you
           context.classes.forEach((c: any) => {
             c.courses?.forEach((co: any) => {
               co.assignments?.forEach((a: any) => {
-                upcomingAssignments += `• *${a.title}* (Course: ${co.title}) — Due: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}\n`;
+                upcomingAssignments += `• *${a.title}* (Course: ${co.title}) — Tenggat: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}\n`;
               });
             });
           });
 
-          return `Here is your academic scheduling summary:\n\n*Your Enrolled Classes & Courses:*\n${classList}\n\n*Upcoming Assignments:*\n${upcomingAssignments || 'You have no upcoming assignments due!'}`;
+          return `Berikut ringkasan jadwal akademik Anda:\n\n*Kelas & Mata Kuliah yang Diikuti:*\n${classList}\n\n*Tugas Mendatang:*\n${upcomingAssignments || 'Tidak ada tugas mendatang yang harus diselesaikan!'}`;
         }
-        return `It looks like you are not currently enrolled in any active classes. Please contact the administrative office.`;
+        return `Tampaknya Anda belum terdaftar di kelas aktif manapun. Silakan hubungi bagian administrasi akademik.`;
       }
 
       if (context?.role === 'lecturer') {
         if (context.classes?.length) {
           const classList = context.classes.map((c: any) => {
-            const courses = c.courses?.map((co: any) => `  - *${co.title}* (with ${co.assignments?.length || 0} assignments)`).join('\n') || '  - No active courses';
+            const courses = c.courses?.map((co: any) => `  - *${co.title}* (with ${co.assignments?.length || 0} assignments)`).join('\n') || '  - Tidak ada mata kuliah aktif';
             return `• Class: **${c.name}**\n${courses}`;
           }).join('\n');
 
-          return `Hello Professor ${context.lecturerName || ''}. Here is your teaching schedule:\n\n${classList}\n\nFeel free to ask for specific courses or details!`;
+          return `Halo Bapak/Ibu ${context.lecturerName || 'Dosen'}. Berikut jadwal mengajar Anda:\n\n${classList}\n\nSilakan tanyakan detail kelas atau mata kuliah tertentu!`;
         }
-        return `You are not currently assigned to teach any active classes.`;
+        return `Anda belum ditugaskan untuk mengajar kelas aktif saat ini.`;
       }
 
-      return `Scheduling assistant: ${context?.message || 'No schedule context found. Ensure you are logged in as a student or lecturer.'}`;
+      return `Asisten Jadwal: ${context?.message || 'Konteks jadwal tidak ditemukan. Pastikan Anda login sebagai mahasiswa atau dosen.'}`;
     }
 
     if (topic === 'COURSE_SUMMARY') {
       if (context?.role === 'student') {
         if (context.coursesData?.length) {
-          let summary = 'Here is your course performance and progress summary:\n\n';
+          let summary = 'Berikut ringkasan performa dan perkembangan mata kuliah Anda:\n\n';
 
           context.coursesData.forEach((c: any) => {
             c.courses?.forEach((co: any) => {
               summary += `*${co.title}* (${c.name})\n`;
-              summary += `  Description: ${co.description || 'No description available.'}\n`;
+              summary += `  Deskripsi: ${co.description || 'Tidak ada deskripsi.'}\n`;
 
               if (co.assignments?.length) {
-                summary += `  Assignments status:\n`;
+                summary += `  Status Tugas:\n`;
                 co.assignments.forEach((a: any) => {
                   const sub = a.submissions?.[0];
                   if (sub) {
-                    summary += `    - "${a.title}": **Submitted**. Score: ${sub.score !== null ? sub.score : 'Pending review'}\n`;
+                    summary += `    - "${a.title}": **Sudah Dikumpulkan**. Nilai: ${sub.score !== null ? sub.score : 'Menunggu penilaian'}\n`;
                   } else {
-                    summary += `    - "${a.title}": **Not Submitted**\n`;
+                    summary += `    - "${a.title}": **Belum Dikumpulkan**\n`;
                   }
                 });
               } else {
-                summary += `  No assignments have been set for this course.\n`;
+                summary += `  Belum ada tugas yang ditetapkan untuk mata kuliah ini.\n`;
               }
               summary += '\n';
             });
@@ -737,24 +819,24 @@ If you need to update your admission information, please review the forms in you
 
           return summary;
         }
-        return `You don't have any course records to summarize right now.`;
+        return `Anda belum memiliki data mata kuliah yang dapat diringkas saat ini.`;
       }
 
       if (context?.role === 'lecturer') {
         if (context.coursesData?.length) {
-          let summary = `Here is a summary of the courses you teach:\n\n`;
+          let summary = `Berikut ringkasan mata kuliah yang Anda ajarkan:\n\n`;
 
           context.coursesData.forEach((c: any) => {
             c.courses?.forEach((co: any) => {
               summary += `*${co.title}* (Class: ${c.name})\n`;
-              summary += `  Description: ${co.description || 'No description.'}\n`;
+              summary += `  Deskripsi: ${co.description || 'Tidak ada deskripsi.'}\n`;
               if (co.assignments?.length) {
-                summary += `  Assignments:\n`;
+                summary += `  Tugas:\n`;
                 co.assignments.forEach((a: any) => {
-                  summary += `    - "${a.title}" (Due: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}) — submissions: ${a._count?.submissions || 0}\n`;
+                  summary += `    - "${a.title}" (Tenggat: ${a.dueDate?.toISOString().split('T')[0] || 'N/A'}) — pengumpulan: ${a._count?.submissions || 0}\n`;
                 });
               } else {
-                summary += `  No assignments set.\n`;
+                summary += `  Belum ada tugas yang ditetapkan.\n`;
               }
               summary += '\n';
             });
@@ -762,13 +844,13 @@ If you need to update your admission information, please review the forms in you
 
           return summary;
         }
-        return `You don't teach any active courses.`;
+        return `Anda belum mengajar mata kuliah aktif saat ini.`;
       }
 
-      return `Course Summarizer assistant: ${context?.message || 'No course context found. Ensure you are logged in as a student or lecturer.'}`;
+      return `Asisten Ringkasan Mata Kuliah: ${context?.message || 'Konteks mata kuliah tidak ditemukan. Pastikan Anda login sebagai mahasiswa atau dosen.'}`;
     }
 
-    return `Hi, I can help you summarize and retrieve information about your academics. Ask me anything!`;
+    return `Halo! Saya dapat membantu meringkas dan mengambil informasi akademik Anda. Silakan tanyakan apa saja!`;
   }
 
   /**
@@ -896,26 +978,20 @@ If you need to update your admission information, please review the forms in you
     const truncatedText = documentParser.truncateText(parsedDoc.text, 15000);
 
     // 5. Construct summarization prompt
-    const systemInstruction = `Anda adalah mesin pembuat ringkasan akademik profesional.
+    const systemInstruction = `Kamu adalah asisten akademik. Tugasmu hanya satu: meringkas dokumen dalam Bahasa Indonesia. WAJIB menulis dalam Bahasa Indonesia. DILARANG menulis dalam bahasa lain.`;
 
-ATURAN FORMAT MUTLAK (HARUS DIPATUHI):
-1. HASILKAN HANYA PARAGRAF TEKS BIASA (Plain text).
-2. DILARANG KERAS menggunakan cetak tebal (**teks**), cetak miring (*teks*), atau simbol pemformatan markdown apa pun.
-3. DILARANG KERAS menggunakan daftar berbutir (bullet points), strip (-), atau daftar bernomor. Susun seluruh informasi menjadi paragraf naratif yang mengalir.
-4. DILARANG menyertakan kalimat sapaan, kata pengantar, atau judul.
-5. DILARANG menyertakan kalimat penutup atau pertanyaan.
-6. Selalu gunakan Bahasa Indonesia yang baku dan formal.`;
+    const userPrompt = `INSTRUKSI: Tulis ringkasan singkat dalam BAHASA INDONESIA. Maksimal 5 kalimat. Tanpa judul, tanpa poin, tanpa markdown.
 
-    const userPrompt = `Informasi Dokumen:
+Dokumen:
 Judul: "${material.title}"
 Mata Kuliah: "${material.course.title}"
 ${material.description ? `Deskripsi: ${material.description}` : ''}
 
-Teks yang harus diringkas:
+Isi dokumen:
 ${truncatedText}
 
-TULISKAN RINGKASAN DI BAWAH INI (Tanpa judul, tanpa sapaan, tanpa markdown, langsung kata pertama dari kalimat pertama materi):
-`;
+RINGKASAN DALAM BAHASA INDONESIA (langsung mulai kalimat pertama, tanpa awalan):`;
+
 
     // 6. Deklarasikan variabel kontrol sekali saja
     let summary = '';
