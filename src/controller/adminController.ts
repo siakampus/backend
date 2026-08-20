@@ -230,6 +230,31 @@ const confirmPayment = asyncHandler(async (req: any, res: Response) => {
   res.status(200).json(result);
 });
 
+const markBillAsPaidForTesting = asyncHandler(async (req: any, res: Response) => {
+  const userId = Number.parseInt(req.params.userId, 10);
+
+  if (Number.isNaN(userId) || userId <= 0) {
+    const error = new Error('Invalid user ID');
+    (error as any).statusCode = 400;
+    throw error;
+  }
+
+  const adminId = (req as any).user.id;
+  const result = await adminPaymentService.markBillAsPaidForTesting(userId, adminId);
+
+  res.status(200).json({
+    success: true,
+    message: result.message,
+    data: {
+      billId: result.bill.id,
+      billName: result.bill.name,
+      billStatus: result.bill.status,
+      userId: result.bill.userId,
+      paymentId: result.payment?.id,
+    },
+  });
+});
+
 router.patch(
   '/registration/:id/feedback',
   authenticateJWT,
@@ -253,6 +278,14 @@ router.patch(
   confirmPayment,
 );
 
+// Testing bypass: mark bill as paid without payment proof
+router.post(
+  '/bills/:userId/mark-paid-test',
+  authenticateJWT,
+  requireAdmin,
+  markBillAsPaidForTesting,
+);
+
 router.use('/registrations', adminLockController);
 
 router.use('/registration', adminRegistrationResultController);
@@ -269,4 +302,5 @@ export {
   getPayments,
   getPaymentById,
   confirmPayment,
+  markBillAsPaidForTesting,
 };

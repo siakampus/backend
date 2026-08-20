@@ -44,6 +44,7 @@ import {
   getPersonalData,
   updatePersonalData,
   lockPersonalData,
+  unlockPersonalData,
   generatePdf,
   getPersonalDataLockStatus,
 } from './controller/personalDataController.js';
@@ -170,6 +171,10 @@ router.post(
 // User profile management routes
 router.get('/user/profile', authenticateJWT, getUserProfile);
 router.put('/user/phone', authenticateJWT, updatePhoneNumber);
+
+// User bill status route (for admission dashboard)
+import userBillController from './controller/userBillController.js';
+router.use('/user/bill', authenticateJWT, userBillController);
 router.post(
   '/user/profile-picture',
   authenticateJWT,
@@ -183,11 +188,15 @@ router.delete('/user/profile-picture', authenticateJWT, deleteProfilePicture);
 router.get('/admissiondata/locked', authenticateJWT, getPersonalDataLockStatus);
 router.get('/admissiondata/:type', authenticateJWT, getPersonalData);
 router.put('/admissiondata/lock', authenticateJWT, lockPersonalData);
+router.put('/admissiondata/unlock', authenticateJWT, unlockPersonalData);
 router.put(
   '/admissiondata/:type',
   authenticateJWT,
   upload.fields([
+    { name: 'photo_file', maxCount: 1 },
+    { name: 'raport_file', maxCount: 1 },
     { name: 'kk_file', maxCount: 1 },
+    { name: 'ijazah_file', maxCount: 1 },
     { name: 'ktp_file', maxCount: 1 },
   ]),
   updatePersonalData,
@@ -198,6 +207,10 @@ router.post('/admissiondata/generate-pdf', authenticateJWT, generatePdf);
 if (fileControllerRouter) {
   router.use('/api/files', fileControllerRouter);
 }
+
+// Testing routes (bypass payment for development/testing)
+import testingController from './controller/testingController.js';
+router.use('/testing', authenticateJWT, testingController);
 
 // Admin routes
 router.use('/admin', adminController);

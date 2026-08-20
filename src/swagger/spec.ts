@@ -601,6 +601,39 @@ export const swaggerSpec = {
         },
       },
     },
+    '/admissiondata/unlock': {
+      put: {
+        summary: 'Unlock personal data',
+        tags: ['Student – Registration'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { 
+            description: 'Data unlocked successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean' },
+                    message: { type: 'string' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        success: { type: 'boolean' },
+                        message: { type: 'string' },
+                        isLocked: { type: 'boolean' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Registration data is not locked' },
+          404: { description: 'Registration not found' },
+        },
+      },
+    },
     '/admissiondata/generate-pdf': {
       post: {
         summary: 'Generate PDF of personal data',

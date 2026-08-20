@@ -37,6 +37,17 @@ export const auth = betterAuth({
 
   secret: process.env.BETTER_AUTH_SECRET!,
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
+
+  // Cross-origin cookie settings for Vercel frontend <-> ugnapi.online backend
+  advanced: {
+    defaultCookieAttributes: {
+      sameSite: 'none',   // Required for cross-origin
+      secure: true,       // Required when sameSite=none
+      httpOnly: true,
+      path: '/',
+    },
+  },
+
   trustedOrigins: (request) => {
     const origin = request?.headers?.get('origin') ?? '';
     

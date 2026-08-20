@@ -9,6 +9,7 @@ type CorsCallback = (
   options?: {
     origin?: boolean | string;
     credentials?: boolean;
+    exposedHeaders?: string[];
   },
 ) => void;
 
@@ -93,7 +94,11 @@ export function createCorsOptions(): CorsOptionsDelegate {
 
     // In development, allow all origins (supports forwarded ports, tunnels, etc.)
     if (isDev) {
-      callback(null, { origin: requestOrigin, credentials: true });
+      callback(null, {
+        origin: requestOrigin,
+        credentials: true,
+        exposedHeaders: ['set-auth-token', 'x-better-auth-version'],
+      });
       return;
     }
 
@@ -103,7 +108,11 @@ export function createCorsOptions(): CorsOptionsDelegate {
     );
 
     if (isExactMatch || isPatternMatch) {
-      callback(null, { origin: requestOrigin, credentials: true });
+      callback(null, {
+        origin: requestOrigin,
+        credentials: true,
+        exposedHeaders: ['set-auth-token', 'x-better-auth-version'],
+      });
       return;
     }
 

@@ -46,6 +46,76 @@ class AdminPaymentService {
 
     return await paymentRepository.findPaymentById(paymentId);
   }
+
+  /**
+   * Mark bill as paid/verified for testing purposes (bypass payment proof).
+   * Creates or updates bill + payment record to VERIFIED status.
+   */
+  async markBillAsPaidForTesting(userId: number, adminId: number): Promise<any> {
+    const prisma = (paymentRepository as any).prisma;
+    
+    // Find or create bill for this user
+    let bill = await prisma.bill.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!bill) {
+      // Create new bill if none exists
+      bill = await prisma.bill.create({
+        data: {
+          userId,
+          name: 'Test Bill (Admin Override)',
+          status: PaymentStatus.VERIFIED,
+          createdBy: adminId,
+          updatedBy: adminId,
+          recordStatus: 'active',
+        },
+      });
+    } else {
+      // Update existing bill to VERIFIED
+      bill = await prisma.bill.update({
+        where: { id: bill.id },
+        data: {
+          status: PaymentStatus.VERIFIED,
+          updatedBy: adminId,
+        },
+      });
+    }
+
+    // Create dummy payment record if none exists
+    let payment = await prisma.payment.findFirst({
+      where: { billId: bill.id },
+    });
+
+    if (!payment) {
+      payment = await prisma.payment.create({
+        data: {
+          billId: bill.id,
+          paymentProofFilePath: 'admin-override-testing',
+          paymentDate: new Date(),
+          createdBy: adminId,
+          updatedBy: adminId,
+          recordStatus: 'active',
+        },
+      });
+    }
+
+    return { 
+      bill: {
+        id: bill.id,
+        name: bill.name,
+        status: bill.status,
+        userId: bill.userId,
+      },
+      payment: payment ? {
+        id: payment.id,
+        billId: payment.billId,
+        paymentDate: payment.paymentDate,
+      } : null,
+      message: 'Bill marked as paid for testing' 
+    };
+  }
 }
 
 export default new AdminPaymentService();

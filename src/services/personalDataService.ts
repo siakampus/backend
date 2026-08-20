@@ -1,5 +1,6 @@
 import prisma from '../utils/prisma.js';
 import { connectToMongoDB, File } from '../utils/mongodb.js';
+import { AppError } from '../middleware/errorHandler.js';
 
 interface RegistrationDataRecord {
   id: number;
@@ -91,6 +92,194 @@ export class PersonalDataService {
     };
   }
 
+  // ── Type-aware admission data (used by /admissiondata/:type) ──────────────
+  // type "1" → identity + education + family
+  // type "2" → contact + address
+  // type "3" → documents (file uploads)
+
+  private async ensureUnlockedRegistration(userId: number): Promise<any> {
+    const registrationData = await this.prisma.registrationData.findUnique({
+      where: { userId },
+    });
+    if (!registrationData) {
+      throw new AppError('User registration data not found', 404);
+    }
+
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+      select: { isLocked: true },
+    });
+    if (registration && registration.isLocked) {
+      throw new AppError('Personal data is locked and cannot be edited', 403);
+    }
+    return registrationData;
+  }
+
+  // Fetch admission data shaped per section type. Never throws for missing
+  // data — returns an empty object so the frontend can render a blank form.
+  async fetchAdmissionDataByType(userId: number, type: string): Promise<any> {
+    const rd = await this.prisma.registrationData.findUnique({
+      where: { userId },
+    });
+    if (!rd) return {};
+
+    if (type === '2') {
+      return {
+        email: rd.email ?? null,
+        phoneNumber: rd.phoneNumber ?? null,
+        address: rd.address ?? null,
+        province: rd.province ?? null,
+        city: rd.city ?? null,
+        postalCode: rd.postalCode ?? null,
+        programChoice1Faculty: rd.programChoice1Faculty ?? null,
+        programChoice1Major: rd.programChoice1Major ?? null,
+        programChoice2Faculty: rd.programChoice2Faculty ?? null,
+        programChoice2Major: rd.programChoice2Major ?? null,
+      };
+    }
+
+    if (type === '3') {
+      return {
+        photo_url: rd.photoFileUrl ?? null,
+        photo_file: rd.photoFileUrl ? rd.photoFileUrl.split('/').pop() : null,
+        raport_url: rd.raportFileUrl ?? null,
+        raport_file: rd.raportFileUrl ? rd.raportFileUrl.split('/').pop() : null,
+        kk_url: rd.kkFileUrl ?? null,
+        kk_file: rd.kkFileUrl ? rd.kkFileUrl.split('/').pop() : null,
+        ijazah_url: rd.ijazahFileUrl ?? null,
+        ijazah_file: rd.ijazahFileUrl ? rd.ijazahFileUrl.split('/').pop() : null,
+      };
+    }
+
+    // Default: type "1" — identity + education + family
+    return {
+      fullName: rd.fullName ?? null,
+      nik: rd.nik ?? null,
+      birthPlace: rd.birthPlace ?? null,
+      dateOfBirth: rd.dateOfBirth ?? null,
+      gender: rd.gender ?? null,
+      religion: rd.religion ?? null,
+      schoolOrigin: rd.schoolOrigin ?? null,
+      major: rd.major ?? null,
+      graduationYear: rd.graduationYear ?? null,
+      nationalExamScore: rd.nationalExamScore ?? null,
+      fatherName: rd.fatherName ?? null,
+      fatherOccupation: rd.fatherOccupation ?? null,
+      motherName: rd.motherName ?? null,
+      motherOccupation: rd.motherOccupation ?? null,
+      parentIncome: rd.parentIncome ?? null,
+      parentPhoneNumber: rd.parentPhoneNumber ?? null,
+      bloodType: rd.bloodType ?? null,
+      height: rd.height ?? null,
+      weight: rd.weight ?? null,
+      disability: rd.disability ?? null,
+    };
+  }
+
+  // Update admission data for a given section type. Returns the freshly
+  // stored slice so the controller can echo it back to the client.
+  async updateAdmissionDataByType(
+    userId: number,
+    type: string,
+    data: UpdateData,
+    files?: Record<string, Express.Multer.File[]>,
+  ): Promise<any> {
+    const registrationData = await this.ensureUnlockedRegistration(userId);
+
+    const set: UpdateData = { updatedBy: userId };
+
+    if (type === '2') {
+      // Contact + address + program choices. Email lives on the same row (denormalised copy).
+      const map: Record<string, string> = {
+        email: 'email',
+        phoneNumber: 'phoneNumber',
+        address: 'address',
+        province: 'province',
+        city: 'city',
+        postalCode: 'postalCode',
+        programChoice1Faculty: 'programChoice1Faculty',
+        programChoice1Major: 'programChoice1Major',
+        programChoice2Faculty: 'programChoice2Faculty',
+        programChoice2Major: 'programChoice2Major',
+      };
+      for (const [key, col] of Object.entries(map)) {
+        if (data[key] !== undefined) set[col] = data[key];
+      }
+    } else if (type === '3') {
+      // Documents. The route stores uploads on disk / storage and passes the
+      // resulting public paths here; fall back to any *_url fields in body.
+      const fileMap: Record<string, string> = {
+        photo_file: 'photoFileUrl',
+        raport_file: 'raportFileUrl',
+        kk_file: 'kkFileUrl',
+        ijazah_file: 'ijazahFileUrl',
+      };
+      if (files) {
+        for (const [field, col] of Object.entries(fileMap)) {
+          const f = files[field]?.[0];
+          if (f) {
+            // multer diskStorage saves to ./uploads and exposes `filename`;
+            // /uploads is served statically, so build a public URL.
+            const publicUrl = f.filename
+              ? `/uploads/${f.filename}`
+              : ((f as any).path ?? null);
+            set[col] = publicUrl;
+          }
+        }
+      }
+      // Also accept explicit URL strings (e.g. pre-uploaded to object storage)
+      const urlMap: Record<string, string> = {
+        photo_url: 'photoFileUrl',
+        raport_url: 'raportFileUrl',
+        kk_url: 'kkFileUrl',
+        ijazah_url: 'ijazahFileUrl',
+      };
+      for (const [key, col] of Object.entries(urlMap)) {
+        if (data[key] !== undefined) set[col] = data[key];
+      }
+    } else {
+      // type "1" — identity + education + family
+      const map: Record<string, string> = {
+        fullName: 'fullName',
+        nik: 'nik',
+        birthPlace: 'birthPlace',
+        gender: 'gender',
+        religion: 'religion',
+        schoolOrigin: 'schoolOrigin',
+        major: 'major',
+        nationalExamScore: 'nationalExamScore',
+        fatherName: 'fatherName',
+        fatherOccupation: 'fatherOccupation',
+        motherName: 'motherName',
+        motherOccupation: 'motherOccupation',
+        parentIncome: 'parentIncome',
+        parentPhoneNumber: 'parentPhoneNumber',
+        bloodType: 'bloodType',
+        height: 'height',
+        weight: 'weight',
+        disability: 'disability',
+      };
+      for (const [key, col] of Object.entries(map)) {
+        if (data[key] !== undefined) set[col] = data[key];
+      }
+      if (data.dateOfBirth !== undefined) {
+        set.dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+      }
+      if (data.graduationYear !== undefined) {
+        const gy = parseInt(String(data.graduationYear), 10);
+        set.graduationYear = Number.isNaN(gy) ? null : gy;
+      }
+    }
+
+    await this.prisma.registrationData.update({
+      where: { id: registrationData.id },
+      data: set,
+    });
+
+    return this.fetchAdmissionDataByType(userId, type);
+  }
+
+
   async fetchContactData(userId: number): Promise<any> {
     const result = await this.fetchUserRegistrationData(userId);
     if (!result) {
@@ -154,7 +343,7 @@ export class PersonalDataService {
     });
 
     if (registration && registration.isLocked) {
-      throw new Error('Personal data is locked and cannot be edited');
+      throw new AppError('Personal data is locked and cannot be edited', 403);
     }
 
     const updateData: UpdateData = {};
@@ -213,7 +402,7 @@ export class PersonalDataService {
     });
 
     if (registration && registration.isLocked) {
-      throw new Error('Personal data is locked and cannot be edited');
+      throw new AppError('Personal data is locked and cannot be edited', 403);
     }
 
     const updateData: UpdateData = {};
@@ -271,7 +460,7 @@ export class PersonalDataService {
     });
 
     if (registration && registration.isLocked) {
-      throw new Error('Personal data is locked and cannot be edited');
+      throw new AppError('Personal data is locked and cannot be edited', 403);
     }
     await connectToMongoDB();
 
@@ -340,6 +529,33 @@ export class PersonalDataService {
       success: true,
       message: 'Personal data locked successfully',
       isLocked: true,
+    };
+  }
+
+  async unlockPersonalData(userId: number): Promise<any> {
+    const registration = await this.prisma.registration.findUnique({
+      where: { userId },
+    });
+
+    if (!registration) {
+      throw new AppError('Registration not found', 404);
+    }
+
+    if (!registration.isLocked) {
+      throw new AppError('Registration data is not locked', 400);
+    }
+
+    await this.prisma.registration.update({
+      where: { userId },
+      data: {
+        isLocked: false,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Personal data unlocked successfully',
+      isLocked: false,
     };
   }
 

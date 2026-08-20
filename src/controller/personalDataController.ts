@@ -1,6 +1,5 @@
 import express, { Request, Response, Router } from 'express';
 import personalDataService from '../services/personalDataService.js';
-import personalDataMapper from '../dto/personalDataMapper.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT } from '../middleware/auth.js';
 
@@ -28,31 +27,34 @@ interface PersonalData {
 
 const getPersonalData = asyncHandler(async (req: any, res: Response) => {
   const userId = req.user.id;
+  const type = String(req.params.type ?? '1');
 
-  const personalData = await personalDataService.fetchPersonalData(userId);
+  const data = await personalDataService.fetchAdmissionDataByType(userId, type);
 
-  if (!personalData) {
-    return res.status(404).json({
-      success: false,
-      message: 'Personal data not found',
-    });
-  }
+  // Disable cache for admission data endpoints (data can change via lock/unlock)
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
-  const mappedData = personalDataMapper.toDetailDTO(personalData);
-  return res.status(200).json(mappedData);
+  return res.status(200).json({ success: true, data });
 });
 
 const updatePersonalData = asyncHandler(async (req: any, res: Response) => {
   const userId = req.user.id;
+  const type = String(req.params.type ?? '1');
   const updateData = req.body as PersonalData;
+  const files = req.files as
+    | Record<string, Express.Multer.File[]>
+    | undefined;
 
-  const updatedData = await personalDataService.updatePersonalData(
+  const data = await personalDataService.updateAdmissionDataByType(
     userId,
+    type,
     updateData,
+    files,
   );
 
-  const mappedData = personalDataMapper.toDetailDTO(updatedData);
-  return res.status(200).json(mappedData);
+  return res.status(200).json({ success: true, data });
 });
 
 const updateContactData = asyncHandler(async (req: any, res: Response) => {
@@ -93,6 +95,18 @@ const lockPersonalData = asyncHandler(async (req: any, res: Response) => {
   });
 });
 
+const unlockPersonalData = asyncHandler(async (req: any, res: Response) => {
+  const userId = req.user.id;
+
+  const unlocked = await personalDataService.unlockPersonalData(userId);
+
+  return res.status(200).json({
+    success: true,
+    message: 'Personal data unlocked successfully',
+    data: unlocked,
+  });
+});
+
 const generatePdf = asyncHandler(async (req: any, res: Response) => {
   const userId = req.user.id;
 
@@ -118,6 +132,11 @@ const getPersonalDataLockStatus = asyncHandler(
 
     const status = await personalDataService.getPersonalDataLockStatus(userId);
 
+    // Disable cache for lock status (changes via lock/unlock operations)
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     return res.status(200).json({
       success: true,
       data: status,
@@ -137,6 +156,7 @@ export {
   getPersonalData,
   updatePersonalData,
   lockPersonalData,
+  unlockPersonalData,
   generatePdf,
   getPersonalDataLockStatus,
 };
