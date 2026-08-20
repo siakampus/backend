@@ -43,7 +43,7 @@ async function testPdfParseV2(filePath: string) {
 
 async function testDocumentParser(filePath: string) {
   // Dynamic import so this works whether or not the project was already compiled
-  const { DocumentParser } = await import('./src/utils/documentParser.js');
+  const { DocumentParser } = await import('../../src/utils/documentParser.js');
   const dp = new DocumentParser();
 
   console.log(`\n${'═'.repeat(70)}`);

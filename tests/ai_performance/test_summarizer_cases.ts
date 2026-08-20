@@ -71,7 +71,7 @@ async function createTestMaterial(
   courseId: number
 ): Promise<number> {
   // Use prisma directly since we're inside the container
-  const { default: prisma } = await import('./src/utils/prisma.js');
+  const { default: prisma } = await import('../../src/utils/prisma.js');
 
   const material = await prisma.courseMaterial.create({
     data: {
@@ -171,7 +171,7 @@ async function main() {
   }
 
   // Step 2: Get prisma for direct DB access
-  const { default: prisma } = await import('./src/utils/prisma.js');
+  const { default: prisma } = await import('../../src/utils/prisma.js');
 
   // Step 3: Get first active course
   const course = await prisma.course.findFirst({
