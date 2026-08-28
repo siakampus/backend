@@ -1,0 +1,72 @@
+# ─────────────────────────────────────────────────────────
+# .dockerignore for SIA Kampus Backend (Production)
+# ─────────────────────────────────────────────────────────
+
+# Version control
+**/.git
+**/.gitignore
+
+# IDE / editor
+**/.vscode
+**/.vs
+**/.project
+**/.settings
+**/.classpath
+**/.toolstarget
+
+# Dependencies (will be installed fresh in container)
+**/node_modules
+**/.pnpm-store
+**/.npm
+
+# Build artifacts (will be built fresh in container)
+**/dist
+**/build
+
+# Docker files (don't need to copy themselves)
+**/docker-compose*
+**/compose.y*ml
+**/Dockerfile*
+**/.dockerignore
+
+# Environment files (will be injected via docker-compose)
+**/.env
+
+# Test files
+**/__tests__
+**/src/__tests__
+**/*.test.ts
+**/*.test.js
+**/*.spec.ts
+**/vitest.config.ts
+**/test
+**/tests
+**/test_dir
+
+# Documentation & misc
+**/docs
+**/README.md
+**/LAPORAN_TUGAS_AKHIR.md
+**/endpoints.md
+**/openapi.json
+LICENSE
+
+# Other deployment folders
+**/sitasi
+**/googlecontainer
+**/cloudflared
+**/.devcontainer
+**/.cache
+**/.next
+**/server.log
+**/.gemini
+
+# Dev configs
+**/nodemon.json
+**/*.*proj.user
+**/*.dbmdl
+**/*.jfm
+**/npm-debug.log
+**/secrets.dev.yaml
+**/values.dev.yaml
+**/charts
