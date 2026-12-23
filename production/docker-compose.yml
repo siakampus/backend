@@ -80,7 +80,7 @@ services:
       mongodb:
         condition: service_healthy
     volumes:
-      - prod_app_uploads:/app/uploads
+      - ../uploads:/app/uploads
     networks:
       - sia_prod_network
     healthcheck:
@@ -95,8 +95,6 @@ volumes:
     name: sia_prod_postgres_data
   prod_mongodb_data:
     name: sia_prod_mongodb_data
-  prod_app_uploads:
-    name: sia_prod_app_uploads
 
 networks:
   sia_prod_network:

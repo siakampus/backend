@@ -73,6 +73,7 @@ import jurusanController from './controller/jurusanController.js';
 import krsController from './controller/krsController.js';
 import academicTermController from './controller/academicTermController.js';
 import heregistrasiController from './controller/heregistrasiController.js';
+import paymentGatewayController from './controller/paymentGatewayController.js';
 
 const router: Router = express.Router();
 
@@ -231,6 +232,7 @@ router.use('/lecturer/assistants', assistantLecturerController);
 router.use('/admission-paths', admissionPathController);
 
 // Payment routes
+router.use('/api/payment', paymentGatewayController);
 router.use('/api/payment-registration', paymentController);
 
 // Course management (admin/lecturer CRUD + student viewing)
@@ -257,4 +259,16 @@ router.use('/academic-terms', academicTermController);
 // Heregistrasi — student re-registration + UKT payment history (GET /heregistrasi/my-history)
 router.use('/heregistrasi', heregistrasiController);
 
+// Tugas Akhir — thesis management
+import thesisController from './controller/thesisController.js';
+import thesisSupervisorController from './controller/thesisSupervisorController.js';
+import guidanceLogController from './controller/guidanceLogController.js';
+import thesisExamController from './controller/thesisExamController.js';
+
+router.use('/thesis', thesisController);
+router.use('/thesis', thesisSupervisorController);
+router.use('/thesis', guidanceLogController);
+router.use('/thesis', thesisExamController);
+
 export default router;
+

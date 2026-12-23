@@ -34,9 +34,15 @@ export class LectureService {
   // Create lecture (admin only)
   // -------------------------------------------------------------------------
   async createLecture(data: CreateLectureData, adminId: number) {
+    const semesterVal =
+      data.semester !== undefined && data.semester !== null && (data.semester as any) !== ''
+        ? parseInt(String(data.semester), 10) || null
+        : null;
+
     const lecture = await prisma.class.create({
       data: {
         name: data.name,
+        semester: semesterVal,
         recordStatus: 'active',
         createdBy: adminId,
         updatedBy: adminId,
@@ -57,6 +63,9 @@ export class LectureService {
 
     if (filters.search) {
       where.OR = [{ name: { contains: filters.search, mode: 'insensitive' } }];
+    }
+    if (filters.semester !== undefined && filters.semester !== null && !isNaN(Number(filters.semester))) {
+      where.semester = Number(filters.semester);
     }
     if (filters.recordStatus) {
       where.recordStatus = filters.recordStatus;
@@ -197,10 +206,18 @@ export class LectureService {
       throw new AppError('Lecture not found', 404);
     }
 
+    const semesterVal =
+      data.semester !== undefined
+        ? data.semester !== null && (data.semester as any) !== ''
+          ? parseInt(String(data.semester), 10) || null
+          : null
+        : undefined;
+
     const updated = await prisma.class.update({
       where: { id: lectureId },
       data: {
         ...(data.name && { name: data.name }),
+        ...(semesterVal !== undefined ? { semester: semesterVal } : {}),
         updatedBy: adminId,
       },
       include: {

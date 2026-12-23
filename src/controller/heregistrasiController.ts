@@ -3,33 +3,27 @@ import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT, requireRole } from '../middleware/auth.js';
 import prisma from '../utils/prisma.js';
 import { PaymentStatus } from '../enums/PaymentStatus.js';
+import virtualAccountService from '../framework/payment/virtualAccountService.js';
+import { getBankAdapter } from '../framework/payment/bankAdapters.js';
 
 const router: Router = express.Router();
 
-// ---------------------------------------------------------------------------
-// GET /heregistrasi/my-history
-//
-// Returns the authenticated student's re-registration (heregistrasi) history
-// across every academic term they have a KRS for, plus their UKT/bill payment
-// status.
-//
-// Data model note:
-//   - Krs  -> academicTermId (term-linked)  => per-semester KRS status/credits
-//   - Bill -> userId, name, status (NOT term-linked) with Payment[] (proofs)
-//
-// Because bills carry no academicTermId, a bill is associated to a term when
-// its `name` contains that term's `name` (case-insensitive). Bills that match
-// no term are returned separately under `unmatchedBills` so nothing is hidden.
-// ---------------------------------------------------------------------------
 const getMyHistory = asyncHandler(async (req: any, res: Response) => {
-  // Resolve business user -> student record (same pattern as krs/course controllers)
+  // Robust business user -> student record lookup
   const student = await prisma.student.findFirst({
     where: {
-      creator: { id: req.user.id },
+      OR: [
+        { creator: { id: req.user.id } },
+        { createdBy: req.user.id },
+        { userId: req.user.id },
+        { studentDataId: String(req.user.id) },
+      ],
       recordStatus: 'active',
     },
-    select: { id: true },
+    select: { id: true, studentDataId: true },
   });
+
+  const identity = await virtualAccountService.resolveStudentIdentity(req.user.id);
 
   if (!student) {
     return res.status(404).json({
@@ -138,6 +132,8 @@ const getMyHistory = asyncHandler(async (req: any, res: Response) => {
       },
       paymentStatus,
       bills: termBills,
+      virtualAccount: getBankAdapter('MANDIRI').generateVirtualAccount(identity.nim),
+      canPrintReceipt: paymentStatus === PaymentStatus.VERIFIED || paymentStatus === 'PAID',
     };
   });
 
@@ -149,6 +145,13 @@ const getMyHistory = asyncHandler(async (req: any, res: Response) => {
   return res.status(200).json({
     success: true,
     data: {
+      studentIdentity: {
+        fullName: identity.fullName,
+        nim: identity.nim,
+        majorName: identity.majorName,
+        facultyName: identity.facultyName,
+        angkatan: identity.angkatan,
+      },
       history,
       unmatchedBills,
     },

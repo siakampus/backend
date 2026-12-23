@@ -86,11 +86,35 @@ export function parseStudentIdFromVirtualAccount(virtualAccount: string): number
   return Number.isFinite(id) && id > 0 ? id : null;
 }
 
+export const BANK_VA_PREFIXES = {
+  MANDIRI: '88888',
+  BNI: '98888',
+  BRI: '10777',
+  BSI: '900',
+  BTN: '99000',
+  BCA: '12345',
+} as const;
+
+export function buildBankVirtualAccount(nimOrStudentId: string | number, bankCode = 'MANDIRI'): string {
+  const clean = String(nimOrStudentId).replace(/\D/g, '');
+  const prefix = (BANK_VA_PREFIXES as Record<string, string>)[bankCode.toUpperCase()] || BANK_VA_PREFIXES.MANDIRI;
+  return `${prefix}${clean}`;
+}
+
 /** Bentuk objek identitas lengkap untuk dipakai controller / response API. */
 export function buildStudentPaymentIdentity(source: StudentIdentitySource) {
+  const nim = buildNim(source);
   return {
     studentId: source.id,
-    nim: buildNim(source),
-    virtualAccount: buildVirtualAccount(source.id),
+    nim,
+    virtualAccount: buildBankVirtualAccount(nim, 'MANDIRI'),
+    virtualAccounts: {
+      mandiri: buildBankVirtualAccount(nim, 'MANDIRI'),
+      bni: buildBankVirtualAccount(nim, 'BNI'),
+      bri: buildBankVirtualAccount(nim, 'BRI'),
+      bsi: buildBankVirtualAccount(nim, 'BSI'),
+      btn: buildBankVirtualAccount(nim, 'BTN'),
+      bca: buildBankVirtualAccount(nim, 'BCA'),
+    },
   };
 }

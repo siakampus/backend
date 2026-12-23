@@ -53,5 +53,14 @@ else
   echo "To enable: mount ~/.cloudflared/ into the container (see docker-compose.yml)"
 fi
 
+# ── Ensure upload directories ──────────────────────────────────────────────────
+echo "Ensuring upload directories exist..."
+mkdir -p /app/uploads/payments
+mkdir -p /app/uploads/pdfs
+mkdir -p /app/uploads/courses/Materials
+mkdir -p /app/uploads/courses/Assignments
+chmod -R 777 /app/uploads 2>/dev/null || true
+echo "Upload directories ready"
+
 echo "Starting SIA Kampus Backend..."
 exec node dist/index.js

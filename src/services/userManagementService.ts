@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import prisma from '../utils/prisma.js';
+import { auth } from '../lib/auth.js';
 import { sendPasswordResetEmail, sendStudentAdmissionEmail } from './emailService.js';
 
 const SALT_ROUNDS = Number.parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
@@ -39,6 +40,135 @@ function generateTempPassword(): string {
 // Service
 // ---------------------------------------------------------------------------
 export class UserManagementService {
+  // -------------------------------------------------------------------------
+  // Admin-created user — creates business User + BetterAuth AuthUser/Account
+  // -------------------------------------------------------------------------
+  async createUser(
+    data: {
+      email: string;
+      name: string;
+      password: string;
+      role?: string;
+    },
+    adminId: number,
+  ) {
+    const { email, name, password, role = 'guest' } = data;
+
+    // Validate role
+    if (!VALID_ROLES.includes(role as UserRole)) {
+      const err: any = new Error(
+        `Invalid role. Must be one of: ${VALID_ROLES.join(', ')}`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Validate password
+    if (!password || password.length < 8) {
+      const err: any = new Error(
+        'Password is required and must be at least 8 characters',
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Check for duplicate email
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      const err: any = new Error('A user with this email already exists');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const existingAuth = await prisma.authUser.findUnique({ where: { email } });
+    if (existingAuth) {
+      const err: any = new Error('A user with this email already exists');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    // Hash the admin-provided password
+    const ctx = await auth.$context;
+    const betterAuthPassword = await ctx.password.hash(password);
+    const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Create the business user
+      const user = await tx.user.create({
+        data: {
+          email,
+          password: hashedPassword,
+          role,
+          recordStatus: 'active',
+          createdBy: adminId,
+          updatedBy: adminId,
+        },
+      });
+
+      // 2. Create the BetterAuth user
+      const authUserId = crypto.randomUUID();
+      await tx.authUser.create({
+        data: {
+          id: authUserId,
+          name,
+          email,
+          emailVerified: true,
+          role,
+          createdAt: new Date(),
+        },
+      });
+
+      // 3. Create a credential account for BetterAuth
+      await tx.authAccount.create({
+        data: {
+          id: crypto.randomUUID(),
+          userId: authUserId,
+          accountId: authUserId,
+          providerId: 'credential',
+          password: betterAuthPassword,
+          createdAt: new Date(),
+        },
+      });
+
+      // 4. Auto-create Student record if role is 'student'
+      if (role === 'student') {
+        const now = new Date();
+        await tx.student.create({
+          data: {
+            createdBy: user.id,
+            updatedBy: adminId,
+            recordStatus: 'active',
+            studentDate: Number(
+              now.getFullYear().toString() +
+                String(now.getMonth() + 1).padStart(2, '0'),
+            ),
+            studentDataId: user.id.toString(),
+            userId: user.id,
+          },
+        });
+      }
+
+      return {
+        id: user.id,
+        email: user.email,
+        name,
+        role: user.role,
+        recordStatus: user.recordStatus,
+        createdAt: user.createdAt,
+      };
+    });
+
+    // Send welcome email with the password (fire-and-forget)
+    sendPasswordResetEmail(email, name, password).catch((err) => {
+      console.error(
+        '[UserManagementService] Welcome email failed:',
+        err,
+      );
+    });
+
+    return result;
+  }
+
   // -------------------------------------------------------------------------
   // List users — paginated + filterable
   // -------------------------------------------------------------------------
@@ -254,27 +384,49 @@ export class UserManagementService {
       throw err;
     }
 
-    // Prevent demoting other admins (safety guard)
-    if (user.role === 'admin' && role !== 'admin') {
+    // Prevent demoting yourself (safety guard against self-lockout)
+    if (user.role === 'admin' && role !== 'admin' && userId === adminId) {
       const err: any = new Error(
-        'Cannot demote an admin account. Adjust directly in the database if intentional.',
+        'You cannot demote your own admin account.',
       );
       err.statusCode = 403;
       throw err;
     }
 
-    await prisma.$transaction([
+    await prisma.$transaction(async (tx) => {
       // business user
-      prisma.user.update({
+      await tx.user.update({
         where: { id: userId },
         data: { role, updatedBy: adminId },
-      }),
+      });
       // BetterAuth sidecar — sync role
-      prisma.authUser.updateMany({
+      await tx.authUser.updateMany({
         where: { email: user.email },
         data: { role },
-      }),
-    ]);
+      });
+
+      // Auto-create Student record when promoting to 'student'
+      // so that downstream lookups (KRS, courses, assignments, etc.) can find it.
+      if (role === 'student') {
+        const existingStudent = await tx.student.findFirst({
+          where: { createdBy: userId, recordStatus: 'active' },
+        });
+
+        if (!existingStudent) {
+          const now = new Date();
+          await tx.student.create({
+            data: {
+              createdBy: userId,
+              updatedBy: adminId,
+              recordStatus: 'active',
+              studentDate: Number(now.getFullYear().toString() + String(now.getMonth() + 1).padStart(2, '0')),
+              studentDataId: userId.toString(),
+              userId: userId,
+            },
+          });
+        }
+      }
+    });
 
     // Send admission email when a guest is promoted to student
     if (user.role === 'guest' && role === 'student') {
@@ -326,6 +478,8 @@ export class UserManagementService {
     }
 
     const tempPassword = generateTempPassword();
+    const ctx = await auth.$context;
+    const betterAuthPassword = await ctx.password.hash(tempPassword);
     const hashedPassword = await bcrypt.hash(tempPassword, SALT_ROUNDS);
 
     // Find and update the BetterAuth credential account
@@ -346,7 +500,12 @@ export class UserManagementService {
 
     await prisma.authAccount.update({
       where: { id: authAccount.id },
-      data: { password: hashedPassword, updatedAt: new Date() },
+      data: { password: betterAuthPassword, updatedAt: new Date() },
+    });
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: hashedPassword },
     });
 
     // Derive display name from lecturer profile or email

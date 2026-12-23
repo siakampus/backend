@@ -99,6 +99,11 @@ export const swaggerSpec = {
       description:
         'Faculty and Major management: public dropdown endpoints (no auth) and admin CRUD for faculties and majors. Majors are connected to Class, Lecturer, and Course.',
     },
+    {
+      name: 'KRS',
+      description:
+        'Kartu Rencana Studi (KRS): view and manage the student course plan for the active academic term',
+    },
   ],
   paths: {
     // ── System ─────────────────────────────────────────────────────────────
@@ -935,6 +940,76 @@ export const swaggerSpec = {
           401: { description: 'Unauthorized' },
         },
       },
+      post: {
+        summary: 'Create a new user account (admin)',
+        description: 'Admin creates a new user account with a password set by the admin. A welcome email with the credentials is sent to the user. If the role is set to "student", a Student record is automatically created.',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  email: {
+                    type: 'string',
+                    format: 'email',
+                    description: 'Email address for the new user',
+                  },
+                  name: {
+                    type: 'string',
+                    description: 'Display name for the new user',
+                  },
+                  password: {
+                    type: 'string',
+                    minLength: 8,
+                    description: 'Password for the new user (minimum 8 characters)',
+                  },
+                  role: {
+                    type: 'string',
+                    enum: ['guest', 'calon_mahasiswa', 'student', 'assistant_lecturer', 'lecturer', 'admin'],
+                    default: 'guest',
+                    description: 'Role to assign (defaults to guest)',
+                  },
+                },
+                required: ['email', 'name', 'password'],
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'User created successfully',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    success: { type: 'boolean', example: true },
+                    message: { type: 'string', example: 'User created successfully' },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'integer' },
+                        email: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                        recordStatus: { type: 'string' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          400: { description: 'Missing required fields (email, name, or password) or invalid role' },
+          401: { description: 'Unauthorized' },
+          403: { description: 'Forbidden — admin role required' },
+          409: { description: 'A user with this email already exists' },
+        },
+      },
     },
     '/admin/users/{id}': {
       get: {
@@ -946,6 +1021,21 @@ export const swaggerSpec = {
         ],
         responses: {
           200: { description: 'User details' },
+          404: { description: 'User not found' },
+        },
+      },
+      delete: {
+        summary: 'Delete a user account',
+        description: 'Permanently deletes a non-admin user. Reassigns audit FK references (createdBy/updatedBy) to the requesting admin before deletion. Admins cannot delete other admins or themselves.',
+        tags: ['Admin – User Management'],
+        security: [{ BearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+        ],
+        responses: {
+          200: { description: 'User deleted successfully' },
+          400: { description: 'Invalid user ID' },
+          403: { description: 'Cannot delete an admin account or your own account' },
           404: { description: 'User not found' },
         },
       },
@@ -2276,6 +2366,54 @@ export const swaggerSpec = {
         responses: {
           200: { description: 'Major deleted' },
           404: { description: 'Major not found' },
+        },
+      },
+    },
+
+    // ── KRS ──────────────────────────────────────────────────────────────
+    '/krs/my-krs': {
+      get: {
+        summary: 'Get my KRS (student)',
+        description:
+          'Returns the authenticated student\'s KRS for the active academic term, including all KRS items with course details.',
+        tags: ['KRS'],
+        security: [{ BearerAuth: [] }],
+        responses: {
+          200: { description: 'KRS data (may be empty if no KRS exists yet)' },
+          404: { description: 'Student record not found' },
+        },
+      },
+    },
+    '/krs/enroll': {
+      post: {
+        summary: 'Enroll a course into KRS (student)',
+        description:
+          'Adds a course to the student\'s KRS for the active term. Auto-creates the KRS in draft status if none exists. Blocked when KRS is already APPROVED.',
+        tags: ['KRS'],
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['courseId'],
+                properties: {
+                  courseId: {
+                    type: 'integer',
+                    description: 'ID of the course to add',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Course added to KRS' },
+          400: { description: 'Invalid or missing courseId' },
+          403: { description: 'Student not enrolled in the course\'s class' },
+          404: { description: 'No active term or course not found' },
+          409: { description: 'Course already in KRS or KRS is approved' },
         },
       },
     },

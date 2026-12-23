@@ -135,8 +135,54 @@ const deleteUser = asyncHandler(async (req: any, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /admin/users
+// Create a new user (admin-driven). The admin provides the password for the
+// new user account.
+// Body: { "email": string, "name": string, "password": string, "role"?: string }
+// ---------------------------------------------------------------------------
+const createUser = asyncHandler(async (req: any, res: Response) => {
+  const { email, name, password, role } = req.body;
+
+  if (!email || typeof email !== 'string') {
+    return res
+      .status(400)
+      .json({ success: false, message: 'email is required' });
+  }
+
+  if (!name || typeof name !== 'string') {
+    return res
+      .status(400)
+      .json({ success: false, message: 'name is required' });
+  }
+
+  if (!password || typeof password !== 'string') {
+    return res
+      .status(400)
+      .json({ success: false, message: 'password is required' });
+  }
+
+  if (password.length < 8) {
+    return res
+      .status(400)
+      .json({ success: false, message: 'password must be at least 8 characters' });
+  }
+
+  const result = await userManagementService.createUser(
+    { email: email.trim().toLowerCase(), name: name.trim(), password, role },
+    req.user.id,
+  );
+
+  return res.status(201).json({
+    success: true,
+    message: 'User created successfully',
+    data: result,
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Route bindings — all require admin
 // ---------------------------------------------------------------------------
+router.post('/', authenticateJWT, requireAdmin, createUser);
 router.get('/', authenticateJWT, requireAdmin, getUsers);
 router.get('/:id', authenticateJWT, requireAdmin, getUserById);
 router.patch('/:id/role', authenticateJWT, requireAdmin, updateUserRole);

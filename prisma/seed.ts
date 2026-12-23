@@ -990,6 +990,7 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
     studentClass = await prisma.class.create({
       data: {
         name: className,
+        semester: 1,
         createdBy: adminUser.id,
         updatedBy: adminUser.id,
         recordStatus: "active",
@@ -1074,7 +1075,7 @@ async function seedAcademicData(adminUser: any, studentUser: any, lecturerUser: 
   // Points at a real .pptx file already present under uploads/courses/Materials
   // so the AI summarizer can actually parse and summarize the document.
   const materialTitle = "Materi 4: Inheritance (Pewarisan)";
-  const materialFileUrl = "/uploads/courses/Materials/4. Inheritance.pptx";
+  const materialFileUrl = "/uploads/courses/Materials/4.Inheritance.pptx";
   let material = await prisma.courseMaterial.findFirst({
     where: { courseId: course.id },
   });

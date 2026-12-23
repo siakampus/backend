@@ -43,6 +43,8 @@ const getBillStatus = asyncHandler(async (req: any, res: Response) => {
   const billStatus = bill.status;
   const paymentStatus = payment ? 'paid' : 'unpaid';
 
+  const isVerified = billStatus === PaymentStatus.VERIFIED || billStatus === 'PAID';
+
   return res.status(200).json({
     success: true,
     data: {
@@ -50,8 +52,12 @@ const getBillStatus = asyncHandler(async (req: any, res: Response) => {
       billId: bill.id,
       billName: bill.name,
       billStatus, // PENDING_VERIFICATION | VERIFIED | REJECTED
-      paymentStatus, // 'paid' | 'unpaid'
-      isVerified: billStatus === PaymentStatus.VERIFIED,
+      paymentStatus: isVerified ? 'paid' : payment ? 'paid' : 'unpaid',
+      isVerified,
+      amount: 500000,
+      paymentDate: payment?.paymentDate || payment?.createdAt || null,
+      createdAt: bill.createdAt,
+      updatedAt: bill.updatedAt,
     },
   });
 });

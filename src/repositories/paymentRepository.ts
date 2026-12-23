@@ -9,6 +9,7 @@ interface Bill {
     id: number;
     createdAt: Date;
     paymentDate: Date;
+    paymentProofFilePath: string;
     paymentProofFileId: number | null;
   }>;
 }
@@ -139,6 +140,19 @@ class PaymentRepository {
               select: {
                 id: true,
                 email: true,
+                role: true,
+                registrationData: {
+                  select: {
+                    fullName: true,
+                    tuitionFee: true,
+                  },
+                },
+                students: {
+                  select: {
+                    id: true,
+                    studentDataId: true,
+                  },
+                },
               },
             },
           },
@@ -158,6 +172,19 @@ class PaymentRepository {
               select: {
                 id: true,
                 email: true,
+                role: true,
+                registrationData: {
+                  select: {
+                    fullName: true,
+                    tuitionFee: true,
+                  },
+                },
+                students: {
+                  select: {
+                    id: true,
+                    studentDataId: true,
+                  },
+                },
               },
             },
           },

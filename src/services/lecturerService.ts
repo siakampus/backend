@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import prisma from '../utils/prisma.js';
+import { auth } from '../lib/auth.js';
 import {
   sendLecturerWelcomeEmail,
 } from './emailService.js';
@@ -17,7 +18,7 @@ export interface CreateLecturerData {
   nik: string;
   phoneNumber: string;
   faculty: string;
-  course: string;
+  course?: string;
   academics: string;
   /** Optional override — if omitted, a random temp password is generated */
   tempPassword?: string;
@@ -65,6 +66,8 @@ export class LecturerService {
   // -------------------------------------------------------------------------
   async createLecturer(data: CreateLecturerData, adminId: number) {
     const tempPassword = data.tempPassword ?? generateTempPassword();
+    const ctx = await auth.$context;
+    const betterAuthPassword = await ctx.password.hash(tempPassword);
     const hashedPassword = await bcrypt.hash(tempPassword, SALT_ROUNDS);
     const authUserId = randomUUID();
     const authAccountId = randomUUID();
@@ -122,7 +125,7 @@ export class LecturerService {
           userId: authUserId,
           accountId: data.email,
           providerId: 'credential',
-          password: hashedPassword,
+          password: betterAuthPassword,
           createdAt: now,
           updatedAt: now,
         },
@@ -136,7 +139,7 @@ export class LecturerService {
           fullName: data.fullName,
           phoneNumber: data.phoneNumber,
           faculty: data.faculty,
-          course: data.course,
+          course: data.course || '',
           academics: data.academics,
           status: 'active',
           userId: user.id,

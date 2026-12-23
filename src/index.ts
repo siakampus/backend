@@ -16,6 +16,7 @@
  * Swagger spec lives in:     src/swagger/spec.ts
  */
 import dotenv from 'dotenv';
+import path from 'path';
 import { createRequire } from 'module';
 import swaggerUi from 'swagger-ui-express';
 import { PrismaClient } from '../generated/prisma/index.js';
@@ -49,7 +50,10 @@ app.all('/api/auth/{*any}', toNodeHandler(auth as any));
 // ── Core middleware ───────────────────────────────────────────────────────────
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static('uploads'));
+const uploadsDir = path.resolve(process.cwd(), 'uploads');
+app.use('/uploads', express.static(uploadsDir), (_req: any, res: any) => {
+  res.status(404).json({ error: 'File not found', path: _req.originalUrl });
+});
 
 // ── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (_req: any, res: any) => {

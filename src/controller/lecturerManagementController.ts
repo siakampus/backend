@@ -20,6 +20,7 @@ const createLecturer = asyncHandler(async (req: any, res: Response) => {
     faculty,
     course,
     academics,
+    password,
     tempPassword,
   } = req.body;
 
@@ -30,7 +31,6 @@ const createLecturer = asyncHandler(async (req: any, res: Response) => {
     'nik',
     'phoneNumber',
     'faculty',
-    'course',
     'academics',
   ].filter((f) => !req.body[f]);
   if (missing.length) {
@@ -50,7 +50,7 @@ const createLecturer = asyncHandler(async (req: any, res: Response) => {
       faculty,
       course,
       academics,
-      tempPassword,
+      tempPassword: password || tempPassword,
     },
     req.user.id,
   );

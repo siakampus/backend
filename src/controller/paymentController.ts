@@ -54,7 +54,7 @@ const uploadPaymentProof = asyncHandler(async (req: any, res: Response) => {
 
   const fileMetadata = {
     path: file.path,
-    id: Math.random(),
+    id: Date.now(),
   };
 
   const result = await paymentService.uploadPaymentProof(

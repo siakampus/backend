@@ -112,6 +112,13 @@ export class MaterialService {
     const fileChanged =
       data.fileUrl !== undefined && data.fileUrl !== material.fileUrl;
 
+    // Clear per-user cached summaries for this material when the file changes.
+    if (fileChanged) {
+      await prisma.materialSummary.deleteMany({
+        where: { materialId },
+      });
+    }
+
     const updated = await prisma.courseMaterial.update({
       where: { id: materialId },
       data: {

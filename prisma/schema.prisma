@@ -219,6 +219,7 @@ model ClassStudent {
 model Class {
   id             Int              @id @default(autoincrement())
   name           String
+  semester       Int?
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
   createdBy      Int              @map("created_by")
@@ -236,24 +237,40 @@ model Class {
 }
 
 model CourseMaterial {
-  id                    Int       @id @default(autoincrement())
+  id                    Int                @id @default(autoincrement())
   title                 String
   description           String?
-  fileUrl               String?   @map("file_url")
-  courseId              Int       @map("course_id")
-  createdAt             DateTime  @default(now()) @map("created_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
-  createdBy             Int       @map("created_by")
-  updatedBy             Int       @map("updated_by")
-  recordStatus          String    @map("record_status")
-  aiSummary             String?   @map("ai_summary")
-  aiSummarySourceUrl    String?   @map("ai_summary_source_url")
-  aiSummaryGeneratedAt  DateTime? @map("ai_summary_generated_at")
-  course                Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  creator               User      @relation("course_materials_created_byTousers", fields: [createdBy], references: [id])
-  updater               User      @relation("course_materials_updated_byTousers", fields: [updatedBy], references: [id])
+  fileUrl               String?            @map("file_url")
+  courseId              Int                @map("course_id")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+  createdBy             Int                @map("created_by")
+  updatedBy             Int                @map("updated_by")
+  recordStatus          String             @map("record_status")
+  aiSummary             String?            @map("ai_summary")
+  aiSummarySourceUrl    String?            @map("ai_summary_source_url")
+  aiSummaryGeneratedAt  DateTime?          @map("ai_summary_generated_at")
+  course                Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator               User               @relation("course_materials_created_byTousers", fields: [createdBy], references: [id])
+  updater               User               @relation("course_materials_updated_byTousers", fields: [updatedBy], references: [id])
+  summaries             MaterialSummary[]
 
   @@map("course_materials")
+}
+
+model MaterialSummary {
+  id          Int            @id @default(autoincrement())
+  userId      Int            @map("user_id")
+  materialId  Int            @map("material_id")
+  summary     String
+  sourceUrl   String         @map("source_url")
+  generatedAt DateTime       @default(now()) @map("generated_at")
+  expiresAt   DateTime       @map("expires_at")
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  material    CourseMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, materialId])
+  @@map("material_summaries")
 }
 
 model Course {
@@ -384,11 +401,13 @@ model Lecturer {
   createdBy      Int             @map("created_by")
   updatedBy      Int             @map("updated_by")
   recordStatus   String          @map("record_status")
-  course         String
+  course         String?
   academics      String
   majorId        Int?            @map("major_id")
   classLecturers ClassLecturer[]
   grades         Grade[]
+  thesisSupervisors  ThesisSupervisor[]
+  thesisExaminers    ThesisExaminer[]
   creator        User            @relation("lecturers_created_byTousers", fields: [createdBy], references: [id])
   major          Major?          @relation(fields: [majorId], references: [id])
   updater        User            @relation("lecturers_updated_byTousers", fields: [updatedBy], references: [id])
@@ -636,6 +655,7 @@ model Student {
   classStudents         ClassStudent[]
   grades                Grade[]
   krs                   Krs[]
+  theses                Thesis[]
   creator               User                   @relation("students_created_byTousers", fields: [createdBy], references: [id])
   major                 Major?                 @relation(fields: [majorId], references: [id])
   updater               User                   @relation("students_updated_byTousers", fields: [updatedBy], references: [id])
@@ -704,10 +724,151 @@ model User {
   studentsUpdated                     Student[]               @relation("students_updated_byTousers")
   students                            Student[]               @relation("students_user_idTousers")
   userAdmissionHistories              UserAdmissionHistory[]
+  materialSummaries                   MaterialSummary[]
+  thesisCreated                       Thesis[]              @relation("thesis_created_byTousers")
+  thesisUpdated                       Thesis[]              @relation("thesis_updated_byTousers")
+  guidanceLogsCreated                 GuidanceLog[]         @relation("guidance_logs_created_byTousers")
+  guidanceLogsUpdated                 GuidanceLog[]         @relation("guidance_logs_updated_byTousers")
+  examRequestsCreated                 ThesisExamRequest[]   @relation("exam_requests_created_byTousers")
+  examRequestsUpdated                 ThesisExamRequest[]   @relation("exam_requests_updated_byTousers")
+  examInfoCreated                     ThesisExamInfo[]      @relation("exam_info_created_byTousers")
+  examInfoUpdated                     ThesisExamInfo[]      @relation("exam_info_updated_byTousers")
   creator                             User?                   @relation("users_created_byTousers", fields: [createdBy], references: [id])
   createdUsers                        User[]                  @relation("users_created_byTousers")
   updater                             User?                   @relation("users_updated_byTousers", fields: [updatedBy], references: [id])
   updatedUsers                        User[]                  @relation("users_updated_byTousers")
 
   @@map("users")
+}
+
+// ── Tugas Akhir (Thesis / Final Project) ──────────────────────
+
+model Thesis {
+  id              Int               @id @default(autoincrement())
+  studentId       Int               @map("student_id")
+  title           String
+  topic           String?
+  abstract        String?
+  notes           String?
+  status          String            @default("DRAFT")
+  proposalFileUrl String?           @map("proposal_file_url")
+  submittedAt     DateTime?         @map("submitted_at")
+  approvedAt      DateTime?         @map("approved_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  createdBy       Int               @map("created_by")
+  updatedBy       Int               @map("updated_by")
+  recordStatus    String            @map("record_status")
+
+  student         Student           @relation(fields: [studentId], references: [id])
+  creator         User              @relation("thesis_created_byTousers", fields: [createdBy], references: [id])
+  updater         User              @relation("thesis_updated_byTousers", fields: [updatedBy], references: [id])
+  supervisors     ThesisSupervisor[]
+  guidanceLogs    GuidanceLog[]
+  examRequest     ThesisExamRequest?
+
+  @@index([studentId])
+  @@map("theses")
+}
+
+model ThesisSupervisor {
+  id           Int           @id @default(autoincrement())
+  thesisId     Int           @map("thesis_id")
+  lecturerId   Int           @map("lecturer_id")
+  role         String
+  assignedAt   DateTime      @default(now()) @map("assigned_at")
+  status       String        @default("ACTIVE")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  thesis       Thesis        @relation(fields: [thesisId], references: [id], onDelete: Cascade)
+  lecturer     Lecturer      @relation(fields: [lecturerId], references: [id])
+  guidanceLogs GuidanceLog[]
+
+  @@map("thesis_supervisors")
+}
+
+model GuidanceLog {
+  id            Int              @id @default(autoincrement())
+  thesisId      Int              @map("thesis_id")
+  supervisorId  Int              @map("supervisor_id")
+  date          DateTime
+  topic         String
+  notes         String
+  studentNotes  String?          @map("student_notes")
+  progress      String?
+  fileUrl       String?          @map("file_url")
+  status        String           @default("DRAFT")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+  createdBy     Int              @map("created_by")
+  updatedBy     Int              @map("updated_by")
+  recordStatus  String           @map("record_status")
+
+  thesis        Thesis           @relation(fields: [thesisId], references: [id], onDelete: Cascade)
+  supervisor    ThesisSupervisor @relation(fields: [supervisorId], references: [id])
+  creator       User             @relation("guidance_logs_created_byTousers", fields: [createdBy], references: [id])
+  updater       User             @relation("guidance_logs_updated_byTousers", fields: [updatedBy], references: [id])
+
+  @@map("guidance_logs")
+}
+
+model ThesisExamRequest {
+  id               Int                @id @default(autoincrement())
+  thesisId         Int                @unique @map("thesis_id")
+  requestDate      DateTime           @default(now()) @map("request_date")
+  status           String             @default("PENDING")
+  notes            String?
+  rejectionReason  String?            @map("rejection_reason")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  createdBy        Int                @map("created_by")
+  updatedBy        Int                @map("updated_by")
+  recordStatus     String             @map("record_status")
+
+  thesis           Thesis             @relation(fields: [thesisId], references: [id], onDelete: Cascade)
+  creator          User               @relation("exam_requests_created_byTousers", fields: [createdBy], references: [id])
+  updater          User               @relation("exam_requests_updated_byTousers", fields: [updatedBy], references: [id])
+  examInfo         ThesisExamInfo?
+
+  @@map("thesis_exam_requests")
+}
+
+model ThesisExamInfo {
+  id               Int               @id @default(autoincrement())
+  examRequestId    Int               @unique @map("exam_request_id")
+  examDate         DateTime          @map("exam_date")
+  examTime         String            @map("exam_time")
+  room             String?
+  result           String?
+  grade            String?
+  score            Float?
+  revisionNotes    String?           @map("revision_notes")
+  revisionDeadline DateTime?         @map("revision_deadline")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  createdBy        Int               @map("created_by")
+  updatedBy        Int               @map("updated_by")
+  recordStatus     String            @map("record_status")
+
+  examRequest      ThesisExamRequest @relation(fields: [examRequestId], references: [id], onDelete: Cascade)
+  creator          User              @relation("exam_info_created_byTousers", fields: [createdBy], references: [id])
+  updater          User              @relation("exam_info_updated_byTousers", fields: [updatedBy], references: [id])
+  examiners        ThesisExaminer[]
+
+  @@map("thesis_exam_info")
+}
+
+model ThesisExaminer {
+  id           Int            @id @default(autoincrement())
+  examInfoId   Int            @map("exam_info_id")
+  lecturerId   Int            @map("lecturer_id")
+  role         String
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  examInfo     ThesisExamInfo @relation(fields: [examInfoId], references: [id], onDelete: Cascade)
+  lecturer     Lecturer       @relation(fields: [lecturerId], references: [id])
+
+  @@unique([examInfoId, role])
+  @@map("thesis_examiners")
 }

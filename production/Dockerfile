@@ -67,11 +67,12 @@ COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY production/docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
 
-# Create uploads directory
-RUN mkdir -p /app/uploads && chown -R appuser:appuser /app
+# Create uploads directory and set permissions
+RUN mkdir -p /app/uploads && chown -R appuser:appuser /app/uploads /app/dist /app/src /app/prisma
 
 # Copy Cloudflare tunnel config and credentials (path must match config.yml credentials-file)
-RUN mkdir -p /home/node/.cloudflared && chown -R appuser:appuser /home/node/.cloudflared
+RUN mkdir -p /home/appuser/.cloudflared /home/node/.cloudflared && chown -R appuser:appuser /home/appuser/.cloudflared /home/node/.cloudflared
+COPY --chown=appuser:appuser .cloudflared/ /home/appuser/.cloudflared/
 COPY --chown=appuser:appuser .cloudflared/ /home/node/.cloudflared/
 
 # Switch to non-root user

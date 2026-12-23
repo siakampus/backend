@@ -192,7 +192,7 @@ async function main() {
     { name: 'PDF - Layered Architecture', file: 'Layered_architecture_revisited__Comparison_of_research_and_practice-1784909712116-772749812.pdf' },
     { name: 'PDF - Software Engineering Methods', file: 'Software_Engineering_Methodologies_A_Rev-1784880273500.pdf' },
     { name: 'PDF - General File', file: 'file-1784906879096-628916521.pdf' },
-    { name: 'PPTX - Inheritance', file: '4. Inheritance.pptx' },
+    { name: 'PPTX - Inheritance', file: '4.Inheritance.pptx' },
     { name: 'PPTX - Encapsulation', file: '3. Encapsulation.pptx' },
     { name: 'PPTX - Polymorphism', file: '5. Polymorphism.pptx' },
   ];

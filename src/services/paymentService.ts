@@ -92,6 +92,21 @@ class PaymentService {
 
     const latestPayment = bill.payments[0] || null;
 
+    // Build a browser-accessible URL from the stored file path.
+    // paymentProofFilePath is an absolute or relative disk path like
+    // "uploads/payments/file-123456.jpg" or "D:\...\uploads\payments\file.jpg".
+    // We normalise it to a relative URL such as "/uploads/payments/file-123456.jpg".
+    let fileUrl: string | null = null;
+    if (latestPayment?.paymentProofFilePath) {
+      const raw = (latestPayment as any).paymentProofFilePath as string;
+      const uploadsIdx = raw.replace(/\\/g, '/').indexOf('uploads/');
+      const relativePath = uploadsIdx !== -1
+        ? '/' + raw.replace(/\\/g, '/').substring(uploadsIdx)
+        : '/' + raw.replace(/\\/g, '/');
+      const baseUrl = process.env.PUBLIC_URL || process.env.BASE_URL || '';
+      fileUrl = baseUrl + relativePath;
+    }
+
     return {
       billName: bill.name,
       status: bill.status,
@@ -99,9 +114,7 @@ class PaymentService {
         ? {
             id: latestPayment.id,
             paymentDate: latestPayment.paymentDate,
-            fileUrl: latestPayment.paymentProofFileId
-              ? latestPayment.paymentProofFileId
-              : null,
+            fileUrl,
           }
         : null,
     };

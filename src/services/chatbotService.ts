@@ -7,6 +7,8 @@ import knowledgeBaseService from './knowledgeBaseService.js';
 
 export type ChatTopic = 'CUSTOMER_SERVICE' | 'SCHEDULING' | 'COURSE_SUMMARY';
 
+const SUMMARY_TTL_HOURS = parseInt(process.env.SUMMARY_TTL_HOURS || '24', 10);
+
 export class ChatbotService {
   /**
    * Create a new chat session for a user.
@@ -602,7 +604,10 @@ Konteks: ${context?.message || 'No course context'}`;
 
     // 1. Ollama Provider
     if (provider === 'ollama') {
-      const url = apiUrl.endsWith('/api/chat') ? apiUrl : `${apiUrl.replace(/\/$/, '')}/api/chat`;
+      const getChatUrl = (base: string) =>
+        base.endsWith('/api/chat') ? base : `${base.replace(/\/$/, '')}/api/chat`;
+
+      const url = getChatUrl(apiUrl);
 
       const messages = [
         { role: 'system', content: systemInstruction },
@@ -613,12 +618,36 @@ Konteks: ${context?.message || 'No course context'}`;
         { role: 'user', content: userMessage },
       ];
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: false }),
-        signal: AbortSignal.timeout(120_000), // 2 min — model may need cold-load time
-      });
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages, stream: false }),
+          signal: AbortSignal.timeout(120_000), // 2 min — model may need cold-load time
+        });
+      } catch (err: any) {
+        // If connecting to localhost failed (e.g. running inside Docker), retry with host.docker.internal
+        if (url.includes('localhost') || url.includes('127.0.0.1')) {
+          const fallbackBase = apiUrl
+            .replace('localhost', 'host.docker.internal')
+            .replace('127.0.0.1', 'host.docker.internal');
+          const fallbackUrl = getChatUrl(fallbackBase);
+          console.log(`[Chatbot] Ollama on localhost failed, retrying via host gateway: ${fallbackUrl}`);
+          try {
+            response = await fetch(fallbackUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model, messages, stream: false }),
+              signal: AbortSignal.timeout(120_000),
+            });
+          } catch {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
 
       if (!response.ok) {
         throw new Error(`Ollama response error: ${response.statusText}`);
@@ -854,10 +883,37 @@ Jika perlu memperbarui informasi pendaftaran, silakan periksa formulir di dashbo
   }
 
   /**
+   * Delete cached summaries from the per-user material_summaries table.
+   *
+   * - With `materialId`: removes summaries for that specific material
+   *   (optionally scoped to a single user via `userId`).
+   * - Without `materialId`: removes all summaries belonging to the user.
+   */
+  async clearMaterialSummaries(
+    opts: { userId?: number; materialId?: number } = {},
+  ): Promise<number> {
+    const where: any = {};
+    if (opts.userId) where.userId = opts.userId;
+    if (opts.materialId) where.materialId = opts.materialId;
+
+    // Safety: at least one filter must be set.
+    if (Object.keys(where).length === 0) return 0;
+
+    const result = await prisma.materialSummary.deleteMany({ where });
+    return result.count;
+  }
+
+  /**
    * Summarize a course material document (PDF/TXT).
-   * Reads the document, extracts text, and sends it to LLM for summarization.
+   * Each user receives their own cached summary stored in `material_summaries`.
+   * Summaries expire after SUMMARY_TTL_HOURS (default 24h).
    */
   async summarizeMaterial(userId: number, materialId: number, forceRefresh = false) {
+    // 0. If the caller requested a fresh summary, delete their cached row.
+    if (forceRefresh) {
+      await this.clearMaterialSummaries({ userId, materialId });
+    }
+
     // 1. Fetch the material from database
     const material = await prisma.courseMaterial.findUnique({
       where: { id: materialId },
@@ -931,31 +987,39 @@ Jika perlu memperbarui informasi pendaftaran, silakan periksa formulir di dashbo
       throw new AppError('Access denied: you are not enrolled in this course', 403);
     }
 
-    // 2b. Cache hit — serve the stored summary and skip both the document
-    // parsing and the (expensive) LLM call. Sanitize cache before returning.
-    const cachedMaterial = material as typeof material & {
-      aiSummary: string | null;
-      aiSummarySourceUrl: string | null;
-      aiSummaryGeneratedAt: Date | null;
-    };
+    // 2b. Per-user cache lookup with TTL + source URL validation.
+    if (!forceRefresh) {
+      const cached = await prisma.materialSummary.findUnique({
+        where: { userId_materialId: { userId, materialId } },
+      });
 
-    if (
-      !forceRefresh &&
-      cachedMaterial.aiSummary &&
-      cachedMaterial.aiSummarySourceUrl === material.fileUrl
-    ) {
-      return {
-        material: {
-          id: material.id,
-          title: material.title,
-          description: material.description,
-          fileUrl: material.fileUrl,
-          course: material.course.title,
-        },
-        summary: sanitizeMarkdown(cachedMaterial.aiSummary), // Sanitasi cache
-        cached: true,
-        generatedAt: cachedMaterial.aiSummaryGeneratedAt,
-      };
+      const now = new Date();
+      if (
+        cached &&
+        cached.sourceUrl === material.fileUrl &&
+        cached.expiresAt > now
+      ) {
+        return {
+          material: {
+            id: material.id,
+            title: material.title,
+            description: material.description,
+            fileUrl: material.fileUrl,
+            course: material.course.title,
+          },
+          summary: sanitizeMarkdown(cached.summary),
+          cached: true,
+          generatedAt: cached.generatedAt,
+          expiresAt: cached.expiresAt,
+        };
+      }
+
+      // Stale or mismatched source — remove before regenerating.
+      if (cached) {
+        await prisma.materialSummary.delete({
+          where: { id: cached.id },
+        });
+      }
     }
 
     // 3. Parse the document
@@ -978,7 +1042,8 @@ Jika perlu memperbarui informasi pendaftaran, silakan periksa formulir di dashbo
     const truncatedText = documentParser.truncateText(parsedDoc.text, 15000);
 
     // 5. Construct summarization prompt
-    const systemInstruction = `Kamu adalah asisten akademik. Tugasmu hanya satu: meringkas dokumen dalam Bahasa Indonesia. WAJIB menulis dalam Bahasa Indonesia. DILARANG menulis dalam bahasa lain.`;
+    const systemInstruction = `Kamu adalah asisten akademik. Tugasmu hanya satu: meringkas dokumen dalam Bahasa Indonesia. WAJIB menulis dalam Bahasa Indonesia. DILARANG menulis dalam bahasa lain.
+Gunakan gaya penulisan yang variatif dan natural — boleh menggunakan kata dan struktur kalimat yang berbeda setiap kali diminta meringkas dokumen yang sama, asalkan makna dan informasi utama tetap akurat.`;
 
     const userPrompt = `INSTRUKSI: Tulis ringkasan singkat dalam BAHASA INDONESIA. Maksimal 5 kalimat. Tanpa judul, tanpa poin, tanpa markdown.
 
@@ -1013,19 +1078,32 @@ RINGKASAN DALAM BAHASA INDONESIA (langsung mulai kalimat pertama, tanpa awalan):
       summary = sanitizeMarkdown(preview);
     }
 
-    // 8. Persist summary ke database
+    // 8. Persist summary ke tabel per-user material_summaries
     let generatedAt: Date | null = null;
+    let expiresAt: Date | null = null;
     if (llmSucceeded && summary && summary.trim().length > 0) {
-      const updated = await prisma.courseMaterial.update({
-        where: { id: material.id },
-        data: {
-          aiSummary: summary,
-          aiSummarySourceUrl: material.fileUrl,
-          aiSummaryGeneratedAt: new Date(),
+      const now = new Date();
+      const expiry = new Date(now.getTime() + SUMMARY_TTL_HOURS * 60 * 60 * 1000);
+
+      const saved = await prisma.materialSummary.upsert({
+        where: { userId_materialId: { userId, materialId } },
+        create: {
+          userId,
+          materialId,
+          summary,
+          sourceUrl: material.fileUrl,
+          generatedAt: now,
+          expiresAt: expiry,
         },
-        select: { aiSummaryGeneratedAt: true },
+        update: {
+          summary,
+          sourceUrl: material.fileUrl,
+          generatedAt: now,
+          expiresAt: expiry,
+        },
       });
-      generatedAt = updated.aiSummaryGeneratedAt;
+      generatedAt = saved.generatedAt;
+      expiresAt = saved.expiresAt;
     }
 
     return {
@@ -1045,6 +1123,7 @@ RINGKASAN DALAM BAHASA INDONESIA (langsung mulai kalimat pertama, tanpa awalan):
       summary,
       cached: false,
       generatedAt,
+      expiresAt,
     };
   }
 }

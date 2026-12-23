@@ -139,6 +139,68 @@ const provideFeedback = asyncHandler(async (req: any, res: Response) => {
   res.status(200).json(responseData);
 });
 
+const mapPaymentResponse = (payment: any, baseUrl: string) => {
+  const bill = payment.bill || {};
+  const user = bill.user || {};
+  const regData = user.registrationData;
+  const student = user.students?.[0];
+
+  const studentName =
+    student?.name ||
+    regData?.fullName ||
+    (user.email ? user.email.split('@')[0] : 'Pengguna');
+  const nim =
+    student?.studentDataId ||
+    (user.role === 'student' || (bill.name || '').toLowerCase().includes('ukt')
+      ? `2026${String(user.id).padStart(4, '0')}`
+      : null);
+
+  // Determine amount
+  const isUkt = (bill.name || '').toLowerCase().includes('ukt');
+  const amount = regData?.tuitionFee
+    ? Math.round(regData.tuitionFee)
+    : isUkt
+    ? 5000000
+    : 500000;
+
+  const rawStatus = (bill.status || 'PENDING_VERIFICATION').toUpperCase();
+  let uiStatus = 'pending';
+  if (rawStatus === 'VERIFIED' || rawStatus === 'PAID') {
+    uiStatus = 'confirmed';
+  } else if (rawStatus === 'REJECTED') {
+    uiStatus = 'rejected';
+  } else if (rawStatus === 'UNPAID') {
+    uiStatus = 'unpaid';
+  }
+
+  return {
+    id: payment.id,
+    billId: payment.billId,
+    billName: bill.name || 'Tagihan',
+    billStatus: bill.status || 'PENDING_VERIFICATION',
+    status: uiStatus,
+    rawStatus,
+    amount,
+    amountFormatted: `Rp ${amount.toLocaleString('id-ID')}`,
+    userId: user.id,
+    userEmail: user.email,
+    user: {
+      id: user.id,
+      email: user.email,
+      name: studentName,
+      fullName: studentName,
+      nim,
+    },
+    proofFileDownloadUrl: payment.paymentProofFileId
+      ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
+      : null,
+    paymentProofFilePath: payment.paymentProofFilePath || null,
+    paymentDate: payment.paymentDate,
+    createdAt: payment.createdAt,
+    updatedAt: payment.updatedAt,
+  };
+};
+
 const getPayments = asyncHandler(async (req: any, res: Response) => {
   const { billName, status } = req.query;
   const filters: any = {};
@@ -151,21 +213,8 @@ const getPayments = asyncHandler(async (req: any, res: Response) => {
   }
 
   const payments = await adminPaymentService.getAllPayments(filters);
-
   const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
-  const result = payments.map((payment: any) => ({
-    id: payment.id,
-    billId: payment.billId,
-    billName: payment.bill.name,
-    billStatus: payment.bill.status,
-    userId: payment.bill.user.id,
-    userEmail: payment.bill.user.email,
-    proofFileDownloadUrl: payment.paymentProofFileId
-      ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
-      : null,
-    paymentDate: payment.paymentDate,
-    createdAt: payment.createdAt,
-  }));
+  const result = payments.map((payment: any) => mapPaymentResponse(payment, baseUrl));
 
   res.status(200).json(result);
 });
@@ -180,22 +229,8 @@ const getPaymentById = asyncHandler(async (req: any, res: Response) => {
   }
 
   const payment = await adminPaymentService.getPaymentById(paymentId);
-
   const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
-  const result = {
-    id: payment.id,
-    billId: payment.billId,
-    billName: payment.bill.name,
-    billStatus: payment.bill.status,
-    userId: payment.bill.user.id,
-    userEmail: payment.bill.user.email,
-    proofFileDownloadUrl: payment.paymentProofFileId
-      ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
-      : null,
-    paymentDate: payment.paymentDate,
-    createdAt: payment.createdAt,
-    updatedAt: payment.updatedAt,
-  };
+  const result = mapPaymentResponse(payment, baseUrl);
 
   res.status(200).json(result);
 });
@@ -211,19 +246,9 @@ const confirmPayment = asyncHandler(async (req: any, res: Response) => {
 
   const adminId = (req as any).user.id;
   const payment = await adminPaymentService.confirmPayment(paymentId, adminId);
-
   const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
   const result = {
-    id: payment.id,
-    billId: payment.billId,
-    billName: payment.bill.name,
-    billStatus: payment.bill.status,
-    userId: payment.bill.user.id,
-    userEmail: payment.bill.user.email,
-    proofFileDownloadUrl: payment.paymentProofFileId
-      ? `${baseUrl}/api/files/${payment.paymentProofFileId}`
-      : null,
-    paymentDate: payment.paymentDate,
+    ...mapPaymentResponse(payment, baseUrl),
     message: 'Payment confirmed successfully',
   };
 
@@ -255,6 +280,56 @@ const markBillAsPaidForTesting = asyncHandler(async (req: any, res: Response) =>
   });
 });
 
+const getEligibleBills = asyncHandler(async (_req: any, res: Response) => {
+  const result = await adminPaymentService.getEligibleBills();
+  res.status(200).json({ success: true, data: result });
+});
+
+const searchStudents = asyncHandler(async (req: any, res: Response) => {
+  const q = String(req.query.q || '');
+  const result = await adminPaymentService.searchStudents(q);
+  res.status(200).json({ success: true, data: result });
+});
+
+const recordManualPayment = asyncHandler(async (req: any, res: Response) => {
+  const { billId, amount, paymentMethod, paymentDate, referenceNote, paymentProofFileId } = req.body;
+
+  if (!billId) {
+    return res.status(400).json({ success: false, message: 'ID Tagihan (billId) wajib diisi.' });
+  }
+
+  const adminId = (req as any).user.id;
+  const result = await adminPaymentService.recordManualPayment({
+    billId: Number(billId),
+    amount: amount ? Number(amount) : undefined,
+    paymentMethod: paymentMethod || 'CASH',
+    paymentDate,
+    referenceNote,
+    paymentProofFileId,
+    adminId,
+  });
+
+  return res.status(200).json(result);
+});
+
+const createHeregistrasiBill = asyncHandler(async (req: any, res: Response) => {
+  const { userId, termName, amount } = req.body;
+
+  if (!userId) {
+    return res.status(400).json({ success: false, message: 'User ID mahasiswa wajib diisi.' });
+  }
+
+  const adminId = (req as any).user.id;
+  const result = await adminPaymentService.createHeregistrasiBill({
+    userId: Number(userId),
+    termName,
+    amount: amount ? Number(amount) : undefined,
+    adminId,
+  });
+
+  return res.status(200).json(result);
+});
+
 router.patch(
   '/registration/:id/feedback',
   authenticateJWT,
@@ -263,6 +338,10 @@ router.patch(
 );
 
 router.get('/payments', authenticateJWT, requireAdmin, getPayments);
+router.get('/payments/eligible-bills', authenticateJWT, requireAdmin, getEligibleBills);
+router.get('/payments/students-search', authenticateJWT, requireAdmin, searchStudents);
+router.post('/payments/manual', authenticateJWT, requireAdmin, recordManualPayment);
+router.post('/bills/heregistrasi', authenticateJWT, requireAdmin, createHeregistrasiBill);
 
 router.get(
   '/payments/:paymentId',

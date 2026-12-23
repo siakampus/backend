@@ -2,6 +2,7 @@ import express, { Response, Router } from 'express';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { authenticateJWT, requireRole } from '../middleware/auth.js';
 import prisma from '../utils/prisma.js';
+import krsService from '../services/krsService.js';
 
 const router: Router = express.Router();
 
@@ -94,12 +95,59 @@ const getMyKrs = asyncHandler(async (req: any, res: Response) => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// POST /krs/enroll
+// Add a course to the authenticated student's KRS for the active term.
+// Body: { courseId: number }
+// ---------------------------------------------------------------------------
+const enroll = asyncHandler(async (req: any, res: Response) => {
+  const { courseId } = req.body;
+
+  if (!courseId || typeof courseId !== 'number') {
+    return res.status(400).json({
+      success: false,
+      message: 'courseId (number) is required',
+    });
+  }
+
+  // Resolve business user → student record
+  const student = await prisma.student.findFirst({
+    where: {
+      creator: { id: req.user.id },
+      recordStatus: 'active',
+    },
+    select: { id: true },
+  });
+
+  if (!student) {
+    return res.status(404).json({
+      success: false,
+      message: 'Student record not found for this user',
+    });
+  }
+
+  const result = await krsService.enrollCourse(student.id, courseId);
+
+  return res.status(201).json({
+    success: true,
+    message: 'Course added to KRS',
+    data: result,
+  });
+});
+
 // Route bindings
 router.get(
   '/my-krs',
   authenticateJWT,
   requireRole('student', 'calon_mahasiswa'),
   getMyKrs,
+);
+
+router.post(
+  '/enroll',
+  authenticateJWT,
+  requireRole('student', 'calon_mahasiswa'),
+  enroll,
 );
 
 export default router;
